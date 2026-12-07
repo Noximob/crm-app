@@ -165,7 +165,9 @@ export default function AtendimentoWatcher() {
         porHorario: !!taskId, // tem tarefa com horário marcado
       });
     }
-    return lista.sort((a, b) => a.urgencia - b.urgencia);
+    // ⭐ Importantes primeiro, depois os outros — cada grupo na ordem de urgência
+    return lista.sort((a, b) =>
+      (Number(b.lead.importante === true) - Number(a.lead.importante === true)) || a.urgencia - b.urgencia);
   }, [leads, cadencias, tick, normalizeEtapa]);
 
   // Ref sempre atual da fila — o encadeamento "um a um" roda em setTimeout

@@ -188,7 +188,6 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
             setActiveTaskFilter(TAREFA_PARAM_MAP[tarefa]);
         }
     }, [searchParams]);
-
     // Restaurar filtros / busca / página ao voltar do detalhe do lead
     useEffect(() => {
         if (typeof window === 'undefined') {
@@ -445,6 +444,15 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                     }
                 });
             });
+        }
+
+        // Tarefas atrasadas: os ⭐ Importantes primeiro, logo depois os outros
+        // (cada grupo na ordem de sempre).
+        if (activeTaskFilter === 'Tarefa em Atraso') {
+            leadsToFilter = [
+                ...leadsToFilter.filter(lead => lead.importante === true),
+                ...leadsToFilter.filter(lead => lead.importante !== true),
+            ];
         }
 
         return leadsToFilter;
@@ -819,7 +827,10 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                 )}
                                 {!loading && paginatedLeads.map((lead) => (
                                     <tr key={lead.id} className="border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] transition-colors">
-                                        <td className="px-3 py-1.5 text-sm font-medium text-white w-1/5 truncate max-w-[180px]">{lead.nome}</td>
+                                        <td className="px-3 py-1.5 text-sm font-medium text-white w-1/5 truncate max-w-[180px]">
+                                            {lead.importante === true && <span className="mr-1" title="Importante">⭐</span>}
+                                            {lead.nome}
+                                        </td>
                                         <td className="px-3 py-1.5 text-xs text-text-secondary w-1/6 truncate max-w-[140px]">{lead.telefone}</td>
                                         <td className="px-3 py-1.5 text-center w-1/12">
                                             <a
@@ -886,7 +897,10 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                         className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 active:scale-[0.99] transition-transform cursor-pointer"
                                     >
                                         <div className="flex items-center justify-between gap-3 min-w-0">
-                                            <p className="font-semibold text-white truncate">{lead.nome}</p>
+                                            <p className="font-semibold text-white truncate">
+                                                {lead.importante === true && <span className="mr-1" title="Importante">⭐</span>}
+                                                {lead.nome}
+                                            </p>
                                             <span className="shrink-0 text-[11px] text-text-secondary">
                                                 <StatusIndicator status={lead.taskStatus} />
                                             </span>

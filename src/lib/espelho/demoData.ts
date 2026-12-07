@@ -262,8 +262,9 @@ function buildDemoLeads(): DemoLead[] {
     lead.origemTipo = orig.origemTipo; lead.origem = orig.origem; lead.carteira = orig.carteira;
     // dois leads da casa guardados na gaveta — pra ver a coluna com gente dentro
     if ((i === 9 || i === 14) && orig.carteira === 'imobiliaria' && !terminal && etapa !== ETAPA_BOLSAO) lead.guardado = true;
-    // três da casa marcados como ⭐ Importante — pra o filtro "Importantes" ter o que mostrar
-    if (i === 0 || i === 2 || i === 3) lead.importante = true;
+    // três da casa e um atrasado da rede marcados como ⭐ Importante — pro filtro
+    // "Importantes" e a ordem das atrasadas (importantes primeiro) terem o que mostrar
+    if (i === 0 || i === 2 || i === 3 || i === 30) lead.importante = true;
     leads.push(lead);
   }
   return leads;
