@@ -136,11 +136,13 @@ export default function AtendimentoWatcher() {
     return m ? m[1] : null;
   }, [pathname]);
   const emPaginaDeLead = !!leadDaPagina;
-  // Telas de trabalho focado: o aviso flutuante atrapalha — fica de fora.
-  // Ayra é apresentação pra cliente: nem o aviso flutuante nem pop-up de
-  // atendimento podem cair por cima dela no meio da reunião.
-  const emAyra = (pathname || '').startsWith('/dashboard/ayra');
-  const semAviso = emPaginaDeLead || emAyra || (pathname || '').startsWith('/dashboard/ligacao-ativa');
+  // Telas de trabalho focado (lead, Ligação Ativa): o aviso flutuante atrapalha — fica de fora.
+  // Telas que a gente usa NA FRENTE DO CLIENTE — Ayra, Materiais de apoio e
+  // Calculadora (todas as abas): nem o aviso de tarefas nem pop-up de
+  // atendimento podem aparecer por cima delas.
+  const comCliente = ['/dashboard/ayra', '/dashboard/materiais', '/dashboard/calculadora']
+    .some(p => (pathname || '').startsWith(p));
+  const semAviso = emPaginaDeLead || comCliente || (pathname || '').startsWith('/dashboard/ligacao-ativa');
 
   // Fila de atendimentos esperando (mais urgente primeiro).
   // TODOS os leads contam — antigos sem tarefa ou com tarefa vencida ficam
@@ -210,11 +212,11 @@ export default function AtendimentoWatcher() {
     const abrivel = novas.find(c => c.porHorario);
     // marca todas como anunciadas (as que não abrem sozinhas ficam no aviso)
     novas.forEach(c => vistos.current.add(c.chave));
-    if (abrivel && !abertoId && !emPaginaDeLead && !emAyra) {
+    if (abrivel && !abertoId && !emPaginaDeLead && !comCliente) {
       const id = setTimeout(() => abrir(abrivel), 800);
       return () => clearTimeout(id);
     }
-  }, [ativo, snapshotChegou, fila, abertoId, emPaginaDeLead, emAyra, abrir]);
+  }, [ativo, snapshotChegou, fila, abertoId, emPaginaDeLead, comCliente, abrir]);
 
   const leadAberto = useMemo(() => leads.find(l => l.id === abertoId) || null, [leads, abertoId]);
 
