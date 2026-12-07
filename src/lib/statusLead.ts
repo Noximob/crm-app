@@ -4,10 +4,9 @@
  * tarefa no horário, meet/visita que passou, etapa ativa sem próxima ação).
  * Senão vale a régua normal das tarefas (hora exata).
  *
- * `cobrado` = o circuito cobra este lead. Na carteira da REDE (networking,
- * indicação, plantão) e no lead GUARDADO em Interesse futuro, agendar é
- * opcional — então não existe "Ação agora": vale só a régua das tarefas que
- * o corretor quis marcar.
+ * `cobrado` = o circuito cobra este lead (todo lead, networking também). No
+ * lead GUARDADO em Interesse futuro agendar é opcional — então não existe
+ * "Ação agora": vale só a régua das tarefas que o corretor quis marcar.
  */
 import { getTaskStatusInfo, type TarefaPendente, type TaskStatus } from '@/lib/leadTasks';
 import { CADENCIAS_PADRAO, ETAPA_FECHADO, mapEtapaCircuito } from '@/lib/circuito';

@@ -1,5 +1,5 @@
 /**
- * O FUNIL DE 6 FASES E AS DUAS CARTEIRAS — um caso por regra que muda número.
+ * O FUNIL DE 6 FASES, A CASA E O NETWORKING — um caso por regra que muda número.
  * Roda com: node src/lib/__tests__/funilVendas.test.mjs
  *
  * Compila o lib de verdade (sem cópia de regra). Também compila constants.ts
@@ -122,7 +122,7 @@ console.log('\n— O FUNIL REALIZADO —');
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-console.log('\n— AS DUAS CARTEIRAS —');
+console.log('\n— CASA E NETWORKING —');
 
 checa('campo gravado manda: rede', F.carteiraDoLead({ carteira: 'rede', origemTipo: 'Propaganda' }), 'rede');
 checa('campo gravado manda: casa', F.carteiraDoLead({ carteira: 'imobiliaria', origemTipo: 'Networking' }), 'imobiliaria');
@@ -142,6 +142,13 @@ checa('"Ligação" mantém o VALOR e ganha rótulo novo',
   [F.ORIGENS_IMOBILIARIA.includes('Ligação'), F.rotuloOrigem('Ligação')], [true, 'Ligação ativa'],
   'a Ligação Ativa grava "Ligação" desde sempre — mudar o valor apagaria o histórico do filtro');
 
+checa('networking = a carteira da antiga rede', [F.ehNetworking({ origemTipo: 'Networking' }), F.ehNetworking({ origemTipo: 'Indicação' }), F.ehNetworking({ carteira: 'rede', origemTipo: 'Outros' }), F.ehNetworking({ origemTipo: 'Propaganda' }), F.ehNetworking({})], [true, true, true, false, false],
+  'quem estava na Minha rede (networking, indicação, plantão…) vira networking sem regravar o banco');
+checa('o Novo Lead oferece Networking e as origens da casa, sem as antigas da rede',
+  [F.ORIGENS_LEAD.includes('Networking'), F.ORIGENS_LEAD.includes('Propaganda'), F.ORIGENS_LEAD.includes('Plantão'), F.ORIGENS_LEAD.includes('Indicação')], [true, true, false, false]);
+checa('cadastrar como Networking grava a carteira rede; o resto, a casa',
+  [F.carteiraDaOrigem('Networking'), F.carteiraDaOrigem('Propaganda'), F.carteiraDaOrigem('Outros')], ['rede', 'imobiliaria', 'imobiliaria']);
+
 // ───────────────────────────────────────────────────────────────────────────
 console.log('\n— A GAVETA DE INTERESSE FUTURO —');
 
@@ -151,8 +158,9 @@ checa('gaveta cheia não fica negativa', F.vagasNaGaveta(60), 0);
 checa('guardado é só quando true', [F.leadGuardado({ guardado: true }), F.leadGuardado({ guardado: 'sim' }), F.leadGuardado({})], [true, false, false]);
 
 checa('lead da casa, não guardado, conta na disciplina', F.contaNaDisciplina({ origemTipo: 'Propaganda' }), true);
-checa('lead da REDE não conta na disciplina', F.contaNaDisciplina({ origemTipo: 'Networking' }), false,
-  'ali agendar é opcional — atraso não é dívida com a casa');
+checa('NETWORKING conta na disciplina, igual aos outros', F.contaNaDisciplina({ origemTipo: 'Networking' }), true,
+  'o gestor decidiu: networking passa a ser cobrado — só muda a cor e que não se transfere');
+checa('networking GUARDADO não conta (a gaveta vale pra todos)', F.contaNaDisciplina({ origemTipo: 'Networking', guardado: true }), false);
 checa('lead da casa GUARDADO não conta na disciplina', F.contaNaDisciplina({ origemTipo: 'Propaganda', guardado: true }), false);
 checa('lead da casa que saiu da gaveta volta a contar', F.contaNaDisciplina({ origemTipo: 'Propaganda', guardado: false }), true);
 

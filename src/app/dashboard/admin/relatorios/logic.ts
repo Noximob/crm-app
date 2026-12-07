@@ -24,7 +24,7 @@ import {
 // ── Tipos crus ──────────────────────────────────────────────────────────────
 export interface RelLead {
   id: string; userId?: string; etapa?: string; origem?: string; origemTipo?: string;
-  /** 'imobiliaria' | 'rede' — a rede não conta na disciplina (agendar lá é opcional) */
+  /** 'imobiliaria' | 'rede' (rede = networking: conta na disciplina igual, só não se transfere) */
   carteira?: string;
   /** guardado na gaveta de Interesse futuro — fora da disciplina */
   guardado?: boolean;

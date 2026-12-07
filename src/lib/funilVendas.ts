@@ -208,26 +208,31 @@ export function funilRealizado(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// AS DUAS CARTEIRAS — o que é da casa e o que é do corretor
+// UM CRM SÓ — e o NETWORKING, que é contato do corretor
 // ═══════════════════════════════════════════════════════════════════════════
 //
 // A imobiliária compra lead (propaganda), monta lista fria (ligação ativa) e
-// distribui. Isso é carteira da CASA, cobrada pelo circuito: pop-up na hora,
-// tarefa atrasada pesa na métrica.
+// distribui. O corretor também traz gente própria: o NETWORKING.
 //
-// O corretor também traz gente própria: networking, indicação, ação de rua,
-// o cliente que apareceu no plantão. Isso é carteira DELE (a "rede"): o CRM
-// é o mesmo, exatamente igual — mas agendar tarefa é opcional e atraso ali
-// não entra na métrica da casa.
+// Tudo mora no mesmo CRM e o circuito cobra todo mundo igual (pop-up na hora,
+// tarefa atrasada pesa na métrica). O networking só muda em duas coisas:
+//   · aparece em outra cor (lista, quadro, tarefas atrasadas, pop-up);
+//   · NÃO se transfere nem se redistribui — o contato é da pessoa. Em vez de
+//     descartar (ir pro bolsão), ele só pode ser apagado de vez.
 //
-// A carteira mora num campo do lead. Lead antigo sem o campo é classificado
-// pela origem que ele já tinha — ninguém precisa migrar nada pra funcionar.
+// Por dentro, networking = carteira 'rede' (o nome antigo da "Minha rede").
+// Lead antigo sem o campo é classificado pela origem que ele já tinha:
+// networking, indicação, ação de rua, plantão e cliente antigo eram da rede —
+// todos viram networking, sem precisar regravar nada no banco.
 
 export const CARTEIRA_IMOBILIARIA = 'imobiliaria';
 export const CARTEIRA_REDE = 'rede';
 export type Carteira = typeof CARTEIRA_IMOBILIARIA | typeof CARTEIRA_REDE;
 
-/** Origens que o CORRETOR cadastra na carteira dele. */
+/**
+ * As origens da antiga "Minha rede". Não aparecem mais no cadastro (lá é só
+ * "Networking"), mas os leads que já tinham uma delas contam como networking.
+ */
 export const ORIGENS_REDE = ['Networking', 'Indicação', 'Ação de rua', 'Plantão', 'Cliente antigo', 'Outros'] as const;
 /**
  * Origens da CASA. 'Ligação' é o valor que a Ligação Ativa grava desde sempre
@@ -270,14 +275,31 @@ export function carteiraDoLead(l: LeadCarteira): Carteira {
   return origemEhDaRede(tipo) ? CARTEIRA_REDE : CARTEIRA_IMOBILIARIA;
 }
 
+/** A origem que marca o contato do próprio corretor. */
+export const ORIGEM_NETWORKING = 'Networking';
+
+/**
+ * As origens que o "Novo Lead" (e o "✏️ Origem") oferecem: as da casa e o
+ * Networking. As antigas da rede (indicação, plantão…) não aparecem mais —
+ * os leads que já tinham essas origens contam como networking.
+ */
+export const ORIGENS_LEAD = ['Propaganda', 'Ligação', 'Disparo de msg', 'Site', 'Portal', ORIGEM_NETWORKING, 'Outros'] as const;
+
+/** O lead é networking (contato do corretor: outra cor, não se transfere)? */
+export const ehNetworking = (l: LeadCarteira): boolean => carteiraDoLead(l) === CARTEIRA_REDE;
+
+/** A carteira que uma origem escolhida no cadastro grava. */
+export const carteiraDaOrigem = (origemTipo: string): Carteira =>
+  origemTipo === ORIGEM_NETWORKING ? CARTEIRA_REDE : CARTEIRA_IMOBILIARIA;
+
 // ═══════════════════════════════════════════════════════════════════════════
 // INTERESSE FUTURO — a gaveta do corretor (até 50)
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// O corretor escolhe até 50 leads pra GUARDAR: saem do CRM da casa e ficam
-// numa coluna própria no CRM da rede. É decisão explícita, com teto visível
-// — não é derivado de data de tarefa (isso confundia: o lead "sumia" e
-// "voltava" sozinho conforme a agenda).
+// O corretor escolhe até 50 leads pra GUARDAR: saem do dia a dia e ficam
+// numa coluna própria do CRM, sem cobrança. É decisão explícita, com teto
+// visível — não é derivado de data de tarefa (isso confundia: o lead
+// "sumia" e "voltava" sozinho conforme a agenda).
 
 export const CAP_INTERESSE_FUTURO = 50;
 
@@ -285,12 +307,12 @@ export const CAP_INTERESSE_FUTURO = 50;
 export const leadGuardado = (l: { guardado?: unknown }): boolean => l.guardado === true;
 
 /**
- * As tarefas deste lead contam na disciplina da casa (tarefa atrasada,
- * "ação agora", fila do vigia)? Carteira da rede e lead guardado NÃO contam:
- * ali agendar é opcional e atraso não é dívida com a casa.
+ * As tarefas deste lead contam na disciplina (tarefa atrasada, "ação agora",
+ * fila do vigia, métricas)? Todo lead conta — networking também. Só o lead
+ * GUARDADO em Interesse futuro fica de fora: ali agendar é opcional.
  */
 export function contaNaDisciplina(l: LeadCarteira & { guardado?: unknown }): boolean {
-  return carteiraDoLead(l) === CARTEIRA_IMOBILIARIA && !leadGuardado(l);
+  return !leadGuardado(l);
 }
 
 /** Quantas vagas ainda cabem na gaveta. */

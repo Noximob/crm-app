@@ -7,7 +7,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where, onSnapshot, doc as firestoreDoc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { ensureTarefasPendentes, getTaskStatusInfo, toJsDate, TarefaPendente } from '@/lib/leadTasks';
 import { ETAPA_FECHADO, ETAPAS_DO_ADMIN } from '@/lib/circuito';
-import { leadGuardado, contaNaDisciplina } from '@/lib/funilVendas';
+import { leadGuardado, contaNaDisciplina, ehNetworking } from '@/lib/funilVendas';
 import { autoRecalcularMeetsVisitas, garantirPeriodoSemanaAtual } from '@/lib/meetsVisitas';
 import Link from 'next/link';
 import { usePipelineStages } from '@/context/PipelineStagesContext';
@@ -472,7 +472,7 @@ export default function DashboardPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [agendaLeads, setAgendaLeads] = useState<any[]>([]);
   // Tarefas pendentes do corretor pro Radar (agora / em breve / depois)
-  const [radarTarefas, setRadarTarefas] = useState<{ leadId: string; leadNome: string; tipo: string; descricao: string; dueMs: number }[]>([]);
+  const [radarTarefas, setRadarTarefas] = useState<{ leadId: string; leadNome: string; tipo: string; descricao: string; dueMs: number; networking?: boolean }[]>([]);
   const [agendaLoading, setAgendaLoading] = useState(true);
   const [funilPessoal, setFunilPessoal] = useState<Record<string, number>>({});
   const [tarefaAtrasadaCount, setTarefaAtrasadaCount] = useState(0);
@@ -555,7 +555,7 @@ export default function DashboardPage() {
       });
       setFunilPessoal(porEtapa);
       // Contadores de ação: leads do admin fora; Fechamento (venda feita) não pede
-      // tarefa; a rede e a gaveta não são cobradas (agendar ali é opcional)
+      // tarefa; a gaveta de Interesse futuro não é cobrada (networking é, igual)
       const demoAtivos = demoLeads.filter(l => {
         const e = normalizeEtapa(l.etapa);
         return !(ETAPAS_DO_ADMIN as readonly string[]).includes(e) && e !== ETAPA_FECHADO && contaNaDisciplina(l as any);
@@ -570,7 +570,7 @@ export default function DashboardPage() {
       setRadarTarefas(demoAtivos.flatMap((l: any) =>
         ((l.tasks || []) as any[])
           .filter(t => t.status === 'pendente')
-          .map(t => ({ leadId: l.id, leadNome: l.nome || '', tipo: t.type || 'Tarefa', descricao: t.description || '', dueMs: toJsDate(t.dueDate)?.getTime() ?? NaN }))
+          .map(t => ({ leadId: l.id, leadNome: l.nome || '', tipo: t.type || 'Tarefa', descricao: t.description || '', dueMs: toJsDate(t.dueDate)?.getTime() ?? NaN, networking: ehNetworking(l) }))
           .filter(t => isFinite(t.dueMs))
       ));
       setAgendaLoading(false);
@@ -602,7 +602,7 @@ export default function DashboardPage() {
         });
         setFunilPessoal(porEtapa);
         // Contadores de ação: leads do admin fora; Fechamento (venda feita) não pede
-        // tarefa; a rede e a gaveta não são cobradas (agendar ali é opcional)
+        // tarefa; a gaveta de Interesse futuro não é cobrada (networking é, igual)
         const settledAtivos = settledLeads.filter((l: any) => {
           const e = normalizeEtapa(l.etapa);
           return !(ETAPAS_DO_ADMIN as readonly string[]).includes(e) && e !== ETAPA_FECHADO && contaNaDisciplina(l);
@@ -617,7 +617,7 @@ export default function DashboardPage() {
         // Tarefas do corretor pro Radar: atrasadas → agora; hoje → em breve; resto na fila
         setRadarTarefas(settledAtivos.flatMap((l: any) =>
           ((l.tasks || []) as TarefaPendente[])
-            .map(t => ({ leadId: l.id, leadNome: l.nome || '', tipo: t.type || 'Tarefa', descricao: t.description || '', dueMs: toJsDate(t.dueDate)?.getTime() ?? NaN }))
+            .map(t => ({ leadId: l.id, leadNome: l.nome || '', tipo: t.type || 'Tarefa', descricao: t.description || '', dueMs: toJsDate(t.dueDate)?.getTime() ?? NaN, networking: ehNetworking(l) }))
             .filter(t => isFinite(t.dueMs))
         ));
       } catch (error) {
@@ -718,7 +718,7 @@ export default function DashboardPage() {
     const now = currentTime.getTime();
     if (!uid) return [];
     const ehAdminImob = (userData as any)?.tipoConta === 'imobiliaria' || (userData as any)?.permissoes?.admin;
-    type Item = { tipo: 'plantao' | 'agenda' | 'tarefa'; id: string; titulo: string; tipoLabel: string; tipoChave?: string; dataStr: string; horarioStr: string; horarioFimStr: string; startTime: number; fimTime: number; href: string; atrasada?: boolean };
+    type Item = { tipo: 'plantao' | 'agenda' | 'tarefa'; id: string; titulo: string; tipoLabel: string; tipoChave?: string; dataStr: string; horarioStr: string; horarioFimStr: string; startTime: number; fimTime: number; href: string; atrasada?: boolean; networking?: boolean };
     const lista: Item[] = [];
 
     // Tarefas do corretor: SÓ as importantes (Meet, Ligação, Visita) — follow-up
@@ -738,6 +738,7 @@ export default function DashboardPage() {
         fimTime: t.dueMs + 30 * 60 * 1000,
         href: `/dashboard/crm/${t.leadId}`,
         atrasada: t.dueMs < now,
+        networking: t.networking,
       });
     });
     agendaImobiliaria.forEach((a: any) => {
@@ -1207,7 +1208,8 @@ export default function DashboardPage() {
                     return (
                       <Link href={item.href} key={`${item.tipo}-${item.id}-${item.startTime}`} className={`flex items-center gap-3 px-3 py-1 min-h-[44px] lg:min-h-0 rounded-lg border-l-2 transition-all hover:translate-x-1 ${rowCls}`}>
                         <span className={`al-display text-[14px] font-bold tabular-nums w-11 shrink-0 ${horaCls}`}>{item.horarioStr}</span>
-                        <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-white" title={item.titulo}>{item.tipo === 'tarefa' ? '📌 ' : ''}{item.titulo}</span>
+                        {/* networking (contato do corretor) em violeta, com 🤝 no lugar do 📌 */}
+                        <span className={`flex-1 min-w-0 truncate text-[13px] font-semibold ${item.networking ? 'text-[#DDD6FE]' : 'text-white'}`} title={item.networking ? `${item.titulo} — networking` : item.titulo}>{item.tipo === 'tarefa' ? (item.networking ? '🤝 ' : '📌 ') : ''}{item.titulo}</span>
                         <span className="hidden md:inline text-[10px] text-text-secondary shrink-0">{item.tipoLabel}</span>
                         {item.atrasada ? (
                           <span className="shrink-0 px-2 py-0.5 rounded-md bg-[#FF1E56] text-white text-[9px] font-extrabold tracking-[0.14em] animate-pulse">ATRASADA</span>

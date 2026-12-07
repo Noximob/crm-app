@@ -8,7 +8,8 @@ import { doc, getDoc, getDocs, addDoc, onSnapshot, updateDoc, collection, query,
 import { TarefaPendente, fetchPendentesDaSubcolecao, getTaskStatusInfo, toJsDate, type TaskStatus } from '@/lib/leadTasks';
 import { usePipelineStages } from '@/context/PipelineStagesContext';
 import { Lead } from '@/types';
-import CrmHeader, { raizDaCarteira } from '../_components/CrmHeader';
+import CrmHeader, { RAIZ_CRM } from '../_components/CrmHeader';
+import { deleteLeadsComSubcolecoes } from '@/lib/leadDelete';
 import AgendaModal, { TaskPayload } from '../_components/AgendaModal';
 import CancelTaskModal from '../_components/CancelTaskModal';
 import EditarOrigemModal from '../_components/EditarOrigemModal';
@@ -20,8 +21,7 @@ import { CADENCIAS_PADRAO, carregarCadencias, etapaAposAcao, ETAPA_DESCARTADO, E
 import { showToast } from '@/components/ui/toast';
 import LoadingState from '@/components/ui/LoadingState';
 import {
-    carteiraDoLead, leadGuardado, contaNaDisciplina, rotuloDaFase,
-    CAP_INTERESSE_FUTURO, CARTEIRA_REDE,
+    leadGuardado, contaNaDisciplina, rotuloDaFase, ehNetworking, CAP_INTERESSE_FUTURO,
 } from '@/lib/funilVendas';
 
 // --- Ícones ---
@@ -119,7 +119,7 @@ export default function LeadDetailPage() {
     // A GAVETA: quantos o corretor já guardou (o teto é por corretor)
     const [guardados, setGuardados] = useState<number | null>(null);
     const [mexendoGaveta, setMexendoGaveta] = useState(false);
-    // Corrigir origem / mover entre CRM da casa e Minha rede
+    // Corrigir a origem (inclusive marcar/desmarcar Networking)
     const [isOrigemModalOpen, setIsOrigemModalOpen] = useState(false);
     // Convites de meet que saíram deste lead: quem foi chamado e o que respondeu
     const [convitesDoLead, setConvitesDoLead] = useState<{ taskId: string; paraNome: string; status: string }[]>([]);
@@ -285,8 +285,8 @@ export default function LeadDetailPage() {
     // "Ao abrir o lead: entrou no lead que tem pergunta em aberto? Ela abre na hora, sobre a página."
     // Reativo: virou pendente (ex.: concluiu a última tarefa) → o pop-up abre sozinho.
     // Só não insiste na mesma visita depois de um ✕ (pendência fica avisando).
-    // O circuito cobra a carteira da CASA. Na rede e na gaveta, agendar é
-    // opcional: o pop-up não abre sozinho — o corretor chama quando quer.
+    // O circuito cobra todo lead (networking também). Só na gaveta de Interesse
+    // futuro agendar é opcional: o pop-up não abre sozinho — o corretor chama.
     const cobrado = lead ? contaNaDisciplina(lead) : true;
     useEffect(() => {
         if (loading || readOnly || atendimentoAberto || fechouNoX || !cobrado) return;
@@ -313,8 +313,22 @@ export default function LeadDetailPage() {
             // Descartado sai da visão do corretor → vai pro bolsão da área do admin
             foiDescartado.current = false;
             showToast('O lead saiu do seu CRM e foi pro bolsão do administrador.', 'info');
-            const raiz = lead ? raizDaCarteira(carteiraDoLead(lead)) : '/dashboard/crm';
-            setTimeout(() => router.push(raiz), 900);
+            setTimeout(() => router.push(RAIZ_CRM), 900);
+        }
+    };
+
+    /** Networking não vai pro bolsão: no lugar do descarte, apaga de vez (lead + tarefas + histórico). */
+    const handleApagarNetworking = async (): Promise<boolean> => {
+        if (!lead) return false;
+        if (isEspelhoDemo || readOnly) { showToast('Modo demonstração — nada é salvo.', 'info'); return false; }
+        try {
+            await deleteLeadsComSubcolecoes([lead.id]);
+            setTimeout(() => router.push(RAIZ_CRM), 900);
+            return true;
+        } catch (e) {
+            console.error('apagar networking:', e);
+            showToast('Não foi possível apagar — tente de novo.', 'error');
+            return false;
         }
     };
 
@@ -392,9 +406,9 @@ export default function LeadDetailPage() {
     };
 
     /**
-     * A GAVETA de Interesse futuro: guardar tira o lead do dia a dia (some do
-     * CRM da casa, vai pra coluna própria na rede, sem cobrança); tirar devolve
-     * pro lugar de onde veio. Teto de CAP_INTERESSE_FUTURO (50) por corretor, checado aqui.
+     * A GAVETA de Interesse futuro: guardar tira o lead do dia a dia (vai pra
+     * coluna própria do CRM, sem cobrança); tirar devolve pra fase dele.
+     * Teto de CAP_INTERESSE_FUTURO (50) por corretor, checado aqui.
      */
     const alternarGaveta = async () => {
         if (!lead || !currentUser) return;
@@ -406,7 +420,6 @@ export default function LeadDetailPage() {
         }
         setMexendoGaveta(true);
         try {
-            const daRede = carteiraDoLead(lead) === CARTEIRA_REDE;
             const batch = writeBatch(db);
             batch.update(doc(db, 'leads', lead.id), guardar
                 ? { guardado: true, guardadoEm: serverTimestamp(), guardadoPor: currentUser.uid }
@@ -415,15 +428,15 @@ export default function LeadDetailPage() {
                 type: 'Etapa',
                 notes: guardar
                     ? '💤 Guardado em Interesse futuro — fora do dia a dia até você tirar'
-                    : `↩ Saiu do Interesse futuro — de volta ${daRede ? 'à sua rede' : 'ao CRM da casa'}`,
+                    : '↩ Saiu do Interesse futuro — de volta ao dia a dia do CRM',
                 timestamp: serverTimestamp(),
                 por: userData?.nome || '',
             });
             await batch.commit();
             setGuardados(g => Math.max(0, (g ?? 0) + (guardar ? 1 : -1)));
             showToast(guardar
-                ? `💤 ${lead.nome.split(' ')[0]} guardado. Ele fica na coluna Interesse futuro da sua rede.`
-                : `↩ ${lead.nome.split(' ')[0]} voltou ${daRede ? 'pra sua rede' : 'pro CRM da casa'}.`, 'success');
+                ? `💤 ${lead.nome.split(' ')[0]} guardado. Ele fica na coluna Interesse futuro do CRM.`
+                : `↩ ${lead.nome.split(' ')[0]} voltou pro dia a dia do CRM.`, 'success');
         } catch (e) {
             console.error('gaveta:', e);
             showToast('Não foi possível salvar — tente de novo.', 'error');
@@ -657,7 +670,7 @@ export default function LeadDetailPage() {
 
     return (
         <div className="min-h-full p-4 sm:p-6 lg:p-8">
-            <CrmHeader carteira={carteiraDoLead(lead)} />
+            <CrmHeader />
             {readOnly && (
               <div className="mb-4 px-4 py-3 rounded-xl bg-[#E8C547]/10 border border-[#E8C547]/35 text-[#FFE9A6] text-sm font-medium flex items-center gap-2">
                 <span>👁️</span> Visualizando CRM do corretor — somente leitura.
@@ -682,12 +695,13 @@ export default function LeadDetailPage() {
                                   className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#FF1E56]/10 border border-[#FF1E56]/35 text-[#FF7A97]"
                                   title={`${etapaAtual} — o circuito move sozinho pelas respostas do cliente`}
                                 >{rotuloDaFase(etapaAtual)}</span>
-                                {/* de quem é o lead — a casa cobra; a rede é do corretor */}
-                                <span
-                                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${carteiraDoLead(lead) === CARTEIRA_REDE
-                                    ? 'bg-[#E8C547]/10 border-[#E8C547]/40 text-[#FFE9A6]' : 'bg-white/[0.04] border-white/15 text-text-secondary'}`}
-                                  title={carteiraDoLead(lead) === CARTEIRA_REDE ? 'Sua rede: networking, indicação, rua, plantão — agendar é opcional' : 'Lead da casa — o circuito cobra o próximo passo'}
-                                >{carteiraDoLead(lead) === CARTEIRA_REDE ? '🤝 Minha rede' : '🏢 Da casa'}</span>
+                                {/* Networking: contato do corretor — em violeta, não se transfere */}
+                                {ehNetworking(lead) && (
+                                    <span
+                                      className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border bg-[#A78BFA]/15 border-[#A78BFA]/50 text-[#DDD6FE]"
+                                      title="Networking — contato seu: não pode ser transferido nem redistribuído, só apagado"
+                                    >🤝 Networking</span>
+                                )}
                                 {leadGuardado(lead) && (
                                     <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#7DD3FC]/10 border border-[#7DD3FC]/35 text-[#7DD3FC]" title="Guardado em Interesse futuro — sem cobrança até você tirar">
                                         💤 Guardado
@@ -709,12 +723,14 @@ export default function LeadDetailPage() {
                                             setAtendimentoAberto(true);
                                         }}
                                         className="px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-[#FF6B6B]/35 bg-[#FF6B6B]/[0.07] text-[#FF8F8F] hover:bg-[#FF6B6B]/15 transition-colors"
-                                        title="Descartar este cliente (vai pedir o motivo)"
+                                        title={ehNetworking(lead)
+                                            ? 'Networking não vai pro bolsão — só dá pra apagar de vez (vai pedir confirmação)'
+                                            : 'Descartar este cliente (vai pedir o motivo)'}
                                     >
-                                        🗑 Descartar
+                                        {ehNetworking(lead) ? '🗑 Apagar' : '🗑 Descartar'}
                                     </button>
                                 )}
-                                {/* Na rede e na gaveta o pop-up não abre sozinho — este botão é a porta */}
+                                {/* Na gaveta o pop-up não abre sozinho — este botão é a porta */}
                                 {!readOnly && circuitoInfo && !cobrado && etapaAtual !== ETAPA_DESCARTADO && normalizeEtapa(lead.etapa) !== 'Fechamento' && (
                                     <button
                                         onClick={() => { setEstadoForcado(null); setFechouNoX(false); setAtendimentoAberto(true); }}
@@ -733,21 +749,21 @@ export default function LeadDetailPage() {
                                             : 'border-white/15 bg-white/[0.04] text-text-secondary hover:text-[#7DD3FC] hover:border-[#7DD3FC]/45'}`}
                                         title={leadGuardado(lead)
                                             ? 'Tirar da gaveta: volta pro CRM e pra cobrança'
-                                            : `Guardar em Interesse futuro: sai do dia a dia, fica na sua rede sem cobrança (até ${CAP_INTERESSE_FUTURO})`}
+                                            : `Guardar em Interesse futuro: sai do dia a dia, fica na coluna própria do CRM sem cobrança (até ${CAP_INTERESSE_FUTURO})`}
                                     >
                                         {leadGuardado(lead)
                                             ? '↩ Tirar do Interesse futuro'
                                             : `💤 Guardar${guardados !== null ? ` (${guardados}/${CAP_INTERESSE_FUTURO})` : ''}`}
                                     </button>
                                 )}
-                                {/* Cadastrou na carteira errada, ou com a origem errada? Corrige aqui — o lead muda de CRM na hora */}
+                                {/* Cadastrou com a origem errada (ou esqueceu de marcar Networking)? Corrige aqui */}
                                 {!readOnly && etapaAtual !== ETAPA_DESCARTADO && (
                                     <button
                                         onClick={() => setIsOrigemModalOpen(true)}
                                         className="px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-white/15 bg-white/[0.04] text-text-secondary hover:text-white hover:border-white/30 transition-colors"
-                                        title="Corrigir a origem ou mover entre o CRM da casa e a Minha rede"
+                                        title="Corrigir de onde o lead veio (inclusive marcar Networking)"
                                     >
-                                        ✏️ Origem e carteira
+                                        ✏️ Origem
                                     </button>
                                 )}
                                 <div className="flex items-center gap-2 bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-1.5">
@@ -1037,6 +1053,8 @@ export default function LeadDetailPage() {
                     saveNotas={saveNotas}
                     importante={!!lead?.importante}
                     onToggleImportante={handleToggleImportante}
+                    networking={ehNetworking(lead)}
+                    onApagar={handleApagarNetworking}
                 />
             )}
         </div>

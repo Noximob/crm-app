@@ -7,24 +7,19 @@ import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, query, where, limit, getDocs, doc, getDoc } from 'firebase/firestore';
 import { usePipelineStages } from '@/context/PipelineStagesContext';
 import { ETAPAS_DO_ADMIN, mapEtapaCircuito } from '@/lib/circuito';
-import {
-    ORIGENS_REDE, ORIGENS_IMOBILIARIA, rotuloOrigem, CARTEIRA_IMOBILIARIA, CARTEIRA_REDE, type Carteira,
-} from '@/lib/funilVendas';
+import { ORIGENS_LEAD, ORIGEM_NETWORKING, rotuloOrigem, carteiraDaOrigem } from '@/lib/funilVendas';
 
 /**
- * As origens que o modal oferece dependem de ONDE o lead está nascendo:
- *   · no CRM da rede: o que o corretor traz (networking, indicação, rua, plantão…);
- *   · no CRM da casa: o que a imobiliária traz (propaganda, ligação ativa, site, portal…).
- * O lead grava a carteira — é ela que decide em qual CRM ele mora e se o
- * circuito cobra (na rede, agendar é opcional).
+ * Um CRM só. As origens são as da casa (propaganda, ligação ativa, site,
+ * portal…) e o NETWORKING — contato do próprio corretor. O networking grava a
+ * carteira 'rede': aparece em outra cor e não se transfere nem se redistribui.
+ * O circuito cobra todo mundo igual.
  */
 type OrigemLead = string;
 
 interface NewLeadModalProps {
     isOpen: boolean;
     onClose: () => void;
-    /** em qual carteira o lead nasce (padrão: a da casa) */
-    carteira?: Carteira;
 }
 
 const XIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -33,13 +28,12 @@ const XIcon = (props: React.SVGProps<SVGSVGElement>) => (
     </svg>
 );
 
-export default function NewLeadModal({ isOpen, onClose, carteira = CARTEIRA_IMOBILIARIA }: NewLeadModalProps) {
+export default function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
     const router = useRouter();
     const { currentUser, userData, isEspelhoDemo } = useContext(AuthContext);
     // Etapa não se escolhe: todo lead nasce na primeira etapa do funil e o circuito conduz dali
     const { stages } = usePipelineStages();
-    const ehRede = carteira === CARTEIRA_REDE;
-    const ORIGEM_OPCOES: readonly string[] = ehRede ? ORIGENS_REDE : ORIGENS_IMOBILIARIA;
+    const ORIGEM_OPCOES: readonly string[] = ORIGENS_LEAD;
     const origemPadrao: OrigemLead = ORIGEM_OPCOES[0];
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
@@ -192,8 +186,8 @@ export default function NewLeadModal({ isOpen, onClose, carteira = CARTEIRA_IMOB
                 etapa: stages[0] ?? '',
                 origem: origemFinal,
                 origemTipo: origem, // guarda a opção escolhida (ex: 'Outros') para relatórios
-                // a carteira decide em qual CRM ele mora — e se o circuito cobra
-                carteira,
+                // Networking grava a carteira 'rede' (outra cor, não se transfere); o resto é da casa
+                carteira: carteiraDaOrigem(origem),
                 ...(origem === 'Outros' && { origemOutros: origemOutros.trim() }),
                 ...(origem === 'Propaganda' && { origemPropaganda: origemOutros.trim() }),
                 createdAt: serverTimestamp(),
@@ -234,9 +228,7 @@ export default function NewLeadModal({ isOpen, onClose, carteira = CARTEIRA_IMOB
                 </button>
                 <h2 className="al-display text-[15px] font-bold text-white uppercase tracking-[0.14em] mb-1">Cadastrar Novo Lead</h2>
                 <p className="text-[11px] text-text-secondary mb-5">
-                    {ehRede
-                        ? <>Nasce na <b className="text-[#FFE9A6]">sua rede</b> — cliente seu, agenda opcional.</>
-                        : <>Nasce no CRM da <b className="text-white">casa</b> — o circuito conduz o atendimento.</>}
+                    Nasce no CRM — o circuito conduz o atendimento.
                 </p>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
@@ -265,29 +257,35 @@ export default function NewLeadModal({ isOpen, onClose, carteira = CARTEIRA_IMOB
                                         onChange={() => setOrigem(op)}
                                         className="sr-only peer"
                                     />
-                                    <span className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${origem === op ? 'bg-[#FF1E56]/15 text-[#FF9EB5] border-[#FF3364]/60 font-semibold shadow-[0_0_12px_-2px_rgba(255,30,86,0.4)]' : 'bg-white/[0.04] border-white/10 text-text-secondary hover:bg-white/[0.08] hover:border-white/20'}`}>
-                                        {rotuloOrigem(op)}
-                                    </span>
+                                    {op === ORIGEM_NETWORKING ? (
+                                        // Networking: contato do corretor — na cor dele (violeta), igual no CRM
+                                        <span className={`px-3 py-1.5 rounded-lg text-sm font-extrabold uppercase tracking-wide border transition-colors ${origem === op ? 'bg-[#A78BFA]/20 text-[#DDD6FE] border-[#A78BFA] shadow-[0_0_12px_-2px_rgba(167,139,250,0.55)]' : 'bg-[#A78BFA]/[0.07] border-[#A78BFA]/40 text-[#C4B5FD] hover:bg-[#A78BFA]/15'}`}>
+                                            🤝 Networking
+                                        </span>
+                                    ) : (
+                                        <span className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${origem === op ? 'bg-[#FF1E56]/15 text-[#FF9EB5] border-[#FF3364]/60 font-semibold shadow-[0_0_12px_-2px_rgba(255,30,86,0.4)]' : 'bg-white/[0.04] border-white/10 text-text-secondary hover:bg-white/[0.08] hover:border-white/20'}`}>
+                                            {rotuloOrigem(op)}
+                                        </span>
+                                    )}
                                 </label>
                             ))}
                         </div>
-                        {(origem === 'Outros' || origem === 'Propaganda' || origem === 'Plantão' || origem === 'Indicação') && (
+                        {origem === ORIGEM_NETWORKING && (
+                            <p className="mt-2 text-[11px] text-[#C4B5FD]/80">
+                                Contato seu: aparece em violeta no CRM e não pode ser transferido nem redistribuído — só apagado.
+                            </p>
+                        )}
+                        {(origem === 'Outros' || origem === 'Propaganda') && (
                             <div className="mt-3 p-3 rounded-xl border border-white/[0.08] bg-white/[0.03]">
                                 <label htmlFor="origem-outros" className="block text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary mb-1">
-                                    {origem === 'Propaganda' ? 'De qual propaganda veio?'
-                                        : origem === 'Plantão' ? 'Qual plantão? (opcional)'
-                                        : origem === 'Indicação' ? 'Quem indicou? (opcional)'
-                                        : 'Especifique a origem'}
+                                    {origem === 'Propaganda' ? 'De qual propaganda veio?' : 'Especifique a origem'}
                                 </label>
                                 <input
                                     id="origem-outros"
                                     type="text"
                                     value={origemOutros}
                                     onChange={(e) => setOrigemOutros(e.target.value)}
-                                    placeholder={origem === 'Propaganda' ? 'Ex: Campanha Barra Velha — Instagram'
-                                        : origem === 'Plantão' ? 'Ex: Plantão Orla da Barra — sábado'
-                                        : origem === 'Indicação' ? 'Ex: indicação da Maria (cliente)'
-                                        : 'Ex: parceiro, evento...'}
+                                    placeholder={origem === 'Propaganda' ? 'Ex: Campanha Barra Velha — Instagram' : 'Ex: parceiro, evento...'}
                                     className="w-full px-3 py-2 bg-white/[0.04] border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF1E56]/50 focus:border-[#FF1E56]/50 text-white placeholder-white/30"
                                 />
                             </div>

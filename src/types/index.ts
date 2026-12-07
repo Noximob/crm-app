@@ -10,7 +10,7 @@ export interface Lead extends DocumentData {
     anotacoes?: string;
     status?: string; // Tarefa em Atraso, Tarefa do Dia, etc.
     tarefasPendentes?: TarefaPendente[]; // espelho das tarefas pendentes (subcoleção 'tarefas')
-    /** de qual carteira é: 'imobiliaria' (a casa entrega) | 'rede' (o corretor traz). Sem campo → pela origem. */
+    /** 'imobiliaria' (a casa entrega) | 'rede' = NETWORKING (contato do corretor: violeta, não se transfere). Sem campo → pela origem. */
     carteira?: string;
     /** a opção de origem escolhida ao cadastrar (Propaganda, Ligação, Networking, Plantão…) */
     origemTipo?: string;

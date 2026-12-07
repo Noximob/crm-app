@@ -19,6 +19,7 @@ import { confirmDialog } from '@/components/ui/ConfirmDialog';
 import { QUALIFICATION_QUESTIONS } from '@/lib/qualificacao';
 import { ETAPAS_DO_ADMIN, MOTIVOS_DESCARTE, mapEtapaCircuito } from '@/lib/circuito';
 import { deleteLeadsComSubcolecoes } from '@/lib/leadDelete';
+import { ehNetworking } from '@/lib/funilVendas';
 import ListasAtivas from './listas';
 import PainelCentral from './painel';
 import { topicoDoMotivo, ordemDoTopico } from '@/lib/centralLeads';
@@ -88,11 +89,13 @@ interface LeadDescartado {
   etapa?: string;  // Descartado | Bolsão (legado)
   /** Perfil do cliente (qualificação do CRM) — usado nos filtros do bolsão */
   qualificacao?: Record<string, string | string[]>;
+  /** Networking (contato do corretor) — não se redistribui; dá pra apagar */
+  networking?: boolean;
 }
 
 const DEMO_CRM_BOLSAO: LeadDescartado[] = [
   { id: 'dl1', nome: 'Marcos Paulo', telefone: '(47) 98123-4567', motivo: 'Não responde', descartadoPor: 'demo-c2', descartadoEm: demoTs(30), origem: 'Propaganda · Lançamento Vista Mar', qualificacao: { tipo: ['Apartamento'], valor: ['< 500k'], localizacao: ['Penha'], finalidade: ['Moradia'] } },
-  { id: 'dl2', nome: 'Luciana Freitas', telefone: '(47) 97234-5678', motivo: 'Adiou a compra', descartadoPor: 'demo-c2', descartadoEm: demoTs(52), origem: 'Networking', qualificacao: { tipo: ['Casa'], valor: ['800k-1.2M'], localizacao: ['Barra Velha'], finalidade: ['Veraneio'] } },
+  { id: 'dl2', nome: 'Luciana Freitas', telefone: '(47) 97234-5678', motivo: 'Adiou a compra', descartadoPor: 'demo-c2', descartadoEm: demoTs(52), origem: 'Networking', networking: true, qualificacao: { tipo: ['Casa'], valor: ['800k-1.2M'], localizacao: ['Barra Velha'], finalidade: ['Veraneio'] } },
   { id: 'dl3', nome: 'Edson Vargas', telefone: '(47) 96345-6789', motivo: 'Comprou com outro', descartadoPor: 'demo-c3', descartadoEm: demoTs(80), origem: 'Ligação Ativa · Feirão Litoral', qualificacao: { tipo: ['Apartamento'], valor: ['500k-800k'], localizacao: ['Piçarras'], finalidade: ['Investimento'] } },
   { id: 'dl4', nome: 'Renata Souza', telefone: '(47) 95456-7890', motivo: 'Não responde', descartadoPor: 'demo-c2', descartadoEm: demoTs(96), origem: 'Networking', qualificacao: { tipo: ['Apartamento'], valor: ['< 500k'], localizacao: ['Penha'] } },
 ];
@@ -323,6 +326,8 @@ export default function ImportarLigacaoAtivaPage() {
   const [transfOrigem, setTransfOrigem] = useState('');
   const [transfDestino, setTransfDestino] = useState('');
   const [transfLeads, setTransfLeads] = useState<{ id: string; nome: string; telefone: string; etapa: string }[] | null>(null);
+  // Networking do corretor: contato DELE — não se transfere (fica com ele; só mostramos quantos são)
+  const [transfNetworking, setTransfNetworking] = useState(0);
   const [transferindo, setTransferindo] = useState(false);
   // Filtro + seleção da carteira: passa TODOS, alguns ou por etapa
   const [transfBusca, setTransfBusca] = useState('');
@@ -331,6 +336,7 @@ export default function ImportarLigacaoAtivaPage() {
 
   useEffect(() => {
     setTransfLeads(null);
+    setTransfNetworking(0);
     setSelTransf(new Set());
     setTransfBusca('');
     setTransfEtapaF('');
@@ -341,7 +347,10 @@ export default function ImportarLigacaoAtivaPage() {
       where('userId', '==', transfOrigem)
     ))
       .then(snap => {
-        const lista = snap.docs.map(d => {
+        // Networking é contato do corretor: NÃO entra na transferência (fica com ele)
+        const daCasa = snap.docs.filter(d => !ehNetworking(d.data() as any));
+        setTransfNetworking(snap.docs.length - daCasa.length);
+        const lista = daCasa.map(d => {
           const l = d.data() as any;
           return { id: d.id, nome: l.nome || 'Sem nome', telefone: l.telefone || '', etapa: mapEtapaCircuito(l.etapa) };
         }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -478,6 +487,7 @@ export default function ImportarLigacaoAtivaPage() {
             userId: l.userId,
             etapa: mapEtapaCircuito(l.etapa),
             qualificacao: l.qualificacao || {},
+            networking: ehNetworking(l),
           };
         }));
     } catch (e) { console.error('Erro ao carregar bolsão do CRM:', e); }
@@ -494,7 +504,13 @@ export default function ImportarLigacaoAtivaPage() {
 
   /** Redistribui leads descartados: o lead RENASCE em Entrada no CRM do novo corretor. */
   const redistribuirCrm = async () => {
-    const escolhidos = crmBolsao.filter(l => selCrm.has(l.id));
+    // Networking é contato do corretor: não se redistribui (só dá pra apagar)
+    const marcados = crmBolsao.filter(l => selCrm.has(l.id));
+    const escolhidos = marcados.filter(l => !l.networking);
+    const deNetworking = marcados.length - escolhidos.length;
+    if (deNetworking > 0) {
+      showToast(`${deNetworking} de networking ficaram de fora — contato do corretor não se redistribui.`, 'info');
+    }
     if (!escolhidos.length || !crmDestino || !currentUser) return;
     if (isEspelhoDemo) { showToast('Modo demonstração — nada é salvo.', 'info'); return; }
     setRedistribuindo(true);
@@ -630,6 +646,36 @@ export default function ImportarLigacaoAtivaPage() {
     } catch (e) {
       console.error(e);
       showToast('Erro ao excluir os leads.', 'error');
+    } finally {
+      setExcluindoCrm(false);
+    }
+  };
+
+  /**
+   * Networking que ficou no bolsão (descartado antes da regra nova): contato do
+   * corretor não se redistribui — o gestor pediu pra apagar todos de uma vez.
+   */
+  const networkingNoBolsao = useMemo(() => crmBolsao.filter(l => l.networking), [crmBolsao]);
+  const apagarNetworkingDoBolsao = async () => {
+    if (!networkingNoBolsao.length) return;
+    if (isEspelhoDemo) { showToast('Modo demonstração — nada é salvo.', 'info'); return; }
+    const n = networkingNoBolsao.length;
+    const ok = await confirmDialog({
+      title: `Apagar ${n} lead${n > 1 ? 's' : ''} de networking do bolsão?`,
+      message: 'São contatos dos corretores — não se redistribuem. Apaga cada um com todo o histórico (tarefas e linha do tempo). Não tem como desfazer.',
+      confirmLabel: 'Apagar de vez',
+      danger: true,
+    });
+    if (!ok) return;
+    setExcluindoCrm(true);
+    try {
+      await deleteLeadsComSubcolecoes(networkingNoBolsao.map(l => l.id));
+      showToast(`${n} lead${n > 1 ? 's' : ''} de networking apagado${n > 1 ? 's' : ''} do bolsão.`, 'success');
+      setSelCrm(new Set());
+      carregarCrmBolsao();
+    } catch (e) {
+      console.error(e);
+      showToast('Erro ao apagar — tente de novo (o que já foi apagado fica apagado).', 'error');
     } finally {
       setExcluindoCrm(false);
     }
@@ -919,6 +965,22 @@ export default function ImportarLigacaoAtivaPage() {
             {' '}{bolsao.length} de lista fria, {crmBolsao.length} do CRM
           </span>
         </div>
+        {/* Networking que ficou no bolsão: contato do corretor não se redistribui — sai de vez */}
+        {networkingNoBolsao.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#A78BFA]/40 bg-[#A78BFA]/[0.08] px-3 py-2">
+            <span className="text-[12.5px] text-[#DDD6FE]">
+              🤝 <b className="tabular-nums">{networkingNoBolsao.length}</b> de networking no bolsão — contato do corretor, não se redistribui.
+            </span>
+            <button
+              type="button"
+              onClick={apagarNetworkingDoBolsao}
+              disabled={excluindoCrm}
+              className="ml-auto px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#FF6B6B]/45 bg-[#FF6B6B]/10 text-[#FF8F8F] hover:bg-[#FF6B6B]/20 transition-colors disabled:opacity-50"
+            >
+              {excluindoCrm ? 'Apagando…' : networkingNoBolsao.length === 1 ? '🗑 Apagar esse de networking' : `🗑 Apagar os ${networkingNoBolsao.length} de networking`}
+            </button>
+          </div>
+        )}
         {motivosDaCasa.length > 0 && (
           <>
             <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-text-secondary mb-1.5">
@@ -1244,7 +1306,10 @@ export default function ImportarLigacaoAtivaPage() {
                         >
                           <span className={`h-3.5 w-3.5 rounded border grid place-items-center text-[9px] shrink-0 ${marcado ? 'bg-[#E8C547]/20 border-[#E8C547]/60 text-[#FFE9A6]' : 'border-white/20 text-transparent'}`}>✓</span>
                           <span className="flex-1 min-w-0">
-                            <span className="block text-[13px] font-semibold text-white truncate">{l.nome || 'Sem nome'}</span>
+                            <span className={`block text-[13px] font-semibold truncate ${l.networking ? 'text-[#DDD6FE]' : 'text-white'}`}>
+                              {l.networking && <span className="mr-1" title="Networking — contato do corretor: não se redistribui, só dá pra apagar">🤝</span>}
+                              {l.nome || 'Sem nome'}
+                            </span>
                             {l.origem && <span className="block text-[10px] text-[#7DD3FC]/60 truncate">{l.origem}</span>}
                             {(() => {
                               const partes = ['tipo', 'valor', 'localizacao', 'quartos']
@@ -1303,6 +1368,7 @@ export default function ImportarLigacaoAtivaPage() {
           Passa leads de um corretor pra outro (férias, saída do time, divisão de carteira…) —
           <b className="text-white"> todos ou só os que você marcar</b>; etapa, tarefas e linha do tempo vão juntas.
           Pra redistribuir só descartados, use a aba Redistribuir descartados.
+          <span className="block mt-1 text-[#C4B5FD]">🤝 O networking do corretor (contato dele) não se transfere — fica com ele.</span>
         </p>
         <div className="flex flex-col sm:flex-row gap-2 mb-3">
           <select className={`${inputCls} flex-1`} value={transfOrigem} onChange={e => setTransfOrigem(e.target.value)}>
@@ -1321,7 +1387,11 @@ export default function ImportarLigacaoAtivaPage() {
           <p className="text-[11px] text-text-secondary">Carregando a carteira…</p>
         ) : transfOrigem && transfLeads !== null ? (
           transfLeads.length === 0 ? (
-            <p className="text-[12px] text-text-secondary">Esse corretor não tem nenhum lead na carteira.</p>
+            <p className="text-[12px] text-text-secondary">
+              {transfNetworking > 0
+                ? `Esse corretor só tem networking (${transfNetworking}) — contato dele, não se transfere.`
+                : 'Esse corretor não tem nenhum lead na carteira.'}
+            </p>
           ) : (
           <>
             {/* Filtros: busca + etapa (chips com contagem) + marcar/desmarcar filtrados */}
@@ -1393,6 +1463,9 @@ export default function ImportarLigacaoAtivaPage() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[12px] text-white/80 tabular-nums">
                 <b className="text-[#FFE9A6]">{selTransf.size}</b> de {transfLeads.length} selecionado{selTransf.size === 1 ? '' : 's'}
+                {transfNetworking > 0 && (
+                  <span className="text-[#C4B5FD]"> · 🤝 {transfNetworking} de networking ficam com o corretor</span>
+                )}
               </span>
               <button
                 onClick={transferirCarteira}

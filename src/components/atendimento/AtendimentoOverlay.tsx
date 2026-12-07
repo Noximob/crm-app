@@ -231,6 +231,12 @@ interface AtendimentoOverlayProps {
   /** Marca "Importante": lead que o gerente acompanha e leva pra reunião. */
   importante?: boolean;
   onToggleImportante?: () => void;
+  /**
+   * Networking (contato do corretor): aparece em violeta e NÃO vai pro bolsão —
+   * no lugar do descarte, só dá pra apagar de vez (`onApagar`, que devolve se apagou).
+   */
+  networking?: boolean;
+  onApagar?: () => Promise<boolean>;
 }
 
 // ---------------------------------------------------------------------------
@@ -315,7 +321,7 @@ export default function AtendimentoOverlay(props: AtendimentoOverlayProps) {
     aberto, estadoInicial, nome, telefone, origem, etapaAtual, tasks, cadencias, executando, isDemo,
     executar, registrarContato, onFecharX, onConcluido, onPular, onAnterior, historico, rodizioPrimeiroContato,
     qualGroups, qualifications, onToggleQual, saveQual, anotacoes, onChangeAnotacoes, saveNotas,
-    importante, onToggleImportante,
+    importante, onToggleImportante, networking, onApagar,
   } = props;
 
   const [estado, setEstado] = useState<EstadoFluxo>(estadoInicial);
@@ -1058,6 +1064,29 @@ export default function AtendimentoOverlay(props: AtendimentoOverlayProps) {
       case 'descarte': {
         const volta = estado.volta;
         const motivoFinal = motivoSel === 'Outro' ? motivoOutro.trim() : motivoSel;
+        // Networking não vai pro bolsão (o contato é do corretor, ninguém redistribui):
+        // no lugar do descarte, só apagar de vez.
+        if (networking && onApagar) {
+          return {
+            bar: 'Apagar · confirmação',
+            red: true,
+            body: (
+              <>
+                🤝 {b(nomeCliente)} é networking — contato seu, não vai pro bolsão nem é redistribuído.
+                <small>Apagar tira o cliente do sistema de vez, com o histórico e as tarefas. Não tem como desfazer.</small>
+              </>
+            ),
+            btns: [
+              { t: '← Voltar (manter o cliente)', c: 'ghost', f: () => irPara(volta) },
+              {
+                t: executando ? 'Apagando…' : '🗑 Apagar definitivamente', c: 'danger', f: async () => {
+                  const ok = await onApagar();
+                  if (ok) fecha(`${nomeCliente} apagado.`);
+                },
+              },
+            ],
+          };
+        }
         return {
           bar: 'Descarte · confirmação',
           red: true,
@@ -1161,11 +1190,17 @@ export default function AtendimentoOverlay(props: AtendimentoOverlayProps) {
                 <span className={`h-2 w-2 rounded-full shrink-0 ${d.red ? 'bg-[#FF6B6B]' : 'bg-[#E8C547] shadow-[0_0_8px_rgba(232,197,71,0.8)]'}`} />
                 {/* Nome do cliente em DESTAQUE no cabeçalho — fácil de bater o olho */}
                 <span
-                  className={`min-w-0 truncate text-[13.5px] font-extrabold normal-case tracking-normal ${d.red ? 'text-[#FF8F8F]' : 'text-[#FFE9A6] drop-shadow-[0_0_6px_rgba(232,197,71,0.35)]'}`}
+                  className={`min-w-0 truncate text-[13.5px] font-extrabold normal-case tracking-normal ${d.red ? 'text-[#FF8F8F]' : networking ? 'text-[#DDD6FE] drop-shadow-[0_0_6px_rgba(167,139,250,0.45)]' : 'text-[#FFE9A6] drop-shadow-[0_0_6px_rgba(232,197,71,0.35)]'}`}
                   title={nomeCliente}
                 >
                   {nomeCliente}
                 </span>
+                {/* Networking: contato do corretor — a marca violeta, igual na lista e no quadro */}
+                {networking && (
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[#A78BFA]/15 border border-[#A78BFA]/45 text-[#C4B5FD] text-[9.5px] font-extrabold tracking-[0.1em]" title="Networking — contato seu, não se transfere">
+                    🤝 NETWORKING
+                  </span>
+                )}
                 <span className="shrink-0 text-white/25">·</span>
                 <span className="shrink-0 whitespace-nowrap">{d.bar}</span>
                 <span className="ml-auto flex items-center gap-1 shrink-0">
@@ -1247,9 +1282,9 @@ export default function AtendimentoOverlay(props: AtendimentoOverlayProps) {
                     onClick={() => irPara({ t: 'descarte', volta: estado })}
                     disabled={executando}
                     className="text-[11px] font-semibold text-white/35 hover:text-[#FF8F8F] transition-colors disabled:opacity-40"
-                    title="Descartar este cliente (vai pedir o motivo)"
+                    title={networking ? 'Networking não vai pro bolsão — só dá pra apagar de vez' : 'Descartar este cliente (vai pedir o motivo)'}
                   >
-                    🗑 Descartar {nomeCliente}
+                    🗑 {networking ? 'Apagar' : 'Descartar'} {nomeCliente}
                   </button>
                 </div>
               )}

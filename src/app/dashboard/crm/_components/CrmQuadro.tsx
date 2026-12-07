@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * O QUADRO (kanban) — um só, pras duas carteiras.
+ * O QUADRO (kanban) — um CRM só. O networking (contato do corretor) aparece
+ * em violeta no meio dos outros.
  *
- * Colunas = as 6 FASES do funil. Na carteira da REDE entra a sétima, a
- * gaveta de "Interesse futuro" (até 50, com o teto no título): é pra lá que
- * o corretor manda os leads que quer guardar — e é só de lá que eles saem.
+ * Colunas = as 6 FASES do funil + a sétima, a gaveta de "Interesse futuro"
+ * (até 50, com o teto no título): é pra lá que o corretor manda os leads que
+ * quer guardar — e é só de lá que eles saem.
  * Quadro é SÓ leitura: quem move é o circuito (e a gaveta, pelo lead).
  */
 import React, { useState, useEffect, useMemo } from 'react';
@@ -22,15 +23,8 @@ import { getTaskStatusInfo, TaskStatus } from '@/lib/leadTasks';
 import { getDemoLeads } from '@/lib/espelho/demoData';
 import { ETAPAS_DO_ADMIN, ETAPA_INTERESSE_FUTURO } from '@/lib/circuito';
 import {
-  carteiraDoLead, leadGuardado, rotuloOrigem, FASES,
-  CARTEIRA_REDE, CAP_INTERESSE_FUTURO, type Carteira,
+  leadGuardado, rotuloOrigem, FASES, CAP_INTERESSE_FUTURO,
 } from '@/lib/funilVendas';
-
-/** O lead pertence a este quadro? (mesma régua da lista) */
-const daCarteira = (l: { carteira?: unknown; origemTipo?: unknown; guardado?: unknown }, carteira: Carteira) =>
-  carteira === CARTEIRA_REDE
-    ? (carteiraDoLead(l) === CARTEIRA_REDE || leadGuardado(l))
-    : (carteiraDoLead(l) !== CARTEIRA_REDE && !leadGuardado(l));
 
 type LeadsByStage = { [key: string]: Lead[] };
 
@@ -38,7 +32,7 @@ type LeadsByStage = { [key: string]: Lead[] };
 const COR_GAVETA = '#7DD3FC';
 const corDaColuna = (coluna: string) => FASES.find((f) => f.rotulo === coluna)?.cor || COR_GAVETA;
 
-// Persistência dos filtros do kanban (própria — NÃO compartilhada com a lista; uma por carteira)
+// Persistência dos filtros do kanban (própria — NÃO compartilhada com a lista)
 
 // Status de tarefa (label curto no chip → valor do helper compartilhado)
 const TASK_FILTER_OPTIONS: { label: string; value: TaskStatus }[] = [
@@ -86,16 +80,16 @@ const FilterLabel = ({ children }: { children: React.ReactNode }) => (
 // Adaptadores: o tipo Lead compartilhado não declara os campos de origem (só index signature),
 // então extraímos explicitamente antes de passar para os helpers compartilhados.
 const origemDoLead = (lead: Lead) =>
-    getOrigemBucket({ origemTipo: lead.origemTipo, origem: lead.origem });
+    getOrigemBucket({ origemTipo: lead.origemTipo, origem: lead.origem, carteira: lead.carteira });
 const campanhaDoLead = (lead: Lead) =>
     getCampanhaDoLead({ origemTipo: lead.origemTipo, origem: lead.origem, origemPropaganda: lead.origemPropaganda });
 
-export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
-    const ehRede = carteira === CARTEIRA_REDE;
-    const KANBAN_FILTERS_KEY = `crm-kanban-filtros-v2-${carteira}`;
+export default function CrmQuadro() {
+    // a mesma chave de antes, pra ninguém perder os filtros que deixou marcados
+    const KANBAN_FILTERS_KEY = 'crm-kanban-filtros-v2-imobiliaria';
     const { currentUser, isEspelhoDemo } = useAuth();
     const { fasesRotulos, faseDe, normalizeEtapa } = usePipelineStages();
-    const colunas = useMemo(() => (ehRede ? [...fasesRotulos, ETAPA_INTERESSE_FUTURO] : [...fasesRotulos]), [fasesRotulos, ehRede]);
+    const colunas = useMemo(() => [...fasesRotulos, ETAPA_INTERESSE_FUTURO], [fasesRotulos]);
     const [leads, setLeads] = useState<LeadsByStage>({});
     const [loading, setLoading] = useState(true);
 
@@ -150,7 +144,7 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
         if (!currentUser) return;
         setLoading(true);
 
-        // As colunas são as FASES; na rede, a gaveta de Interesse futuro.
+        // As colunas são as FASES + a gaveta de Interesse futuro.
         const stageList = colunas;
         const groupByStage = (list: Lead[]) => {
             const leadsByStage = stageList.reduce<LeadsByStage>((acc, stage) => ({ ...acc, [stage]: [] }), {});
@@ -158,7 +152,6 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
                 const etapa = normalizeEtapa(lead.etapa);
                 // Descartado/Bolsão ficam fora do quadro (bolsa é do admin); Fechamento é coluna
                 if ((ETAPAS_DO_ADMIN as readonly string[]).includes(etapa)) continue;
-                if (!daCarteira(lead, carteira)) continue;
                 // guardado mora na gaveta, seja qual for a etapa dele
                 const stage = leadGuardado(lead) ? ETAPA_INTERESSE_FUTURO : faseDe(etapa);
                 if (leadsByStage[stage]) {
@@ -195,7 +188,7 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
         });
 
         return () => unsubscribe();
-    }, [currentUser, isEspelhoDemo, colunas, faseDe, normalizeEtapa, carteira]);
+    }, [currentUser, isEspelhoDemo, colunas, faseDe, normalizeEtapa]);
 
     // Campanhas (propagandas) distintas nos leads carregados, com contagem — mesmo padrão do filtro rápido da lista
     const campanhas = useMemo(() => {
@@ -269,7 +262,7 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
 
     return (
         <div className="flex flex-col min-h-0 flex-1 min-w-0">
-            <CrmHeader carteira={carteira} />
+            <CrmHeader />
             <main className="flex flex-col flex-1 min-h-0 gap-4 mt-4 min-w-0">
                 <div className="flex flex-col flex-1 min-h-0 al-card relative p-4 min-w-0 overflow-hidden">
                     <div className="absolute inset-x-0 top-0 gx-line" />

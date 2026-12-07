@@ -384,7 +384,7 @@ export default function FunilCadenciasPage() {
     if (!imobiliariaId || semCarteira.length === 0) return;
     const ok = await confirmDialog({
       title: 'Separar as carteiras',
-      message: `${semCarteira.length} lead${semCarteira.length !== 1 ? 's' : ''} nasceram antes das carteiras. Vão receber o carimbo que a origem deles já diz: ${previewCarteira.casa} da casa, ${previewCarteira.rede} da rede dos corretores. Ninguém muda de CRM — o campo só fica gravado.`,
+      message: `${semCarteira.length} lead${semCarteira.length !== 1 ? 's' : ''} nasceram antes das carteiras. Vão receber o carimbo que a origem deles já diz: ${previewCarteira.casa} da casa, ${previewCarteira.rede} de networking. Ninguém muda de CRM — o campo só fica gravado.`,
       confirmLabel: 'Carimbar agora',
     });
     if (!ok) return;
@@ -461,13 +461,13 @@ export default function FunilCadenciasPage() {
             <div className="flex flex-wrap items-center gap-3 mb-1">
               <h2 className="al-display text-[14px] font-bold text-white uppercase tracking-[0.14em]">O funil de vendas</h2>
               <span className="ml-auto text-[11px] text-text-secondary tabular-nums">
-                {vivos.length} lead{vivos.length !== 1 ? 's' : ''} vivos · {daCasa.length} da casa · {daRede.length} da rede · {guardados} guardados
+                {vivos.length} lead{vivos.length !== 1 ? 's' : ''} vivos · {daCasa.length} da casa · {daRede.length} de networking · {guardados} guardados
               </span>
             </div>
             <p className="text-[10.5px] text-text-secondary mb-3">
               Em cada fase: quantos estão nela <b className="text-white">agora</b> e a <b className="text-white">conversão realizada</b> (quantos chegaram até ali, sobre
               quem chegou na fase anterior) contra a esperada. Verde bateu a régua; amarelo ficou perto; vermelho ficou longe.
-              A rede dos corretores aparece separada — a régua é a mesma, mas o admin lê os dois lados.
+              O networking dos corretores aparece separado — a régua é a mesma, mas o admin lê os dois lados.
             </p>
 
             <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
@@ -478,8 +478,8 @@ export default function FunilCadenciasPage() {
                     <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Agora · casa</th>
                     <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Chegaram</th>
                     <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Conversão casa</th>
-                    <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Agora · rede</th>
-                    <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Conversão rede</th>
+                    <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Agora · networking</th>
+                    <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right">Conversão networking</th>
                     <th className="px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-text-secondary text-right" title="de 100 leads, quantos a régua espera ver chegar aqui">de 100</th>
                   </tr>
                 </thead>
@@ -617,10 +617,10 @@ export default function FunilCadenciasPage() {
           {/* 5. As carteiras — carimbar quem nasceu antes */}
           <div className="al-card relative overflow-hidden p-4">
             <div className="absolute inset-x-0 top-0 gx-line" />
-            <h2 className="al-display text-[14px] font-bold text-white uppercase tracking-[0.14em] mb-1">As duas carteiras</h2>
+            <h2 className="al-display text-[14px] font-bold text-white uppercase tracking-[0.14em] mb-1">Casa e networking</h2>
             <p className="text-[10.5px] text-text-secondary mb-3">
-              Lead da <b className="text-white">casa</b> (propaganda, ligação ativa, distribuição) é cobrado pelo circuito. Lead da <b className="text-white">rede</b> do corretor
-              (networking, indicação, ação de rua, plantão) mora no CRM &quot;Minha rede&quot; dele, com agenda opcional e sem contar atraso.
+              Tudo mora no mesmo CRM e o circuito cobra todo mundo igual. O <b className="text-white">networking</b> (contato do próprio corretor — inclusive a antiga
+              indicação, ação de rua e plantão) só aparece em violeta e não pode ser transferido nem redistribuído.
               Leads antigos não têm o campo gravado — o sistema deduz pela origem. Carimbar deixa isso explícito no cadastro (útil pra separar os números depois).
             </p>
             {semCarteira.length === 0 ? (
@@ -631,7 +631,7 @@ export default function FunilCadenciasPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-[12px] text-white">
                   <b className="tabular-nums">{semCarteira.length}</b> sem carimbo →
-                  <span className="text-text-secondary"> {previewCarteira.casa} da casa · {previewCarteira.rede} da rede</span>
+                  <span className="text-text-secondary"> {previewCarteira.casa} da casa · {previewCarteira.rede} de networking</span>
                 </span>
                 <button type="button" onClick={handleCarimbar} disabled={carimbando} className={btnPrimario}>
                   {carimbando ? 'Carimbando...' : 'Separar as carteiras'}

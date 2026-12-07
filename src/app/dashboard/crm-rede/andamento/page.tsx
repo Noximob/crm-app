@@ -1,9 +1,11 @@
 'use client';
 
-/** /dashboard/crm-rede/andamento — o quadro da REDE, com a gaveta de Interesse futuro. */
-import CrmQuadro from '../../crm/_components/CrmQuadro';
-import { CARTEIRA_REDE } from '@/lib/funilVendas';
+/** /dashboard/crm-rede/andamento — a "Minha rede" foi apagada: leva pro quadro do CRM. */
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function AndamentoRedePage() {
-  return <CrmQuadro carteira={CARTEIRA_REDE} />;
+export default function CrmRedeAndamentoRedirect() {
+  const router = useRouter();
+  useEffect(() => { router.replace('/dashboard/crm/andamento'); }, [router]);
+  return null;
 }

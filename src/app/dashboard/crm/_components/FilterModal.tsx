@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { QUALIFICATION_QUESTIONS } from '@/lib/qualificacao';
 import { TIPO_TAREFA_MEET, TIPO_TAREFA_VISITA, TIPO_TAREFA_PRODUTO, TIPOS_CONTATO } from '@/lib/circuito';
-import { ORIGENS_TODAS, rotuloOrigem, FASES_ROTULOS } from '@/lib/funilVendas';
+import { ORIGENS_LEAD, ORIGEM_NETWORKING, ehNetworking, rotuloOrigem, FASES_ROTULOS } from '@/lib/funilVendas';
 
 // Valor interno (bate com lead.taskStatus) + rótulo amigável exibido no chip
 const TASK_STATUS_OPTIONS: { value: string; label: string }[] = [
@@ -46,18 +46,20 @@ export function getAcaoBuckets(pendentes: { type?: string; description?: string 
     return buckets.size > 0 ? Array.from(buckets) : ['Sem próxima ação'];
 }
 
-// Origens conhecidas: as duas carteiras juntas (src/lib/funilVendas.ts).
+// Origens conhecidas: as do "Novo Lead" (src/lib/funilVendas.ts).
 // Leads legados sem origemTipo caem em "Outros".
-export const ORIGEM_FILTER_OPTIONS = ORIGENS_TODAS;
+export const ORIGEM_FILTER_OPTIONS = ORIGENS_LEAD;
 
 /**
  * Deriva a "origem" de um lead para fins de filtro:
+ * - networking (inclusive a antiga rede: indicação, plantão…) → Networking;
  * - origemTipo válido → usa direto;
  * - senão, origem começando com "Propaganda" → Propaganda;
  * - senão, origem igual a uma das opções conhecidas → essa opção;
  * - qualquer outra coisa (legado, texto livre, sem origem) → "Outros".
  */
-export function getOrigemBucket(lead: { origemTipo?: unknown; origem?: unknown }): string {
+export function getOrigemBucket(lead: { origemTipo?: unknown; origem?: unknown; carteira?: unknown }): string {
+    if (ehNetworking(lead)) return ORIGEM_NETWORKING;
     const conhecidas = ORIGEM_FILTER_OPTIONS as readonly string[];
     const tipo = typeof lead.origemTipo === 'string' ? lead.origemTipo.trim() : '';
     if (conhecidas.includes(tipo)) return tipo;
@@ -98,7 +100,7 @@ interface FilterModalProps {
     /** Campanhas distintas encontradas nos leads carregados (com contagem) */
     campanhas?: { nome: string; count: number }[];
     /**
-     * As colunas do quadro que chamou (as 6 fases; na rede, mais a gaveta).
+     * As colunas do quadro que chamou (as 6 fases e a gaveta de Interesse futuro).
      * Sem isso, usa as 6 fases.
      */
     colunas?: readonly string[];

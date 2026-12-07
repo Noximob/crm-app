@@ -1,19 +1,13 @@
 'use client';
 
 /**
- * A LISTA DO CRM — uma só, pras duas carteiras.
+ * A LISTA DO CRM — um CRM só (/dashboard/crm).
  *
- * O mesmo componente serve o CRM da casa (/dashboard/crm) e o CRM da rede do
- * corretor (/dashboard/crm-rede). O gestor pediu que o segundo fosse
- * EXATAMENTE igual ao primeiro — então é o mesmo código, com uma prop.
+ * A antiga "Minha rede" veio pra cá: o contato do próprio corretor é o
+ * NETWORKING, que aparece em violeta e é cobrado igual aos outros. Os leads
+ * GUARDADOS ficam na coluna "Interesse futuro" (a gaveta, até 50, sem cobrança).
  *
- * O que muda por carteira:
- *   · quais leads entram (casa: da imobiliária e não guardados; rede: os do
- *     corretor + os que ele GUARDOU em Interesse futuro);
- *   · a coluna "Interesse futuro" (só na rede — é a gaveta dele, até 50);
- *   · "Ação agora" não existe na rede: agendar ali é opcional.
- *
- * As colunas são as 6 FASES do funil (não as 8 casas do circuito).
+ * As colunas são as 6 FASES do funil (não as 8 casas do circuito) + a gaveta.
  */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -26,19 +20,12 @@ import Link from 'next/link';
 import FilterModal, { Filters, ORIGEM_FILTER_OPTIONS, ACAO_FILTER_OPTIONS, getOrigemBucket, getCampanhaDoLead, getAcaoBuckets } from './FilterModal';
 import { getDemoLeads } from '@/lib/espelho/demoData';
 import LoadingState from '@/components/ui/LoadingState';
-import { ensureTarefasPendentes } from '@/lib/leadTasks';
+import { ensureTarefasPendentes, getTaskStatusInfo, type TarefaPendente } from '@/lib/leadTasks';
 import { ETAPA_FECHADO, ETAPA_DESCARTADO, ETAPAS_DO_ADMIN, ETAPA_INTERESSE_FUTURO } from '@/lib/circuito';
 import { statusDoLead, type StatusLead } from '@/lib/statusLead';
 import {
-  carteiraDoLead, leadGuardado, contaNaDisciplina, rotuloDaFase, rotuloOrigem,
-  CARTEIRA_REDE, CAP_INTERESSE_FUTURO, type Carteira,
+  leadGuardado, contaNaDisciplina, rotuloDaFase, rotuloOrigem, ehNetworking, CAP_INTERESSE_FUTURO,
 } from '@/lib/funilVendas';
-
-/** O lead pertence a esta lista? Casa: da imobiliária e fora da gaveta. Rede: do corretor, ou guardado. */
-const daCarteira = (l: { carteira?: unknown; origemTipo?: unknown; guardado?: unknown }, carteira: Carteira) =>
-  carteira === CARTEIRA_REDE
-    ? (carteiraDoLead(l) === CARTEIRA_REDE || leadGuardado(l))
-    : (carteiraDoLead(l) !== CARTEIRA_REDE && !leadGuardado(l));
 
 const ROTULO_FECHADO = rotuloDaFase(ETAPA_FECHADO);
 
@@ -54,7 +41,7 @@ interface Lead {
   origem?: string;
   origemTipo?: string;
   origemPropaganda?: string;
-  /** 'imobiliaria' | 'rede' — sem campo, decide pela origem */
+  /** 'rede' = networking (contato do corretor); sem campo, decide pela origem */
   carteira?: string;
   /** guardado na gaveta de Interesse futuro */
   guardado?: boolean;
@@ -128,6 +115,23 @@ const SectionTitle = ({ children, className = '' }: { children: React.ReactNode,
   </div>
 );
 
+/**
+ * "Atrasada", "Para hoje", "Futura" e "Sem tarefa" olham a TAREFA — a mesma
+ * conta dos números do Plano de ação da tela inicial. Sem isso, o botão
+ * "Tarefas atrasadas" abria a lista vazia: lead cobrado com tarefa vencida
+ * aparece como "⚡ Ação agora" na coluna de status, mas ele É atrasado.
+ * Igual à tela inicial, ficam de fora a venda fechada e a gaveta (não cobrada).
+ */
+const STATUS_PELA_TAREFA: readonly StatusLead[] = ['Tarefa em Atraso', 'Tarefa do Dia', 'Tarefa Futura', 'Sem tarefa'];
+function bateStatusDaTarefa(
+    lead: { taskStatus: StatusLead; pendentes?: unknown[]; guardado?: unknown; carteira?: unknown; origemTipo?: unknown },
+    filtro: StatusLead,
+): boolean {
+    if (!STATUS_PELA_TAREFA.includes(filtro)) return lead.taskStatus === filtro;
+    if (lead.taskStatus === 'Venda fechada' || !contaNaDisciplina(lead)) return false;
+    return getTaskStatusInfo((lead.pendentes || []) as TarefaPendente[]) === filtro;
+}
+
 const TAREFA_PARAM_MAP: Record<string, StatusLead> = {
     acao: 'Ação agora',
     atraso: 'Tarefa em Atraso',
@@ -136,14 +140,13 @@ const TAREFA_PARAM_MAP: Record<string, StatusLead> = {
     futura: 'Tarefa Futura',
 };
 
-export default function CrmLista({ carteira }: { carteira: Carteira }) {
-    const ehRede = carteira === CARTEIRA_REDE;
-    // estado da lista guardado por carteira — filtro da casa não vaza pra rede
-    const CRM_LIST_STATE_KEY = `crm-list-state-v2-${carteira}`;
+export default function CrmLista() {
+    // estado da lista (filtros, busca, página) — a mesma chave de antes, pra ninguém perder o que deixou marcado
+    const CRM_LIST_STATE_KEY = 'crm-list-state-v2-imobiliaria';
     const { currentUser, isEspelhoDemo } = useAuth();
     const { fasesRotulos, faseDe, normalizeEtapa } = usePipelineStages();
-    // As colunas desta lista: as 6 fases; na rede, mais a gaveta.
-    const colunas = useMemo(() => (ehRede ? [...fasesRotulos, ETAPA_INTERESSE_FUTURO] : [...fasesRotulos]), [fasesRotulos, ehRede]);
+    // As colunas da lista: as 6 fases + a gaveta de Interesse futuro.
+    const colunas = useMemo(() => [...fasesRotulos, ETAPA_INTERESSE_FUTURO], [fasesRotulos]);
     // A coluna de um lead: guardado mora na gaveta, senão é a fase da etapa dele.
     const colunaDe = (lead: { etapa?: string; guardado?: unknown }) =>
         leadGuardado(lead) ? ETAPA_INTERESSE_FUTURO : faseDe(lead.etapa);
@@ -221,7 +224,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         }
     }, []);
 
-    // Se a coluna filtrada não existe nesta carteira (ex.: gaveta só na rede), limpa o filtro.
+    // Se a coluna filtrada não existe mais (ex.: fase renomeada), limpa o filtro.
     useEffect(() => {
         if (activeFilter && !colunas.includes(activeFilter)) {
             setActiveFilter(null);
@@ -258,7 +261,6 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
             // Bolsão/Descartado ficam só na área do admin — não aparecem pro corretor
             setLeads(getDemoLeads()
                 .filter(l => !(ETAPAS_DO_ADMIN as readonly string[]).includes(normalizeEtapa((l as any).etapa)))
-                .filter(l => daCarteira(l as any, carteira))
                 .map(l => {
                     const pendentes = ((l as any).tasks || []).filter((t: any) => t.status === 'pendente');
                     return {
@@ -277,7 +279,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
             setLeads([]);
             setLoading(false);
         }
-    }, [currentUser, isEspelhoDemo, carteira]);
+    }, [currentUser, isEspelhoDemo]);
 
     // Tempo real para o lead mais novo (não usado no modo Espelho)
     useEffect(() => {
@@ -295,7 +297,6 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
             const leadData = { id: doc.id, ...doc.data() } as Lead;
             // Bolsão/Descartado são da área do admin — não entram na lista do corretor
             if ((ETAPAS_DO_ADMIN as readonly string[]).includes(normalizeEtapa(leadData.etapa))) return;
-            if (!daCarteira(leadData, carteira)) return;
             // Lead novo já traz tarefasPendentes ([]); ensure cobre leads legados sem o campo
             const tarefasMap = await ensureTarefasPendentes([leadData]);
             leadData.pendentes = tarefasMap.get(leadData.id) || [];
@@ -310,7 +311,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
             });
         });
         return () => unsubscribe();
-    }, [currentUser, carteira]);
+    }, [currentUser]);
 
     // Carrega todos os leads do usuário (até MAX_LEADS_LOAD), com taskStatus calculado igual ao dashboard,
     // para filtros de tarefa (Atrasada / Hoje) baterem com os números do dashboard e nenhum lead "sumir".
@@ -331,9 +332,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                 leadData.qualificacao = leadDoc.data().qualificacao || {};
                 return leadData;
             // Bolsão/Descartado são da área do admin — não aparecem pro corretor
-            }).filter(lead => !(ETAPAS_DO_ADMIN as readonly string[]).includes(normalizeEtapa(lead.etapa)))
-              // cada lista mostra só a sua carteira (a gaveta mora na rede)
-              .filter(lead => daCarteira(lead, carteira));
+            }).filter(lead => !(ETAPAS_DO_ADMIN as readonly string[]).includes(normalizeEtapa(lead.etapa)));
             const tarefasMap = await ensureTarefasPendentes(rawLeads);
             const newLeads = rawLeads.map(leadData => {
                 leadData.pendentes = tarefasMap.get(leadData.id) || [];
@@ -390,7 +389,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         }
 
         if (activeTaskFilter) {
-            leadsToFilter = leadsToFilter.filter(lead => lead.taskStatus === activeTaskFilter);
+            leadsToFilter = leadsToFilter.filter(lead => bateStatusDaTarefa(lead, activeTaskFilter));
         }
 
         // Próxima ação: o que está MARCADO com o cliente (meet, visita, proposta, follow-up…)
@@ -458,7 +457,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         return leadsToFilter;
     }, [leads, searchTerm, soImportantes, activeFilter, activeTaskFilter, activeAcaoFilter, activeOrigemFilter, activePropagandaFilter, advancedFilters, faseDe]);
 
-    // Quantos ⭐ Importantes esta carteira tem — o número no botão do filtro
+    // Quantos ⭐ Importantes o CRM tem — o número no botão do filtro
     const totalImportantes = useMemo(() => leads.filter(lead => lead.importante === true).length, [leads]);
 
     // Campanhas (propagandas) distintas nos leads carregados, com contagem — para os chips "Qual propaganda?"
@@ -534,15 +533,15 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         <>
         {/* Altura fixa: só os leads rolam; título, busca, paginação, filtros e cabeçalho da tabela ficam fixos */}
         <div className="flex flex-col h-[calc(100vh-5rem)] min-h-0 p-3 sm:p-4 overflow-hidden">
-            <CrmHeader carteira={carteira} />
+            <CrmHeader />
             <main className="flex flex-col flex-1 min-h-0 gap-2 mt-2">
                 {/* Card principal — parte de cima fixa; compacta para sobrar mais espaço pros leads */}
                 <div className="al-card relative overflow-hidden flex flex-col flex-1 min-h-0 p-3 rounded-2xl">
                     <div className="absolute inset-x-0 top-0 gx-line" />
                     {/* Uma linha (pode quebrar): título | busca | filtros | Filtro Completo + Limpar | contagem+setas — setas economizam espaço */}
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-2 flex-shrink-0 min-w-0">
-                        <SectionTitle>{ehRede ? 'Minha rede' : 'Gestão de Leads'}</SectionTitle>
-                        {ehRede && (
+                        <SectionTitle>Gestão de Leads</SectionTitle>
+                        {leads.some(l => leadGuardado(l)) && (
                             <span className="text-[11px] font-bold text-[#7DD3FC] bg-[#7DD3FC]/10 border border-[#7DD3FC]/30 rounded-full px-2.5 py-1 tabular-nums" title="Leads guardados em Interesse futuro — a gaveta tem teto">
                                 💤 {leads.filter(l => leadGuardado(l)).length}/{CAP_INTERESSE_FUTURO} guardados
                             </span>
@@ -825,10 +824,16 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                         <td colSpan={6} className="text-center text-text-secondary py-8">Nenhum lead nesta página.</td>
                                     </tr>
                                 )}
-                                {!loading && paginatedLeads.map((lead) => (
-                                    <tr key={lead.id} className="border-b border-white/[0.05] last:border-b-0 hover:bg-white/[0.04] transition-colors">
-                                        <td className="px-3 py-1.5 text-sm font-medium text-white w-1/5 truncate max-w-[180px]">
+                                {!loading && paginatedLeads.map((lead) => {
+                                    // Networking (contato do corretor) em violeta — o resto, como sempre
+                                    const net = ehNetworking(lead);
+                                    return (
+                                    <tr key={lead.id} className={`border-b border-white/[0.05] last:border-b-0 transition-colors ${net
+                                        ? 'bg-[#A78BFA]/[0.18] hover:bg-[#A78BFA]/[0.24] shadow-[inset_4px_0_0_#A78BFA]'
+                                        : 'hover:bg-white/[0.04]'}`}>
+                                        <td className={`px-3 py-1.5 text-sm font-medium w-1/5 truncate max-w-[180px] ${net ? 'text-[#C4B5FD]' : 'text-white'}`}>
                                             {lead.importante === true && <span className="mr-1" title="Importante">⭐</span>}
+                                            {net && <span className="mr-1" title="Networking — contato seu, não se transfere">🤝</span>}
                                             {lead.nome}
                                         </td>
                                         <td className="px-3 py-1.5 text-xs text-text-secondary w-1/6 truncate max-w-[140px]">{lead.telefone}</td>
@@ -862,7 +867,8 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                    );
+                                })}
                             </tbody>
                         </table>
                         {!loading && leads.length >= MAX_LEADS_LOAD && (
@@ -894,11 +900,14 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                         tabIndex={0}
                                         onClick={() => router.push(`/dashboard/crm/${lead.id}`)}
                                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/dashboard/crm/${lead.id}`); } }}
-                                        className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 active:scale-[0.99] transition-transform cursor-pointer"
+                                        className={`rounded-2xl p-4 active:scale-[0.99] transition-transform cursor-pointer border ${ehNetworking(lead)
+                                            ? 'bg-[#A78BFA]/[0.16] border-[#A78BFA]/60'
+                                            : 'bg-white/[0.03] border-white/[0.08]'}`}
                                     >
                                         <div className="flex items-center justify-between gap-3 min-w-0">
-                                            <p className="font-semibold text-white truncate">
+                                            <p className={`font-semibold truncate ${ehNetworking(lead) ? 'text-[#C4B5FD]' : 'text-white'}`}>
                                                 {lead.importante === true && <span className="mr-1" title="Importante">⭐</span>}
+                                                {ehNetworking(lead) && <span className="mr-1" title="Networking — contato seu, não se transfere">🤝</span>}
                                                 {lead.nome}
                                             </p>
                                             <span className="shrink-0 text-[11px] text-text-secondary">

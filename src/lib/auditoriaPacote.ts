@@ -45,7 +45,7 @@ export interface LeadAud {
   circuito?: { desde?: unknown; tentativas?: number; contatosFeitos?: number; primeiroContatoEm?: unknown; tentativasAtePrimeiroContato?: number };
   etapasHist?: { de?: string; para?: string; em?: unknown; porNome?: string }[];
   tarefasPendentes?: { id?: string; description?: string; type?: string; dueDate?: unknown }[];
-  /** 'imobiliaria' | 'rede' — a rede não conta na disciplina */
+  /** 'imobiliaria' | 'rede' (rede = networking: conta na disciplina igual, só não se transfere) */
   carteira?: string;
   /** guardado na gaveta de Interesse futuro — fora da disciplina */
   guardado?: boolean;

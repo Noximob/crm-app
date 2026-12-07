@@ -1,14 +1,15 @@
 'use client';
 
 /**
- * /dashboard/crm-rede — o CRM DA REDE do corretor: networking, indicação,
- * ação de rua, cliente de plantão — e a gaveta de Interesse futuro (até 50).
- * Exatamente o mesmo CRM da casa, com outra carteira: agendar tarefa é
- * opcional e atraso aqui não pesa na métrica.
+ * /dashboard/crm-rede — a antiga "Minha rede" foi apagada: os contatos do
+ * corretor viraram NETWORKING dentro do CRM. Endereço salvo (favorito, app
+ * instalado) cai direto no CRM.
  */
-import CrmLista from '../crm/_components/CrmLista';
-import { CARTEIRA_REDE } from '@/lib/funilVendas';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function CrmRedePage() {
-  return <CrmLista carteira={CARTEIRA_REDE} />;
+export default function CrmRedeRedirect() {
+  const router = useRouter();
+  useEffect(() => { router.replace('/dashboard/crm'); }, [router]);
+  return null;
 }

@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, updateDoc, deleteDoc, writeBatch, query, where, Timestamp, setDoc, doc as firestoreDoc, getDoc } from 'firebase/firestore';
 import { PIPELINE_STAGES } from '@/lib/constants';
+import { ehNetworking } from '@/lib/funilVendas';
+import { deleteLeadsComSubcolecoes } from '@/lib/leadDelete';
 import { confirmDialog } from '@/components/ui/ConfirmDialog';
 import LoadingState from '@/components/ui/LoadingState';
 
@@ -119,7 +121,7 @@ export default function DeveloperPage() {
       return;
     }
     const ok = await confirmDialog({
-      message: `Excluir o corretor "${user.nome || user.email}"?\n\nOs leads dele serão enviados para o topo do funil da imobiliária. Esta ação não pode ser desfeita.`,
+      message: `Excluir o corretor "${user.nome || user.email}"?\n\nOs leads da casa vão para o topo do funil da imobiliária. Os de networking (contato dele) não se redistribuem: são apagados. Esta ação não pode ser desfeita.`,
       danger: true,
       confirmLabel: 'Excluir',
     });
@@ -143,14 +145,18 @@ export default function DeveloperPage() {
       // 2. Primeira etapa do circuito (Entrada) — as etapas agora são fixas
       const primeiraEtapa = PIPELINE_STAGES[0];
 
-      // 3. Reatribuir leads do corretor para a imobiliária (topo do funil)
+      // 3. Reatribuir os leads DA CASA do corretor para a imobiliária (topo do funil).
+      //    Networking é contato dele: não se redistribui — é apagado (com tarefas e histórico).
       const leadsSnap = await getDocs(query(collection(db, 'leads'), where('userId', '==', user.id)));
-      if (!leadsSnap.empty) {
-        if (!destinoUid) {
-          setMessage('Conta da imobiliária (destino dos leads) não encontrada. Exclusão cancelada.');
-          return;
-        }
-        const docsArr = leadsSnap.docs;
+      const networkingIds = leadsSnap.docs.filter(d => ehNetworking(d.data() as any)).map(d => d.id);
+      const daCasaDocs = leadsSnap.docs.filter(d => !ehNetworking(d.data() as any));
+      if (daCasaDocs.length > 0 && !destinoUid) {
+        setMessage('Conta da imobiliária (destino dos leads) não encontrada. Exclusão cancelada.');
+        return;
+      }
+      if (networkingIds.length > 0) await deleteLeadsComSubcolecoes(networkingIds);
+      if (daCasaDocs.length > 0) {
+        const docsArr = daCasaDocs;
         for (let i = 0; i < docsArr.length; i += 450) {
           const batch = writeBatch(db);
           docsArr.slice(i, i + 450).forEach(d => {
@@ -165,7 +171,8 @@ export default function DeveloperPage() {
       setCorretores(prev => prev.filter(c => c.id !== user.id));
       setMessage(
         leadsSnap.size > 0
-          ? `Corretor excluído. ${leadsSnap.size} lead(s) enviados ao topo do funil da imobiliária.`
+          ? `Corretor excluído. ${daCasaDocs.length} lead(s) da casa enviados ao topo do funil da imobiliária`
+            + (networkingIds.length > 0 ? `; ${networkingIds.length} de networking apagados.` : '.')
           : 'Corretor excluído.'
       );
     } catch (err) {

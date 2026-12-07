@@ -324,11 +324,11 @@ export default function VisualizarCrmCorretorPage() {
         (buscaDigitos.length >= 3 && (l.telefone || '').replace(/\D/g, '').includes(buscaDigitos))
       );
     }
-    // Carteira: a casa entrega × o corretor traz (a gaveta mora na rede)
+    // Da casa × networking (contato do corretor)
     if (filtroCarteira !== 'todas') {
       list = list.filter(l => filtroCarteira === CARTEIRA_REDE
-        ? (carteiraDoLead(l) === CARTEIRA_REDE || leadGuardado(l))
-        : (carteiraDoLead(l) !== CARTEIRA_REDE && !leadGuardado(l)));
+        ? carteiraDoLead(l) === CARTEIRA_REDE
+        : carteiraDoLead(l) !== CARTEIRA_REDE);
     }
     // Filtra pela COLUNA do quadro (fase do funil, ou a gaveta),
     // pro admin ver exatamente o mesmo que o corretor vê no CRM dele.
@@ -456,7 +456,7 @@ export default function VisualizarCrmCorretorPage() {
                         <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wide mb-2 px-1">Etapa do funil</p>
                         <div className="flex flex-wrap gap-2 mb-3">
                           {/* a carteira vem antes da etapa: primeiro "de quem é", depois "onde está" */}
-                          {([['todas', 'Tudo'], ['imobiliaria', '🏢 Da casa'], [CARTEIRA_REDE, '🤝 Rede dele']] as const).map(([v, rot]) => (
+                          {([['todas', 'Tudo'], ['imobiliaria', '🏢 Da casa'], [CARTEIRA_REDE, '🤝 Networking']] as const).map(([v, rot]) => (
                             <button key={v} type="button" onClick={() => { setFiltroCarteira(v as FiltroCarteira); setCurrentPage(1); }}
                               className={`px-2.5 py-1.5 text-xs font-semibold border rounded-lg transition-colors whitespace-nowrap ${filtroCarteira === v
                                 ? 'bg-[#E8C547]/15 border-[#E8C547]/60 text-[#FFE9A6]'
@@ -626,8 +626,13 @@ export default function VisualizarCrmCorretorPage() {
                         <tr><td colSpan={6} className="text-center text-text-secondary py-8">Nenhum lead corresponde aos filtros. Limpe os filtros ou altere a busca.</td></tr>
                       )}
                       {!loading && totalFiltered > 0 && paginatedLeads.map(lead => (
-                        <tr key={lead.id} className="border-b border-white/10 last:border-b-0 hover:bg-white/5 transition-colors">
-                          <td className="px-3 py-1.5 text-sm font-medium text-white w-1/5 truncate max-w-[180px]">{lead.nome}</td>
+                        <tr key={lead.id} className={`border-b border-white/10 last:border-b-0 transition-colors ${carteiraDoLead(lead) === CARTEIRA_REDE
+                          ? 'bg-[#A78BFA]/[0.18] hover:bg-[#A78BFA]/[0.24] shadow-[inset_4px_0_0_#A78BFA]'
+                          : 'hover:bg-white/5'}`}>
+                          <td className={`px-3 py-1.5 text-sm font-medium w-1/5 truncate max-w-[180px] ${carteiraDoLead(lead) === CARTEIRA_REDE ? 'text-[#C4B5FD]' : 'text-white'}`}>
+                            {carteiraDoLead(lead) === CARTEIRA_REDE && <span className="mr-1" title="Networking — contato do corretor, não se transfere">🤝</span>}
+                            {lead.nome}
+                          </td>
                           <td className="px-3 py-1.5 text-xs text-text-secondary w-1/6 truncate max-w-[140px]">{lead.telefone}</td>
                           <td className="px-3 py-1.5 text-center w-1/12">
                             <a

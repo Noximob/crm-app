@@ -8,7 +8,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { Lead } from '@/types';
 import LoadingState from '@/components/ui/LoadingState';
 import { ensureTarefasPendentes, getTaskStatusInfo, toJsDate, TarefaPendente, TaskStatus } from '@/lib/leadTasks';
-import { contaNaDisciplina } from '@/lib/funilVendas';
+import { contaNaDisciplina, ehNetworking } from '@/lib/funilVendas';
 import { getDemoLeads } from '@/lib/espelho/demoData';
 import { formatarTelefone, linkWhatsApp, linkTelefone } from '@/lib/telefone';
 
@@ -113,8 +113,9 @@ export default function TaskListModal({ isOpen, onClose }: TaskListModalProps) {
                     tarefasMap = await ensureTarefasPendentes(allLeads);
                 }
 
-                // A rede do corretor e a gaveta não entram na agenda de cobrança:
-                // agendar ali é opcional — o que ele marcou aparece na Agenda Completa.
+                // A gaveta de Interesse futuro não entra na agenda de cobrança: agendar
+                // ali é opcional — o que ele marcou aparece na Agenda Completa.
+                // (Networking é cobrado igual — só aparece em violeta.)
                 const settledLeads: LeadWithTask[] = allLeads.filter((lead) => contaNaDisciplina(lead)).map((lead) => {
                     const pendentes = tarefasMap.get(lead.id) || [];
                     const { task, due } = proximaTarefa(pendentes);
@@ -183,10 +184,17 @@ export default function TaskListModal({ isOpen, onClose }: TaskListModalProps) {
                             <tbody>
                                 {leadsWithTasks.map(lead => {
                                     const atrasada = lead.taskStatus === 'Tarefa em Atraso';
+                                    // Networking (contato do corretor) em violeta — igual na lista e no quadro
+                                    const net = ehNetworking(lead);
                                     return (
-                                        <tr key={lead.id} className="border-b border-white/[0.05] hover:bg-white/[0.04] transition-colors">
+                                        <tr key={lead.id} className={`border-b border-white/[0.05] transition-colors ${net
+                                            ? 'bg-[#A78BFA]/[0.18] hover:bg-[#A78BFA]/[0.24] shadow-[inset_4px_0_0_#A78BFA]'
+                                            : 'hover:bg-white/[0.04]'}`}>
                                             <td className="py-3 px-3 max-w-[200px]">
-                                                <span className="block truncate font-semibold text-white">{lead.nome}</span>
+                                                <span className={`block truncate font-semibold ${net ? 'text-[#C4B5FD]' : 'text-white'}`}>
+                                                    {net && <span className="mr-1" title="Networking — contato seu, não se transfere">🤝</span>}
+                                                    {lead.nome}
+                                                </span>
                                                 {lead.telefone && (
                                                     <span className="mt-0.5 flex items-center gap-1.5">
                                                         <span className="text-[11px] text-text-secondary tabular-nums">{formatarTelefone(lead.telefone)}</span>
