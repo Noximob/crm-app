@@ -13,6 +13,7 @@
  *     de madrugada.
  */
 import { contaNaDisciplina } from '@/lib/funilVendas';
+import { anotacaoDoCorretor } from '@/lib/anotacoes';
 import {
   mapEtapaCircuito, etapaIndex, ETAPAS_CIRCUITO, ehInteresseFuturo,
   ETAPA_FECHADO, ETAPA_DESCARTADO, ETAPA_MEET_AGENDADO, ETAPA_MEET_FEITO,
@@ -1003,7 +1004,8 @@ export function computarPanorama(
         }
       }
       if (!temFutura) p.leads_sem_tarefa_futura++;
-      if (!String(l.anotacoes || '').trim()) p.leads_sem_anotacao++;
+      // a linha automática "📣 Veio da propaganda" não conta como anotação do corretor
+      if (!anotacaoDoCorretor(l.anotacoes)) p.leads_sem_anotacao++;
       const temQualif = !!l.qualificacao && Object.values(l.qualificacao).some((v) => Array.isArray(v) && v.length > 0);
       if (!temQualif) p.leads_sem_qualificacao++;
     }
@@ -1178,7 +1180,7 @@ export function montarPacote(o: OpcoesPacote, agora = Date.now()): Record<string
         : null,
       dias_sem_toque: ultimo ? Math.floor((agora - ultimo) / DIA) : null,
       ultimo_toque_em: iso(ultimo),
-      anotacoes_livres: l.anotacoes ? String(l.anotacoes) : null,
+      anotacoes_livres: anotacaoDoCorretor(l.anotacoes) || null,
       descartado_em: iso(msOf(l.descartadoEm)),
       descarte_motivo: l.descartadoMotivo || null,
       rodizio: meuAds ? {

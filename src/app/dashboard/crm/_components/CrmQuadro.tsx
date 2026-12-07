@@ -105,6 +105,8 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
     const [campanhaFilter, setCampanhaFilter] = useState<string | null>(null);
     const [taskFilter, setTaskFilter] = useState<TaskStatus | null>(null);
     const [acaoFilter, setAcaoFilter] = useState<string | null>(null);
+    // Só os ⭐ Importantes (marcados no atendimento) — mesmo botão da lista
+    const [soImportantes, setSoImportantes] = useState(false);
     const [filtersRestored, setFiltersRestored] = useState(false);
 
     // Restaurar filtros da sessão (chave própria do kanban)
@@ -126,6 +128,7 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
                 if (typeof saved.acaoFilter === 'string' && (ACAO_FILTER_OPTIONS as readonly string[]).includes(saved.acaoFilter)) {
                     setAcaoFilter(saved.acaoFilter);
                 }
+                if (saved.soImportantes === true) setSoImportantes(true);
             }
         } catch (err) {
             console.error('Erro ao restaurar filtros do kanban:', err);
@@ -137,11 +140,11 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
     useEffect(() => {
         if (!filtersRestored) return;
         try {
-            window.sessionStorage.setItem(KANBAN_FILTERS_KEY, JSON.stringify({ searchTerm, origemFilter, campanhaFilter, taskFilter, acaoFilter }));
+            window.sessionStorage.setItem(KANBAN_FILTERS_KEY, JSON.stringify({ searchTerm, origemFilter, campanhaFilter, taskFilter, acaoFilter, soImportantes }));
         } catch (err) {
             console.error('Erro ao salvar filtros do kanban:', err);
         }
-    }, [filtersRestored, searchTerm, origemFilter, campanhaFilter, taskFilter, acaoFilter]);
+    }, [filtersRestored, searchTerm, origemFilter, campanhaFilter, taskFilter, acaoFilter, soImportantes]);
 
     useEffect(() => {
         if (!currentUser) return;
@@ -213,6 +216,7 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
         const search = searchTerm.trim().toLowerCase();
         const searchDigitos = searchTerm.replace(/\D/g, '');
         const matches = (lead: Lead) => {
+            if (soImportantes && lead.importante !== true) return false;
             if (search) {
                 const nomeOk = (lead.nome || '').toLowerCase().includes(search);
                 const telOk = searchDigitos.length >= 3 && ((lead as any).telefone || '').replace(/\D/g, '').includes(searchDigitos);
@@ -231,10 +235,17 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
             out[stage] = leads[stage].filter(matches);
         }
         return out;
-    }, [leads, searchTerm, origemFilter, campanhaFilter, taskFilter, acaoFilter]);
+    }, [leads, searchTerm, origemFilter, campanhaFilter, taskFilter, acaoFilter, soImportantes]);
 
-    // Badge: quantos filtros estão ativos (busca + origem + campanha + tarefa + ação)
+    // Quantos ⭐ Importantes tem no quadro — o número no botão do filtro
+    const totalImportantes = useMemo(
+        () => Object.values(leads).reduce((n, lista) => n + lista.filter(lead => lead.importante === true).length, 0),
+        [leads]
+    );
+
+    // Badge: quantos filtros estão ativos (importantes + busca + origem + campanha + tarefa + ação)
     const activeFilterCount =
+        (soImportantes ? 1 : 0) +
         (searchTerm.trim() ? 1 : 0) +
         (origemFilter ? 1 : 0) +
         (origemFilter === 'Propaganda' && campanhaFilter ? 1 : 0) +
@@ -242,6 +253,7 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
         (acaoFilter ? 1 : 0);
 
     const handleClearFilters = () => {
+        setSoImportantes(false);
         setSearchTerm('');
         setOrigemFilter(null);
         setCampanhaFilter(null);
@@ -291,6 +303,24 @@ export default function CrmQuadro({ carteira }: { carteira: Carteira }) {
                                     </button>
                                 )}
                             </div>
+                            {/* ⭐ Importantes — liga/desliga: só os leads marcados como Importante no atendimento */}
+                            <button
+                                type="button"
+                                onClick={() => setSoImportantes(v => !v)}
+                                aria-pressed={soImportantes}
+                                title={soImportantes ? 'Mostrando só os importantes — clique pra ver todos' : 'Ver só os leads marcados como Importante'}
+                                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border transition-all active:scale-[0.98] ${
+                                    soImportantes
+                                        ? 'bg-gradient-to-r from-[#E8C547] to-[#C89210] border-[#E8C547] text-[#181203] shadow-[0_0_14px_rgba(232,197,71,0.45)]'
+                                        : 'bg-[#E8C547]/10 border-[#E8C547]/45 text-[#E8C547] hover:bg-[#E8C547]/20'
+                                }`}
+                            >
+                                <span aria-hidden>{soImportantes ? '⭐' : '☆'}</span>
+                                <span>Importantes</span>
+                                <span className={`tabular-nums text-[10px] font-extrabold rounded-full min-w-[1.25rem] h-5 px-1.5 flex items-center justify-center ${soImportantes ? 'bg-black/15' : 'bg-[#E8C547]/15'}`}>
+                                    {totalImportantes}
+                                </span>
+                            </button>
                             {activeFilterCount > 0 && (
                                 <>
                                     <span className="text-[11px] font-bold tabular-nums text-[#FF9EB5] bg-[#FF1E56]/15 border border-[#FF3364]/60 px-2 py-0.5 rounded-full whitespace-nowrap">

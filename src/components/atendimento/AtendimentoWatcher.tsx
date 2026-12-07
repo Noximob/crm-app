@@ -396,6 +396,19 @@ export default function AtendimentoWatcher() {
             if (proximo && proximo.lead.id !== leadAberto.id) abrir(proximo);
             else { setAbertoId(null); showToast('Esse é o único atendimento esperando — segue no aviso.', 'info'); }
           } : undefined}
+          onAnterior={(() => {
+            // Volta pro atendimento de ANTES na ordem da fila (o par do "próxima →").
+            // Só aparece quando tem um antes; o que já foi resolvido saiu da fila.
+            const f = fila.filter(c => c.lead.id !== leadDaPagina);
+            if (f.findIndex(c => c.lead.id === leadAberto.id) <= 0) return undefined;
+            return () => {
+              modoFila.current = true;
+              const g = filaRef.current.filter(c => c.lead.id !== leadDaPagina);
+              const idx = g.findIndex(c => c.lead.id === leadAberto.id);
+              const anterior = idx > 0 ? g[idx - 1] : undefined;
+              if (anterior) abrir(anterior);
+            };
+          })()}
           onConcluido={(msg) => {
             setAbertoId(null);
             if (msg) showToast(msg, 'success');

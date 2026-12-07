@@ -3,6 +3,7 @@
 // que só o primeiro leva o lead. Os demais recebem 'ja-pego' (sem erro na tela).
 
 import { db } from '@/lib/firebase';
+import { linhaDaPropaganda } from '@/lib/anotacoes';
 import {
   collection,
   doc,
@@ -95,6 +96,15 @@ export async function aceitarAdsLead({
 
       const digitos = String(dados.telefone || '').replace(/\D/g, '');
 
+      // De qual propaganda o lead veio: campanha (anúncio). É a MESMA conta da
+      // origem e do filtro "Qual propaganda?" — e abre as anotações do lead.
+      const propaganda = dados.campanhaNome
+        ? `${dados.campanhaNome}${dados.anuncioNome ? ` (${dados.anuncioNome})` : ''}`
+        : 'Meta';
+      const linhaPropaganda = linhaDaPropaganda(
+        `${propaganda}${!dados.campanhaNome && dados.formNome ? ` · formulário ${dados.formNome}` : ''}`
+      );
+
       // Cria o lead no CRM com o MESMO shape que o NewLeadModal grava
       const novoLeadRef = doc(collection(db, 'leads'));
       transaction.set(novoLeadRef, {
@@ -105,16 +115,13 @@ export async function aceitarAdsLead({
         whatsapp: digitos,
         email: '',
         etapa: etapaInicial,
-        origem: dados.campanhaNome
-          ? `Propaganda · ${dados.campanhaNome}${dados.anuncioNome ? ` (${dados.anuncioNome})` : ''}`
-          : 'Propaganda · Meta',
+        origem: `Propaganda · ${propaganda}`,
         origemTipo: 'Propaganda',
         carteira: 'imobiliaria', // lead que a casa comprou — cobrado pelo circuito
-        origemPropaganda: dados.campanhaNome
-          ? `${dados.campanhaNome}${dados.anuncioNome ? ` (${dados.anuncioNome})` : ''}`
-          : 'Meta',
-        // O que a pessoa respondeu no formulário Meta já entra como anotação
-        anotacoes: dados.respostasForm || '',
+        origemPropaganda: propaganda,
+        // Anotações: 1º a propaganda de onde veio; depois o que a pessoa
+        // respondeu no formulário Meta
+        anotacoes: [linhaPropaganda, dados.respostasForm].filter(Boolean).join('\n\n'),
         createdAt: serverTimestamp(),
         tarefasPendentes: [],
         automacao: {

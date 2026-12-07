@@ -15,6 +15,7 @@ import { db } from '@/lib/firebase';
 import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '@/lib/firebase';
+import { anotacaoDoCorretor } from '@/lib/anotacoes';
 import {
   mapEtapaCircuito, etapaIndex, ETAPAS_CIRCUITO,
   ETAPA_FECHADO, ETAPA_DESCARTADO, ETAPA_MEET_AGENDADO, ETAPA_VISITA_AGENDADA,
@@ -337,7 +338,8 @@ export function computeRelatorioDist(
       negadoPorUids: Array.isArray(x.negadoPor) ? (x.negadoPor as string[]) : [],
       descartadoMotivo: String(lead?.descartadoMotivo || ''),
       etapa, etapaIdx: idx, maxEtapaIdx: maxIdx, fechado: etapa === ETAPA_FECHADO, descartado: etapa === ETAPA_DESCARTADO,
-      temAnotacao: !!(lead?.anotacoes && String(lead.anotacoes).trim()), temQualificacao: qualifCampos > 0, qualifCampos,
+      // a linha automática "📣 Veio da propaganda" não conta como anotação do corretor
+      temAnotacao: !!anotacaoDoCorretor(lead?.anotacoes), temQualificacao: qualifCampos > 0, qualifCampos,
       tempo1oContatoDias: t1, tentativas: lead?.circuito?.tentativas || 0,
       interacoes: evs.length, ultimoToqueMs: ultimo,
       diasSemToque: ultimo ? (agora - ultimo) / DIA : null,

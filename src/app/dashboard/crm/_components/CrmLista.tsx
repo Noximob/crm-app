@@ -156,6 +156,8 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
     const [activeAcaoFilter, setActiveAcaoFilter] = useState<string | null>(null);
     const [activeOrigemFilter, setActiveOrigemFilter] = useState<string | null>(null);
     const [activePropagandaFilter, setActivePropagandaFilter] = useState<string | null>(null);
+    // Só os ⭐ Importantes (marcados no atendimento) — as prioridades do dia num clique
+    const [soImportantes, setSoImportantes] = useState(false);
     const [isFilterModalOpen, setFilterModalOpen] = useState(false);
     const [advancedFilters, setAdvancedFilters] = useState<Filters>({});
     const [searchTerm, setSearchTerm] = useState('');
@@ -206,6 +208,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                 if (saved.activeAcaoFilter !== undefined) setActiveAcaoFilter(saved.activeAcaoFilter);
                 if (saved.activeOrigemFilter !== undefined) setActiveOrigemFilter(saved.activeOrigemFilter);
                 if (saved.activePropagandaFilter !== undefined) setActivePropagandaFilter(saved.activePropagandaFilter);
+                if (saved.soImportantes !== undefined) setSoImportantes(!!saved.soImportantes);
                 if (saved.advancedFilters !== undefined) setAdvancedFilters(saved.advancedFilters);
                 if (saved.searchTerm !== undefined) setSearchTerm(saved.searchTerm);
                 if (saved.currentPage !== undefined && !veioComFiltroUrl) setCurrentPage(saved.currentPage);
@@ -239,6 +242,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                 activeAcaoFilter,
                 activeOrigemFilter,
                 activePropagandaFilter,
+                soImportantes,
                 advancedFilters,
                 searchTerm,
                 currentPage,
@@ -247,7 +251,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         } catch (err) {
             console.error('Erro ao salvar estado da lista CRM:', err);
         }
-    }, [hasRestoredState, activeFilter, activeTaskFilter, activeAcaoFilter, activeOrigemFilter, activePropagandaFilter, advancedFilters, searchTerm, currentPage]);
+    }, [hasRestoredState, activeFilter, activeTaskFilter, activeAcaoFilter, activeOrigemFilter, activePropagandaFilter, soImportantes, advancedFilters, searchTerm, currentPage]);
 
     useEffect(() => {
         if (isEspelhoDemo) {
@@ -360,6 +364,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         setActiveAcaoFilter(null);
         setActiveOrigemFilter(null);
         setActivePropagandaFilter(null);
+        setSoImportantes(false);
         setAdvancedFilters({});
         setCurrentPage(1);
     };
@@ -377,6 +382,10 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
             );
         }
         
+        if (soImportantes) {
+            leadsToFilter = leadsToFilter.filter(lead => lead.importante === true);
+        }
+
         if (activeFilter) {
             leadsToFilter = leadsToFilter.filter(lead => colunaDe(lead) === activeFilter);
         }
@@ -439,7 +448,10 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
         }
 
         return leadsToFilter;
-    }, [leads, searchTerm, activeFilter, activeTaskFilter, activeAcaoFilter, activeOrigemFilter, activePropagandaFilter, advancedFilters, faseDe]);
+    }, [leads, searchTerm, soImportantes, activeFilter, activeTaskFilter, activeAcaoFilter, activeOrigemFilter, activePropagandaFilter, advancedFilters, faseDe]);
+
+    // Quantos ⭐ Importantes esta carteira tem — o número no botão do filtro
+    const totalImportantes = useMemo(() => leads.filter(lead => lead.importante === true).length, [leads]);
 
     // Campanhas (propagandas) distintas nos leads carregados, com contagem — para os chips "Qual propaganda?"
     const campanhas = useMemo(() => {
@@ -482,6 +494,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                     activeAcaoFilter,
                     activeOrigemFilter,
                     activePropagandaFilter,
+                    soImportantes,
                     advancedFilters,
                     searchTerm,
                     currentPage: p,
@@ -682,6 +695,24 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                 </div>
                             )}
                         </div>
+                        {/* ⭐ Importantes — liga/desliga: só os leads marcados como Importante no atendimento */}
+                        <button
+                            type="button"
+                            onClick={() => { setSoImportantes(v => !v); setCurrentPage(1); }}
+                            aria-pressed={soImportantes}
+                            title={soImportantes ? 'Mostrando só os importantes — clique pra ver todos' : 'Ver só os leads marcados como Importante'}
+                            className={`flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border transition-all active:scale-[0.98] ${
+                                soImportantes
+                                    ? 'bg-gradient-to-r from-[#E8C547] to-[#C89210] border-[#E8C547] text-[#181203] shadow-[0_0_14px_rgba(232,197,71,0.45)]'
+                                    : 'bg-[#E8C547]/10 border-[#E8C547]/45 text-[#E8C547] hover:bg-[#E8C547]/20'
+                            }`}
+                        >
+                            <span aria-hidden>{soImportantes ? '⭐' : '☆'}</span>
+                            <span>Importantes</span>
+                            <span className={`tabular-nums text-[10px] font-extrabold rounded-full min-w-[1.25rem] h-5 px-1.5 flex items-center justify-center ${soImportantes ? 'bg-black/15' : 'bg-[#E8C547]/15'}`}>
+                                {totalImportantes}
+                            </span>
+                        </button>
                         {/* Filtro Completo + Limpar filtros (quando aparece) — lado a lado, permitem quebrar antes da paginação */}
                         <div className="flex items-center gap-2 flex-shrink-0 min-w-0">
                             <button
@@ -696,7 +727,7 @@ export default function CrmLista({ carteira }: { carteira: Carteira }) {
                                     </span>
                                 )}
                             </button>
-                            {(searchTerm.trim() || activeFilter || activeTaskFilter || activeAcaoFilter || activeOrigemFilter || activeAdvancedFilterCount > 0) && (
+                            {(searchTerm.trim() || soImportantes || activeFilter || activeTaskFilter || activeAcaoFilter || activeOrigemFilter || activeAdvancedFilterCount > 0) && (
                                 <button
                                     onClick={handleClearFilters}
                                     className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-300 border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 rounded-lg transition-colors"
