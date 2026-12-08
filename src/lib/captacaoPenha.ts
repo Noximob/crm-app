@@ -39,7 +39,7 @@ export interface Cidade {
 /** As cidades, na ordem do filtro. */
 export const CIDADES: Cidade[] = [
   { id: 'penha', nome: 'Penha', pronta: true },
-  { id: 'barra-velha', nome: 'Barra Velha', pronta: false },
+  { id: 'barra-velha', nome: 'Barra Velha', pronta: true },
   { id: 'picarras', nome: 'Piçarras', oficial: 'Balneário Piçarras', pronta: true },
   { id: 'navegantes', nome: 'Navegantes', pronta: true },
 ];
