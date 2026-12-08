@@ -4,6 +4,8 @@
  * O PAINEL DE FILTROS — um só, com tudo à vista (decisão do gestor: nada de
  * filtro escondido, gaveta ou faixa pronta).
  *
+ *   cidade      Penha · Barra Velha · Piçarras · Navegantes (a que ainda não
+ *               tem base aparece "em breve");
  *   busca       prédio, construtora, bairro, imobiliária (escolhe na lista que
  *               abre) ou palavra solta, que procura no texto dos anúncios;
  *   linha 1     quem anuncia · preço de/até · quartos de/até · distância do
@@ -15,8 +17,8 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LEITOR, SITUACAO, SITUACAO_DICA, SUGESTAO_TITULO, confirmarCampo, mostrado, num, sugerir, temFiltro,
-  type BaseCaptacao, type CampoNumero, type ChaveSugestao, type Contagens, type Filtro, type Situacao,
+  CIDADES, LEITOR, SITUACAO, SITUACAO_DICA, SUGESTAO_TITULO, confirmarCampo, mostrado, num, sugerir, temFiltro,
+  type BaseCaptacao, type CampoNumero, type ChaveSugestao, type Cidade, type Contagens, type Filtro, type Situacao,
 } from '@/lib/captacaoPenha';
 
 /** Muda o filtro. `paraImoveis` volta pra aba Imóveis (escolher um nome sempre mostra os imóveis dele). */
@@ -60,7 +62,7 @@ function Numero({ id, S, muda, ...resto }: { id: CampoNumero; S: Filtro; muda: M
   );
 }
 
-export default function Filtros({ base, S, cont, total, muda, limpar }: {
+export default function Filtros({ base, S, cont, total, muda, limpar, cidade, carregando, escolherCidade }: {
   base: BaseCaptacao;
   S: Filtro;
   cont: Contagens;
@@ -68,6 +70,10 @@ export default function Filtros({ base, S, cont, total, muda, limpar }: {
   total: number;
   muda: Muda;
   limpar: () => void;
+  cidade: Cidade;
+  /** a base da cidade escolhida ainda está chegando */
+  carregando: boolean;
+  escolherCidade: (c: Cidade) => void;
 }) {
   // ---------- busca ----------
   const [texto, setTexto] = useState(S.text);
@@ -135,6 +141,27 @@ export default function Filtros({ base, S, cont, total, muda, limpar }: {
         {temFiltro(S) && (
           <button type="button" onClick={limparTudo} className="ml-auto text-[12px] font-bold text-[#FF7A97] hover:underline">Limpar tudo</button>
         )}
+      </div>
+
+      <div className="mb-3.5">
+        <span className={rotulo}>Cidade</span>
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+          {CIDADES.map((c) => {
+            const ativa = c.id === cidade.id;
+            return (
+              <button key={c.id} type="button" aria-pressed={ativa} disabled={!c.pronta} onClick={() => escolherCidade(c)}
+                title={c.pronta ? undefined : 'Em breve'}
+                className={`h-11 md:h-10 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-xl border text-[13px] whitespace-nowrap ${ativa
+                  ? 'border-[#FF1E56]/60 bg-gradient-to-r from-[#FF1E56] to-[#A50D38] text-white font-bold shadow-[0_0_14px_rgba(255,30,86,0.35)]'
+                  : c.pronta ? 'border-white/10 bg-white/[0.04] text-white hover:border-[#FF1E56]/50'
+                    : 'cursor-not-allowed border-white/[0.06] bg-white/[0.02] text-white/40'}`}>
+                {c.nome}
+                {!c.pronta && <i className="not-italic text-[10px] font-bold uppercase tracking-[0.08em] text-white/35">em breve</i>}
+                {ativa && carregando && <span aria-label="carregando" className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div>

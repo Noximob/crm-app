@@ -1,16 +1,21 @@
 /**
- * CAPTAÇÃO PENHA — os imóveis prontos e terrenos à venda em Penha/SC.
+ * CAPTAÇÕES — os imóveis prontos e terrenos à venda em cada cidade (Penha,
+ * Navegantes; Barra Velha e Piçarras em breve). A cidade se escolhe no filtro.
  *
- * A base é uma varredura dos portais (OLX, VivaReal, ZAP, Chaves na Mão,
+ * Cada base é uma varredura dos portais (OLX, VivaReal, ZAP, Chaves na Mão,
  * Imovelweb, Imóveis-SC), dos sites das imobiliárias e do DWV, feita pelo
  * "motor" que mora em Desktop/Captação Penha/_motor (o NOTAS.md de lá explica
  * cada passo). O motor une o mesmo imóvel anunciado em vários lugares, separa
- * pronto de planta e grava um arquivo só: public/captacao-penha/dados.json.
+ * pronto de planta e grava um arquivo por cidade:
+ * public/captacoes/<cidade>/dados.json.
  *
- * ATUALIZAR A BASE: rodar o motor e mandar ele gravar aqui —
+ * ATUALIZAR UMA BASE: rodar o motor na cidade (sem nada = Penha;
+ * CIDADE=navegantes para Navegantes) e mandar ele gravar aqui —
  *   node norm.js && node cluster.js && node classify.js
- *   node page.js "<crm-app>/public/captacao-penha" crm
+ *   node page.js "<crm-app>/public/captacoes/<cidade>" crm
  * — e dar push. A tela não muda: ela só lê o arquivo.
+ * CIDADE NOVA: base pronta em public/captacoes/<id>/dados.json e `pronta: true`
+ * em CIDADES, aqui embaixo.
  *
  * Este arquivo é a REGRA da tela (o que cada filtro deixa passar, a ordem, os
  * grupos, a planilha) sem nada de React — o teste em __tests__ compara cada
@@ -22,8 +27,30 @@
  * assim.
  */
 
-export const CAPTACAO_DADOS_URL = '/captacao-penha/dados.json';
-/** Onde ficam os excluídos e as anotações de cada pessoa: captacaoPenha/{uid}. */
+/** Uma cidade da aba. `pronta: false` = base ainda não feita: aparece no filtro como "em breve". */
+export interface Cidade {
+  id: string;
+  /** como aparece no botão */
+  nome: string;
+  /** nome oficial, quando é outro (cabeçalho e mapa) */
+  oficial?: string;
+  pronta: boolean;
+}
+/** As cidades, na ordem do filtro. */
+export const CIDADES: Cidade[] = [
+  { id: 'penha', nome: 'Penha', pronta: true },
+  { id: 'barra-velha', nome: 'Barra Velha', pronta: false },
+  { id: 'picarras', nome: 'Piçarras', oficial: 'Balneário Piçarras', pronta: false },
+  { id: 'navegantes', nome: 'Navegantes', pronta: true },
+];
+export const CIDADE_INICIAL = 'penha';
+/** A base de cada cidade. */
+export const dadosDaCidade = (id: string): string => '/captacoes/' + id + '/dados.json';
+/**
+ * Onde ficam os excluídos e as anotações de cada pessoa: captacaoPenha/{uid}
+ * (nome de quando só havia Penha). Vale pra todas as cidades: o id do imóvel
+ * vem do anúncio, não se repete de uma cidade pra outra.
+ */
 export const CAPTACAO_COLECAO = 'captacaoPenha';
 
 // ---------------------------------------------------------------------------
@@ -120,6 +147,8 @@ export type Sugestao = [string, number, string];
 export type ChaveSugestao = 'em' | 'co' | 'ba' | 'an';
 
 export interface BaseCaptacao {
+  /** a cidade, pelo nome oficial (mapa) */
+  cidade: string;
   meta: MetaCaptacao;
   itens: Imovel[];
   porId: Record<string, Imovel>;
@@ -221,7 +250,7 @@ export function diasDe(entrada: unknown): number | null {
 // ---------------------------------------------------------------------------
 // Preparo: o que se calcula uma vez, ao abrir
 // ---------------------------------------------------------------------------
-export function preparar(dados: DadosCaptacao): BaseCaptacao {
+export function preparar(dados: DadosCaptacao, cidade = 'Penha'): BaseCaptacao {
   const meta = dados.meta;
   const FT: Record<string, string> = {};
   meta.feats.forEach((f) => { FT[f[0]] = f[1]; });
@@ -275,7 +304,7 @@ export function preparar(dados: DadosCaptacao): BaseCaptacao {
   });
 
   return {
-    meta, itens, porId, FT,
+    cidade, meta, itens, porId, FT,
     tipos: Object.keys(t).sort((x, y) => t[y] - t[x]),
     bairros: Object.keys(bq).sort((x, y) => bq[y] - bq[x]),
     sug,
@@ -508,10 +537,10 @@ export function miudos(it: Imovel): string {
   if (it.k) x.push('código ' + it.k.slice(0, 3).join(', '));
   return x.join(' · ');
 }
-/** O link do mapa: pela coordenada, ou pela rua quando não há. */
-export function mapaDe(it: Imovel): string | null {
+/** O link do mapa: pela coordenada, ou pela rua (na cidade da base) quando não há. */
+export function mapaDe(it: Imovel, cidade = 'Penha'): string | null {
   if (!it.g && !it.r) return null;
-  const q = it.g ? it.g[0] + ',' + it.g[1] : (it.r ? it.r + ', ' : '') + (it.ba ? it.ba + ', ' : '') + 'Penha, SC';
+  const q = it.g ? it.g[0] + ',' + it.g[1] : (it.r ? it.r + ', ' : '') + (it.ba ? it.ba + ', ' : '') + cidade + ', SC';
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
 

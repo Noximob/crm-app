@@ -6,14 +6,17 @@
  *
  * É o painel original (Desktop/Captação Penha) com a cara do Alumma: as regras
  * moram em lib/captacaoPenha.ts e são conferidas contra o original no teste.
+ * A cidade se escolhe no painel de filtros; trocar de cidade mantém os filtros
+ * que valem pra qualquer uma (preço, quartos, situação...) e solta os que são
+ * da cidade (bairro, prédio, construtora, imobiliária).
  * Aqui fica o estado da tela e o que depende de rolagem — lembrando que no
  * dashboard quem rola é o <main>, não a janela.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  GRUPO_PLURAL, GRUPO_SINGULAR, ORDEM_ROTULO, agrupar, aprontar, contar, contarAbas, curto, dma, etiquetas, filtroInicial, listar, mediana, num,
+  CIDADES, GRUPO_PLURAL, GRUPO_SINGULAR, ORDEM_ROTULO, agrupar, aprontar, contar, contarAbas, curto, dma, etiquetas, filtroInicial, listar, mediana, num,
   ordenarGrupos, planilha, temFiltro,
-  type BaseCaptacao, type Filtro, type Ordem, type OrdemGrupo, type TipoGrupo,
+  type BaseCaptacao, type Cidade, type Filtro, type Ordem, type OrdemGrupo, type TipoGrupo,
 } from '@/lib/captacaoPenha';
 import { showToast } from '@/components/ui/toast';
 import Filtros, { campoCls, type Muda } from './Filtros';
@@ -27,7 +30,14 @@ const ABAS: [Aba, string][] = [['im', 'Imóveis'], ['emp', 'Prédios'], ['con', 
 const PASSO = 48;
 const link = 'font-bold text-[#FF7A97] underline underline-offset-2 hover:text-[#FF9EB5]';
 
-export default function Painel({ base, marcas }: { base: BaseCaptacao; marcas: Marcas }) {
+export default function Painel({ base, cidade, carregando, escolherCidade, marcas }: {
+  base: BaseCaptacao;
+  cidade: Cidade;
+  /** a base da cidade escolhida ainda está chegando (a lista na tela é a da anterior) */
+  carregando: boolean;
+  escolherCidade: (c: Cidade) => void;
+  marcas: Marcas;
+}) {
   const { excluidos, notas, excluir: marcarExcluido, devolver: desmarcarExcluido, anotar: guardarNota } = marcas;
   const [S, setS] = useState<Filtro>(filtroInicial);
   const [ordem, setOrdem] = useState<Ordem>('cap');
@@ -46,7 +56,8 @@ export default function Painel({ base, marcas }: { base: BaseCaptacao; marcas: M
   const comNome = useMemo(() => (grupos ? grupos.filter((r) => !r.none).length : 0), [grupos]);
   const precoDoMeio = useMemo(() => mediana(lista.map((it) => it.p).filter(Boolean) as number[]), [lista]);
   const ligado = temFiltro(S);
-  const nExcluidos = Object.keys(excluidos).length;
+  // excluídos desta cidade (a lista da pessoa vale pra todas)
+  const nExcluidos = useMemo(() => Object.keys(excluidos).filter((id) => base.porId[id]).length, [excluidos, base]);
   const chips = etiquetas(S);
 
   // toda mudança de filtro volta a lista pro começo (os primeiros 48)
@@ -111,6 +122,15 @@ export default function Painel({ base, marcas }: { base: BaseCaptacao; marcas: M
   }, [guardarNota]);
   // devolveu o último excluído: volta pra lista normal
   useEffect(() => { if (S.hid && nExcluidos === 0) setS((s) => ({ ...s, hid: false })); }, [S.hid, nExcluidos]);
+  // outra cidade: solta bairro, prédio, construtora e imobiliária (são da cidade anterior) e volta pro começo da lista
+  const cidadeAntes = useRef(base.cidade);
+  useEffect(() => {
+    if (cidadeAntes.current === base.cidade) return;
+    cidadeAntes.current = base.cidade;
+    setS((s) => ({ ...s, ba: {}, em: {}, co: {}, an: {}, hid: false }));
+    setLimite(PASSO);
+    setGq('');
+  }, [base.cidade]);
 
   // ---------- botão flutuante: lá embaixo volta aos filtros; com filtro ligado e a lista fora da tela (celular), leva até ela ----------
   const [fab, setFab] = useState<'sobe' | 'desce' | null>(null);
@@ -141,7 +161,7 @@ export default function Painel({ base, marcas }: { base: BaseCaptacao; marcas: M
     const blob = new Blob([planilha(lista, notas, base.FT)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'imoveis-prontos-penha.csv';
+    a.download = 'imoveis-prontos-' + (CIDADES.find((c) => (c.oficial || c.nome) === base.cidade) || cidade).id + '.csv';
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -164,11 +184,11 @@ export default function Painel({ base, marcas }: { base: BaseCaptacao; marcas: M
     <div ref={raiz} className="mx-auto w-full max-w-[1380px] p-2 sm:p-3 pb-24">
       <div className="mb-4">
         <span className="gx-tag mb-2 inline-flex"><span>Captação</span></span>
-        <h1 className="al-display text-[22px] font-bold text-white uppercase tracking-[0.1em]">Captação Penha</h1>
-        <p className="text-text-secondary text-[12.5px] mt-0.5">Imóveis prontos e terrenos à venda em Penha/SC · varredura de {dma(base.meta.scan)}</p>
+        <h1 className="al-display text-[22px] font-bold text-white uppercase tracking-[0.1em]">Captações</h1>
+        <p className="text-text-secondary text-[12.5px] mt-0.5">Imóveis prontos e terrenos à venda em {base.cidade}/SC · varredura de {dma(base.meta.scan)}</p>
       </div>
 
-      <Filtros base={base} S={S} cont={cont} total={n} muda={muda} limpar={limpar} />
+      <Filtros base={base} S={S} cont={cont} total={n} muda={muda} limpar={limpar} cidade={cidade} carregando={carregando} escolherCidade={escolherCidade} />
 
       {/* etiquetas: prédio, construtora ou imobiliária escolhidos, e a lista de excluídos */}
       <div ref={refEtiquetas} className={chips.length ? 'mt-3 flex flex-wrap items-center gap-1.5' : ''}>

@@ -1,11 +1,12 @@
 /**
- * CAPTAÇÃO PENHA — a aba do Alumma tem que filtrar, ordenar, agrupar e exportar
+ * CAPTAÇÕES — a aba do Alumma tem que filtrar, ordenar, agrupar e exportar
  * IGUAL ao painel original (Desktop/Captação Penha), imóvel por imóvel.
- * Roda com: node src/lib/__tests__/captacaoPenha.test.mjs
+ * Roda com: node src/lib/__tests__/captacaoPenha.test.mjs           (todas as cidades)
+ *       ou: node src/lib/__tests__/captacaoPenha.test.mjs navegantes (uma só)
  *
  * Como confere: `original()` aqui embaixo é a regra do painel original, copiada
  * do template.html dele sem mexer; o teste carrega a base de verdade
- * (public/captacao-penha/dados.json), sorteia centenas de combinações de
+ * (public/captacoes/<cidade>/dados.json), sorteia centenas de combinações de
  * filtros e compara o resultado das duas — a lista (na ordem), os números do
  * painel, as abas por prédio/construtora/imobiliária, os destaques do cartão e
  * a planilha.
@@ -18,6 +19,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import ts from 'typescript';
+import { spawnSync } from 'node:child_process';
+
+// sem cidade: roda o teste em cada base publicada, uma de cada vez
+const PASTA = path.resolve('public/captacoes');
+const CIDADE_TESTE = process.argv[2];
+if (!CIDADE_TESTE) {
+  let ruins = 0;
+  for (const c of fs.readdirSync(PASTA).filter((d) => fs.existsSync(path.join(PASTA, d, 'dados.json')))) {
+    console.log(`
+=== ${c} ===`);
+    const r = spawnSync(process.execPath, [process.argv[1], c], { stdio: 'inherit' });
+    if (r.status !== 0) ruins++;
+  }
+  process.exit(ruins ? 1 : 0);
+}
 
 async function compila(rel) {
   const js = ts.transpileModule(fs.readFileSync(path.resolve(rel), 'utf8'), {
@@ -30,7 +46,11 @@ async function compila(rel) {
   return mod;
 }
 const L = await compila('src/lib/captacaoPenha.ts');
-const TXT = fs.readFileSync(path.resolve('public/captacao-penha/dados.json'), 'utf8');
+const TXT = fs.readFileSync(path.join(PASTA, CIDADE_TESTE, 'dados.json'), 'utf8');
+const CID = L.CIDADES.find((c) => c.id === CIDADE_TESTE);
+if (!CID) { console.log('cidade fora de CIDADES (lib/captacaoPenha.ts): ' + CIDADE_TESTE); process.exit(1); }
+// o painel original foi feito pra Penha: no mapa, a cidade vem daqui
+const CIDADE_MAPA = CID.oficial || CID.nome;
 const novaCopia = () => JSON.parse(TXT);
 
 let falhas = 0, feitos = 0;
@@ -213,7 +233,7 @@ function original(D) {
     return x.join(' · ');
   }
   function mapa(it){
-    var q = it.g ? it.g[0]+','+it.g[1] : ((it.r?it.r+', ':'')+(it.ba?it.ba+', ':'')+'Penha, SC');
+    var q = it.g ? it.g[0]+','+it.g[1] : ((it.r?it.r+', ':'')+(it.ba?it.ba+', ':'')+CIDADE_MAPA+', SC');
     if(it.g || it.r) return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
     return null;
   }
@@ -319,7 +339,7 @@ function original(D) {
 // 2) O que se digita: preço, dias, quartos, busca
 // ===========================================================================
 const O = original(novaCopia());
-const BASE = L.preparar(novaCopia());
+const BASE = L.preparar(novaCopia(), CIDADE_MAPA);
 {
   const precos = ['', ' ', '500', '1,5', '1.5', '850 mil', '850mil', '2 mi', '2mi', '2 milhões', '1 milhão', '1.200.000', '1.200.000,00', '1200000', 'R$ 750.000', 'r$ 1,2 mi', '29', '30', '99999', '100000',
     '0', '-5', 'abc', '3k', '300 k', '1,25', '12,5', '0,5', '450.000,00', '1.000', '1.000.000,50', '2,5mm', '7 m', '15 mil reais', '1e6', '500.5', '5.000.000', '12', '120', '1200', '12000', '120000', '٣'];
@@ -347,7 +367,7 @@ const BASE = L.preparar(novaCopia());
     ok = checa('cartão: fatos', L.fatos(a).map((x) => '<b>' + x[0] + '</b> ' + x[1]).join(' · '), O.facts(b), b.i)
       && checa('cartão: destaques', L.destaques(a, BASE.FT), O.highlights(b), b.i)
       && checa('cartão: linha miúda', L.miudos(a), O.miudos(b), b.i)
-      && checa('cartão: mapa', L.mapaDe(a), O.mapa(b), b.i)
+      && checa('cartão: mapa', L.mapaDe(a, BASE.cidade), O.mapa(b), b.i)
       && checa('cartão: botão do anúncio', (a.l || []).map(L.rotuloAnuncio), (b.l || []).map(O.adLabel), b.i);
   }
 }

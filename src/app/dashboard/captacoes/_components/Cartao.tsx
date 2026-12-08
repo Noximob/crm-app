@@ -70,7 +70,7 @@ function Detalhes({ it, base, nota, anotar }: { it: Imovel; base: BaseCaptacao; 
   useEffect(() => { setTexto(nota); }, [nota]);
   const sinais = SINAIS_CARTAO.filter((c) => it._ft[c]);
   const linha = miudos(it);
-  const mapa = mapaDe(it);
+  const mapa = mapaDe(it, base.cidade);
   return (
     <div className="flex flex-col gap-2 border-t border-dashed border-white/12 pt-2.5 text-[12.5px] text-text-secondary break-words">
       <div><b className="font-semibold text-white">{SITUACAO[it.st]}</b>{it.w ? ': ' + it.w : ''}</div>

@@ -187,7 +187,7 @@ export default function DashboardLayout({
       { href: '/dashboard/crm', icon: UsersIcon, label: 'CRM', cor: 'text-[#FF7A97]' },
       { href: '/dashboard/ligacao-ativa', icon: PhoneIcon, label: 'Ligação Ativa', cor: 'text-[#E8C547]' },
       // Os imóveis prontos e terrenos à venda em Penha (varredura dos portais), pra achar o que captar
-      { href: '/dashboard/captacao-penha', icon: BinocularsIcon, label: 'Captação Penha', cor: 'text-[#5EEAD4]' },
+      { href: '/dashboard/captacoes', icon: BinocularsIcon, label: 'Captações', cor: 'text-[#5EEAD4]' },
     ] },
     { titulo: 'Ferramentas', itens: [
       { href: '/dashboard/materiais', icon: FolderIcon, label: 'Materiais de apoio', cor: 'text-[#34D399]' },
