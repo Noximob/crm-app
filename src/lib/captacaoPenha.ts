@@ -40,7 +40,7 @@ export interface Cidade {
 export const CIDADES: Cidade[] = [
   { id: 'penha', nome: 'Penha', pronta: true },
   { id: 'barra-velha', nome: 'Barra Velha', pronta: false },
-  { id: 'picarras', nome: 'Piçarras', oficial: 'Balneário Piçarras', pronta: false },
+  { id: 'picarras', nome: 'Piçarras', oficial: 'Balneário Piçarras', pronta: true },
   { id: 'navegantes', nome: 'Navegantes', pronta: true },
 ];
 export const CIDADE_INICIAL = 'penha';
