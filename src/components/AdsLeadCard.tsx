@@ -20,6 +20,7 @@ import { app, db } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { usePipelineStages } from '@/context/PipelineStagesContext';
 import { aceitarAdsLead, type AdsLead } from '@/lib/adsLeads';
+import { prepararSomDeAlerta, tocarAlertaLead } from '@/lib/alertaLead';
 import { showToast } from '@/components/ui/toast';
 
 // Aviso gravado pelo backend quando o telefone já é lead de alguém no CRM.
@@ -127,6 +128,14 @@ export default function AdsLeadCard() {
     todos.sort((a, b) => tsToMillis(b.escaladoEm) - tsToMillis(a.escaladoEm));
     return todos[0];
   }, [escalados, gerais, dispensados, uid]);
+
+  // Som de lead: o 1º toque na tela libera o áudio; cada lead novo no pop-up toca o alerta
+  useEffect(() => {
+    if (!isEspelhoDemo) prepararSomDeAlerta();
+  }, [isEspelhoDemo]);
+  useEffect(() => {
+    if (lead?.id) tocarAlertaLead(lead.id);
+  }, [lead?.id]);
 
   // Tick de 1s pro countdown (só enquanto tem card na tela)
   useEffect(() => {

@@ -5,6 +5,7 @@
 import { app, db } from '@/lib/firebase';
 import { arrayUnion, doc, setDoc } from 'firebase/firestore';
 import { showToast } from '@/components/ui/toast';
+import { tocarAlertaLead } from '@/lib/alertaLead';
 
 const SW_PATH = '/firebase-messaging-sw.js';
 const LS_FLAG = 'nox-push-ativado';
@@ -69,6 +70,8 @@ async function registrarEObterToken(uid: string): Promise<boolean> {
       const titulo = payload.data?.title || 'Nova notificação';
       const corpo = payload.data?.body || '';
       showToast(corpo ? `${titulo} — ${corpo}` : titulo, 'info');
+      // Lead com o app aberto: toca o alerta (a notificação do celular só toca com o app fechado)
+      if (payload.data?.tipo === 'adsLead') tocarAlertaLead(payload.data.adsLeadId);
     });
   }
 

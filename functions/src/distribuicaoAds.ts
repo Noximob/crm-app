@@ -430,11 +430,75 @@ interface MetaFieldData {
     values: string[];
 }
 
+interface NomesDaPropaganda {
+    campanhaNome?: string;
+    anuncioNome?: string;
+    formNome?: string;
+}
+
+/**
+ * Nome da campanha, do anúncio e do formulário de onde o lead veio.
+ * O próprio lead traz `campaign_name`/`ad_name` (o token da página lê); o
+ * nome do formulário vem do `form_id`. Se faltar campanha/anúncio, tenta o
+ * anúncio direto com o token de anúncios (ads_read) — o da página não lê
+ * anúncio, e era por isso que todo lead do webhook chegava só como "Meta".
+ */
+async function nomesDaPropaganda(
+    lead: {ad_id?: string; ad_name?: string; campaign_name?: string; form_id?: string},
+    pageToken: string,
+    adsToken?: string,
+): Promise<NomesDaPropaganda> {
+    let campanhaNome: string | undefined = lead.campaign_name || undefined;
+    let anuncioNome: string | undefined = lead.ad_name || undefined;
+    let formNome: string | undefined;
+
+    if (lead.form_id) {
+        try {
+            const formResp = await axios.get(`${GRAPH_BASE}/${lead.form_id}`, {
+                params: {access_token: pageToken, fields: "name"}, timeout: 15000,
+            });
+            formNome = formResp.data?.name || undefined;
+        } catch (e) {
+            logger.warn("Não foi possível buscar o nome do formulário", {formId: lead.form_id});
+        }
+    }
+
+    if ((!campanhaNome || !anuncioNome) && lead.ad_id) {
+        for (const token of [adsToken, pageToken]) {
+            if (!token) continue;
+            try {
+                const adResp = await axios.get(`${GRAPH_BASE}/${lead.ad_id}`, {
+                    params: {access_token: token, fields: "name,campaign{name}"}, timeout: 15000,
+                });
+                anuncioNome = anuncioNome || adResp.data?.name || undefined;
+                campanhaNome = campanhaNome || adResp.data?.campaign?.name || undefined;
+                break;
+            } catch (e) {
+                logger.warn("Não foi possível buscar detalhes do anúncio", {adId: lead.ad_id});
+            }
+        }
+    }
+
+    return {campanhaNome, anuncioNome, formNome};
+}
+
+/** Campos do lead que a Graph API devolve (o padrão não traz o anúncio). */
+const CAMPOS_DO_LEAD = "id,created_time,field_data,ad_id,ad_name,adset_name,campaign_name,form_id";
+
 /** Busca detalhes do lead + anúncio na Graph API. */
-async function buscarLeadNaGraph(leadgenId: string, adId: string | undefined, pageToken: string): Promise<NovoAdsLead> {
-    const leadResp = await axios.get(`${GRAPH_BASE}/${leadgenId}`, {
-        params: {access_token: pageToken},
-    });
+async function buscarLeadNaGraph(
+    leadgenId: string, adId: string | undefined, pageToken: string, adsToken?: string,
+): Promise<NovoAdsLead> {
+    let leadResp;
+    try {
+        leadResp = await axios.get(`${GRAPH_BASE}/${leadgenId}`, {
+            params: {access_token: pageToken, fields: CAMPOS_DO_LEAD},
+        });
+    } catch (e: any) {
+        // segurança: se o Meta recusar os campos novos, busca do jeito antigo — o lead não pode deixar de entrar
+        logger.warn("Graph recusou os campos do lead; buscando sem eles", {leadgenId, code: e?.response?.data?.error?.code});
+        leadResp = await axios.get(`${GRAPH_BASE}/${leadgenId}`, {params: {access_token: pageToken}});
+    }
     const fieldData = (leadResp.data?.field_data || []) as MetaFieldData[];
 
     const pegarCampo = (...nomes: string[]): string => {
@@ -454,22 +518,10 @@ async function buscarLeadNaGraph(leadgenId: string, adId: string | undefined, pa
     // já abre o lead sabendo o que a pessoa respondeu (orçamento, região, prazo…).
     const respostasForm = montarRespostasForm(fieldData);
 
-    let campanhaNome: string | undefined;
-    let anuncioNome: string | undefined;
-    const formNome: string | undefined = leadResp.data?.form?.name || undefined;
-
-    const efetivoAdId = adId || leadResp.data?.ad_id;
-    if (efetivoAdId) {
-        try {
-            const adResp = await axios.get(`${GRAPH_BASE}/${efetivoAdId}`, {
-                params: {access_token: pageToken, fields: "name,campaign{name}"},
-            });
-            anuncioNome = adResp.data?.name || undefined;
-            campanhaNome = adResp.data?.campaign?.name || undefined;
-        } catch (e) {
-            logger.warn("Não foi possível buscar detalhes do anúncio", {adId: efetivoAdId, e});
-        }
-    }
+    const {campanhaNome, anuncioNome, formNome} = await nomesDaPropaganda(
+        {...leadResp.data, ad_id: adId || leadResp.data?.ad_id}, pageToken, adsToken,
+    );
+    if (!campanhaNome) logger.warn("Lead do Meta sem nome de campanha", {leadgenId});
 
     return {
         nome,
@@ -511,7 +563,7 @@ function montarRespostasForm(fieldData: MetaFieldData[]): string {
  * logados e o evento bruto é guardado em `adsLeadsErros` para replay.
  */
 export const metaLeadsWebhook = onRequest(
-    {secrets: [META_PAGE_TOKEN, META_VERIFY_TOKEN], invoker: "public"},
+    {secrets: [META_PAGE_TOKEN, META_VERIFY_TOKEN, META_ADS_TOKEN], invoker: "public"},
     async (request, response) => {
         // --- Verificação (GET) ---
         if (request.method === "GET") {
@@ -540,6 +592,7 @@ export const metaLeadsWebhook = onRequest(
             const body = request.body || {};
             const entries = Array.isArray(body.entry) ? body.entry : [];
             const pageToken = META_PAGE_TOKEN.value() || process.env.META_PAGE_TOKEN || "";
+            const adsToken = META_ADS_TOKEN.value() || process.env.META_ADS_TOKEN || "";
 
             for (const entry of entries) {
                 const changes = Array.isArray(entry?.changes) ? entry.changes : [];
@@ -562,9 +615,13 @@ export const metaLeadsWebhook = onRequest(
                     }
 
                     try {
-                        const novo = await buscarLeadNaGraph(leadgenId, adId, pageToken);
+                        const novo = await buscarLeadNaGraph(leadgenId, adId, pageToken, adsToken);
                         if (!somenteDigitos(novo.telefone)) {
                             logger.warn("Lead do Meta sem telefone", {leadgenId});
+                        }
+                        if (!novo.campanhaNome) {
+                            // veio sem o nome da propaganda: o robô completarNomesPropaganda tenta de novo
+                            await db().doc(CONFIG_REF_PATH).set({nomesPropagandaEmDia: false}, {merge: true}).catch(() => undefined);
                         }
                         await criarEDistribuir(novo);
                     } catch (erroLead) {
@@ -1189,5 +1246,85 @@ export const custoCampanhasMeta = onCall(
             if (code === 200 || code === 10 || code === 190 || code === 2635) return {ok: false, motivo: "sem_permissao_ads"};
             return {ok: false, motivo: "erro_graph"};
         }
+    },
+);
+
+// ---------------------------------------------------------------------------
+// 9) Nome da propaganda nos leads que chegaram só como "Meta"
+//    Até 09/12/2026 o webhook pedia o nome ao anúncio com o token da página
+//    (que não lê anúncio) e o lead entrava como "Propaganda · Meta". Este robô
+//    relê o lead no Meta e completa campanha, anúncio e formulário — no adsLead
+//    e no lead do CRM (origem e 1ª linha das anotações), só se a origem ainda é
+//    a automática. O Meta só devolve lead de até 90 dias: os mais velhos ficam
+//    como estão. Sem pendência, marca `distribuicaoAds/config.nomesPropagandaEmDia`
+//    e para de varrer; o webhook desmarca quando um lead chega sem nome.
+// ---------------------------------------------------------------------------
+
+const PREFIXO_LINHA_PROPAGANDA = "📣 Veio da propaganda:";
+
+/** Mesmo texto que o aceite grava no lead (src/lib/adsLeads.ts): "campanha (anúncio)". */
+function textoDaPropaganda(n: NomesDaPropaganda): string {
+    return n.campanhaNome ? `${n.campanhaNome}${n.anuncioNome ? ` (${n.anuncioNome})` : ""}` : "Meta";
+}
+
+export const completarNomesPropaganda = onSchedule(
+    {schedule: "every 15 minutes", secrets: [META_PAGE_TOKEN, META_ADS_TOKEN]},
+    async () => {
+        const cfgRef = db().doc(CONFIG_REF_PATH);
+        if ((await cfgRef.get()).data()?.nomesPropagandaEmDia === true) return;
+        const pageToken = META_PAGE_TOKEN.value() || process.env.META_PAGE_TOKEN || "";
+        const adsToken = META_ADS_TOKEN.value() || process.env.META_ADS_TOKEN || "";
+        if (!pageToken) return;
+
+        const snap = await db().collection("adsLeads").where("origem", "==", "meta-form").get();
+        const pendentes = snap.docs.filter((d) => {
+            const x = d.data();
+            return !x.campanhaNome && x.metaLeadId && !x.nomesTentadoEm;
+        });
+
+        const LOTE = 40;
+        let completados = 0;
+        let semRetorno = 0;
+        let leadsCrm = 0;
+        for (const d of pendentes.slice(0, LOTE)) {
+            const x = d.data();
+            let nomes: NomesDaPropaganda = {};
+            try {
+                const resp = await axios.get(`${GRAPH_BASE}/${x.metaLeadId}`, {
+                    params: {access_token: pageToken, fields: CAMPOS_DO_LEAD}, timeout: 15000,
+                });
+                nomes = await nomesDaPropaganda(resp.data || {}, pageToken, adsToken);
+            } catch (e: any) {
+                logger.warn("completarNomesPropaganda: o Meta não devolveu o lead", {
+                    adsLeadId: d.id, code: e?.response?.data?.error?.code,
+                });
+            }
+            await d.ref.update(semUndefined({...nomes, nomesTentadoEm: admin.firestore.Timestamp.now()}));
+            if (!nomes.campanhaNome) {
+                semRetorno++;
+                continue;
+            }
+            completados++;
+
+            const leadId = typeof x.leadId === "string" ? x.leadId : "";
+            if (!leadId) continue; // ainda não aceito: o aceite já usa os nomes novos
+            const leadRef = db().collection("leads").doc(leadId);
+            const lead = (await leadRef.get()).data();
+            if (!lead || lead.origemPropaganda !== "Meta") continue; // origem já mudada por alguém: não mexe
+
+            const propaganda = textoDaPropaganda(nomes);
+            const linhas = String(lead.anotacoes || "").split("\n");
+            const i = linhas.findIndex((l) => l.trimStart().startsWith(PREFIXO_LINHA_PROPAGANDA));
+            if (i >= 0) linhas[i] = `${PREFIXO_LINHA_PROPAGANDA} ${propaganda}`;
+            await leadRef.update({
+                origem: `Propaganda · ${propaganda}`,
+                origemPropaganda: propaganda,
+                anotacoes: linhas.join("\n"),
+            });
+            leadsCrm++;
+        }
+
+        if (pendentes.length <= LOTE) await cfgRef.set({nomesPropagandaEmDia: true}, {merge: true});
+        logger.info("completarNomesPropaganda", {pendentes: pendentes.length, completados, semRetorno, leadsCrm});
     },
 );

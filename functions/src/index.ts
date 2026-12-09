@@ -27,6 +27,7 @@ export {
     custoCampanhasMeta,
     conectarPaginaLeadgen,
     importarLeadsExistentes,
+    completarNomesPropaganda,
 } from "./distribuicaoAds";
 
 // Meet com mais de um corretor: convite + lembrete de 1 hora antes
