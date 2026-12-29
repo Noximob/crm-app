@@ -94,7 +94,8 @@ const primeiro = Math.min(...ENFEITES.map((p) => p.preco)); { const leve = { ...
 const PERFEITO = { nome: 'perfeito', contatos: [40, 40, 40, 40, 40], rua: [20, 20, 20, 20, 20], marcou: [3, 3, 3, 3, 3], faz: { moeda: 99, sala: 9, papo: 9, chat: 9, gol: 9, carinho: 9, foco: 9 } }; const melhorDia = Math.max(...Array.from({ length: 20 }, (_, d) => diaNoBolso({ ...B.bolsoVazio(), estilo: 'competir' }, PERFEITO, d, sorteio(d)).ganhou));
 checa('nem o dia perfeito, repetido, compra a loja inteira em menos de uma semana', TOTAL_LOJA / melhorDia > 5, [TOTAL_LOJA, melhorDia]);
 const prazo = { liga: diasPraTudo('Liga'), visita: diasPraTudo('Marca'), meio: diasPraTudo('Equilibrado'), volta: diasPraTudo('Volta'), caca: diasPraTudo('Caça') };
-checa('quem trabalha tem a loja inteira entre 2 e 6 semanas', [prazo.liga, prazo.visita, prazo.meio, prazo.volta].every((d) => d >= 10 && d <= 30), prazo);
+// com as skins a loja cresceu: juntar tudo leva de 3 a 8 semanas de trabalho (a coroa e o smoking são pra quem vende muito)
+checa('quem trabalha tem a loja inteira entre 3 e 8 semanas', [prazo.liga, prazo.visita, prazo.meio, prazo.volta].every((d) => d >= 15 && d <= 40), prazo);
 
 // ── energia: ligar libera lead ──
 checa('quem não liga pra ninguém pega 1 lead na semana, não 1 por dia', cozinha.podia === 1, cozinha.podia);

@@ -51,7 +51,7 @@ export function Encontro({ b, visual, fala, opcoes, jaAbriu, aoErrar, aoConcluir
               : <button className="sd-bt" disabled={ops.length > 0 && !certa} onClick={aoConcluir}>{ops.length ? 'Concluir' : 'Agradecer'}</button>}
           <button className="sd-bt sec" onClick={aoFechar}>Depois</button>
         </div>
-        <p className="leve">{aoAtender ? 'Resolveu no CRM, o cliente te cumprimenta aqui na praça' : 'Resolveu, o cliente te cumprimenta'} e entra na tua carteira: +{f.moedas} moedas.</p>
+        <p className="leve">{aoAtender ? 'Resolveu no CRM, o cliente te cumprimenta aqui no balcão' : 'Resolveu, o cliente te cumprimenta'} e entra na tua carteira: +{f.moedas} moedas.</p>
       </>) : (
         <div className="sd-ficha">
           <div className="topo"><button type="button" className="volta" aria-label="Voltar pro cartão" onClick={() => setFicha(false)}>←</button><span>CRM · ficha de {primeiro}</span><small>demonstração</small></div>
@@ -87,7 +87,7 @@ export function Carteira({ bolso, fotos, aoFechar }: { bolso: Bolso; fotos: Reco
 }
 
 const GRUPOS: { tipo: Produto['tipo'][]; nome: string }[] = [
-  { tipo: ['roupa'], nome: 'Roupas' }, { tipo: ['cabeca'], nome: 'Cabeça' }, { tipo: ['patinete', 'rastro'], nome: 'Patinete e rastro' }, { tipo: ['pet'], nome: 'A Nega' },
+  { tipo: ['roupa'], nome: 'Roupas e skins' }, { tipo: ['cabeca'], nome: 'Cabeça' }, { tipo: ['patinete', 'rastro'], nome: 'Patinete e rastro' }, { tipo: ['pet'], nome: 'A Nega' },
 ];
 /** A loja tem dois lados: o Visual (o que tu veste) e os Leads (o diamante, que vira cliente novo). Moeda nunca vira ponto. */
 export function Lojinha({ bolso, visual, contatosHoje, leadsHoje, comLead, aoComprar, aoUsar }: { bolso: Bolso; visual: Visual; contatosHoje: number; leadsHoje: number; comLead: boolean; aoComprar: (p: Produto) => void; aoUsar: (p: Produto, usar: boolean) => void }) {
@@ -145,9 +145,9 @@ export function ComoJogar({ bolso, toque, aoFechar, aoRever }: { bolso: Bolso; t
           <div>
             <h3>O que tu faz aqui</h3>
             <ol className="sd-loop">
-              <li><span><b>Os clientes da praça são os teus leads</b> que precisam de alguma coisa hoje. O sinal em cima da cabeça diz o quê.</span></li>
-              <li><span><b>Chega perto e atende.</b> O cartão diz o que fazer e abre a ficha no CRM.</span></li>
-              <li><span><b>Resolveu no CRM, o cliente te cumprimenta,</b> entra na tua carteira e paga moedas.</span></li>
+              <li><span><b>Os clientes na fila do atendimento são os teus leads</b> que precisam de alguma coisa hoje, o mais urgente na frente. O sinal em cima da cabeça diz o quê.</span></li>
+              <li><span><b>Toca em Atender</b> (ou vai no balcão e aperta E): o cartão diz o que fazer e abre a ficha no CRM.</span></li>
+              <li><span><b>Resolveu no CRM, o cliente te cumprimenta</b> e paga moedas. Deixou pra depois, ele vai pro fim da fila.</span></li>
               <li><span><b>Moeda compra roupa e enfeite no Quiosque.</b> No outro lado da loja tem o lead extra, que abre depois de 10 contatos no dia.</span></li>
             </ol>
           </div>

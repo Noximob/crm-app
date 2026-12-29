@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { suave, type Obra } from './obra';
 import { FONTE, painel, textura } from './texturas';
-import { FUMODROMO, type Sala, type SalaId } from './salas';
+import { BALCAO, FILA, FUMODROMO, type Sala, type SalaId } from './salas';
 
 const N = Math.PI;
 const CREME = '#f3f2ef'; // reboco branco moderno (antes creme)
@@ -334,6 +334,18 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     for (let i = 0; i < 7; i++) ob.cx('#fff3e4', x - 1.0, 0.25 + i * 0.37, tz + 1.62 + (7 - i) * 0.05, 0.75, 0.08, 0.12);
     ob.cx('#8a5c3a', x + 2.9, 0, z + 1.35, 0.14, 1.3, 0.14); ob.cx('#8a5c3a', x + 1.3, 0, z + 1.35, 0.14, 1.3, 0.14); ob.bloquear(x + 2.1, z + 1.35, 2.2, 0.4);
     const mapa = quadro(2.3, 1.35, painel(460, 270, (g, w, h) => { g.fillStyle = '#bfe8a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fd0f2'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w * 0.72, 0); g.bezierCurveTo(w * 0.62, h * 0.4, w * 0.86, h * 0.6, w * 0.7, h); g.lineTo(w, h); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 12; g.beginPath(); g.moveTo(0, 90); g.lineTo(330, 150); g.moveTo(120, 0); g.lineTo(170, h); g.stroke(); [['#ff3f5f', 90, 180], ['#ffb020', 240, 80], ['#ff3f5f', 262, 210]].forEach(([c, px, py]) => { g.fillStyle = c as string; g.beginPath(); g.arc(px as number, py as number, 22, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px as number, py as number, 9, 0, 7); g.fill(); }); }), false); mapa.position.set(x + 2.1, 1.55, z + 1.44); cena.add(mapa); ob.cx('#8a5c3a', x + 2.1, 0.82, z + 1.36, 2.5, 1.5, 0.08);
+  }
+  { // ── O BALCÃO DE ATENDIMENTO: a fila dos clientes que precisam de alguma coisa hoje, do mais urgente pro menos ──
+    // a pessoa fica a oeste do balcão, de frente pro leste; a fila sai do balcão pro leste
+    const { x: bx, z } = BALCAO; const x = bx + 1.05; const fim = FILA[FILA.length - 1][0] + 0.6;
+    ob.cx('#2b2f36', x, 0, z, 0.9, 0.95, 2.3, { solido: true }); ob.cx('#f5f4f1', x, 0.95, z, 1.02, 0.07, 2.5); for (const s of [-1, 1]) ob.cx('#ff4d7d', x + s * 0.46, 0.55, z, 0.02, 0.1, 2.3, { brilho: 0.6 });
+    ob.cx('#26282e', x - 0.15, 1.02, z - 0.55, 0.26, 0.03, 0.36); ob.cx('#26282e', x - 0.32, 1.05, z - 0.55, 0.04, 0.34, 0.5); ob.cx('#bfe0ff', x - 0.345, 1.08, z - 0.55, 0.01, 0.28, 0.44, { brilho: 0.8 });
+    // o tapete e as faixas da fila (pedestal com fita), como em banco
+    ob.cx('#3a4a63', (x + 0.6 + fim) / 2, 0.005, z, fim - x - 0.6, 0.02, 1.05, { dura: true });
+    for (let xx = x + 0.7; xx <= fim + 0.01; xx += 1.85) for (const s of [-1, 1]) { ob.cil('#c9ced6', xx, 0, z + s * 0.72, 0.035, 0.92, { liso: true }); ob.cil('#8c9196', xx, 0, z + s * 0.72, 0.15, 0.04); if (xx + 1.85 <= fim + 0.01) ob.cx('#ff4d7d', xx + 0.925, 0.84, z + s * 0.72, 1.82, 0.05, 0.035, { dura: true }); }
+    // a placa em cima do balcão, virada pra câmera
+    for (const s of [-1, 1]) ob.cx(ESCURO, x, 0, z + s * 1.3, 0.09, 3.2, 0.09, { dura: true });
+    const placa = letreiro('ATENDIMENTO', '#ff4d7d', 6); placa.scale.setScalar(0.42); placa.position.set(x, 3.1, z + 0.05); cena.add(placa);
   }
   ob.fechar(cena);
 

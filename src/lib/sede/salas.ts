@@ -8,8 +8,8 @@
 export type SalaId =
   | 'recepcao' | 'crm' | 'ligacao' | 'agenda' | 'treino' | 'vitrine' | 'calculadora' | 'captacao' | 'war'
   | 'trofeus' | 'mesa' | 'cofre' | 'churrasco' | 'stand' | 'locacao' | 'gerencia' | 'maquinas' | 'quiosque';
-/** Onde dá pra apertar o botão: uma sala ou a gerente */
-export type PontoId = SalaId | 'janete';
+/** Onde dá pra apertar o botão: uma sala, a gerente ou o balcão de atendimento */
+export type PontoId = SalaId | 'janete' | 'balcao';
 /** Tudo com que dá pra interagir: sala, gerente, cliente na rua, colega, um lugar pra sentar (ou deitar) e a Nega */
 export type AlvoId = PontoId | `cliente:${string}` | `gente:${string}` | `assento:${number}` | 'cao:nega';
 
@@ -121,6 +121,11 @@ export const COR_TOM: Record<Tom, string> = { leve: '#3fd07f', foco: '#ffc22e', 
 /** "Onde tu tá agora?": os atalhos de quem abre pelo celular */
 export const ONDE_TO: { t: string; sala: SalaId }[] = [{ t: 'No CRM', sala: 'crm' }, { t: 'Ligando', sala: 'ligacao' }, { t: 'Com cliente', sala: 'vitrine' }, { t: 'Na agenda', sala: 'agenda' }, { t: 'Na praia', sala: 'quiosque' }, { t: 'Na churrasqueira', sala: 'churrasco' }];
 
+/** O ATENDIMENTO: o balcão (onde a pessoa fica pra atender, de frente pra câmera) e a fila dos clientes que precisam
+ *  de alguma coisa hoje, do mais urgente (colado no balcão) pro menos. Ninguém precisa caçar cliente pela praça. */
+export const BALCAO = { x: 7.7, z: 7.5 };
+/** A fila sai do balcão pro leste, ao longo da rua da praça: vista da câmera, fica todo mundo de perfil, lado a lado */
+export const FILA: [number, number][] = Array.from({ length: 8 }, (_, i) => [9.9 + i * 0.92, 7.5 + (i % 2 ? 0.06 : -0.06)]);
 /** A gerente: fica atrás do balcão e diz o que fazer agora */
 export const JANETE = { nome: 'Janete', x: 0, z: -0.35, ponto: [0, 2.75] as [number, number], cor: '#ff7ab0' };
 
@@ -158,11 +163,12 @@ export const ABAS_ADMIN: { grupo: string; itens: [string, string][] }[] = [
 
 // ── Bonecos ──────────────────────────────────────────────────────────────────
 export type Extra = 'nenhum' | 'capacete' | 'bone' | 'oculos' | 'barba' | 'coroa' | 'palha' | 'cartola' | 'antena';
-export type Roupa = 'camiseta' | 'polo' | 'florida' | 'moletom' | 'vestido' | 'social' | 'terno';
+export type Roupa = 'camiseta' | 'polo' | 'florida' | 'moletom' | 'vestido' | 'social' | 'terno' | 'nox' | 'time' | 'regata' | 'jaqueta' | 'capa' | 'smoking';
 /** As roupas do quiosque. A camiseta é a de todo mundo; o resto se compra com moeda. */
 export const ROUPAS: { id: Roupa; nome: string }[] = [
   { id: 'camiseta', nome: 'Camiseta' }, { id: 'polo', nome: 'Camisa polo' }, { id: 'florida', nome: 'Camisa florida' }, { id: 'moletom', nome: 'Moletom' },
   { id: 'vestido', nome: 'Vestido' }, { id: 'social', nome: 'Social com gravata' }, { id: 'terno', nome: 'Terno' },
+  { id: 'nox', nome: 'Camisa da Nox' }, { id: 'time', nome: 'Camisa do time' }, { id: 'regata', nome: 'Regata de praia' }, { id: 'jaqueta', nome: 'Jaqueta de couro' }, { id: 'capa', nome: 'Capa de herói' }, { id: 'smoking', nome: 'Smoking' },
 ];
 export interface Visual { pele: string; cabelo: string; camisa: string; calca?: string; corte: number; extra: Extra; /** comprados no quiosque */ patinete?: string; rastro?: string; roupa?: Roupa }
 export const PELES = ['#ffdcc0', '#f0b98f', '#c98a5e', '#8a5636', '#5e3823'];

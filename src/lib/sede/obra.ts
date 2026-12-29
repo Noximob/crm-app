@@ -194,10 +194,19 @@ export class Obra {
     const k = folha ? 'obra|folha' : 'obra|solida'; const ja = this.mats.get(k); if (ja) return ja;
     const m = this.leve ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: folha }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: folha ? 0.95 : 0.78, metalness: 0 });
     if (folha) m.side = THREE.DoubleSide; const aceso = this.aceso;
+    // textura sem imagem: um grão leve (ruído pela posição no mundo) quebra a cor chapada, e o pé de parede e de móvel
+    // escurece um pouco, como sombra de contato. Tudo no próprio desenho, sem custo de imagem nem de passada a mais.
     m.onBeforeCompile = (s) => {
       s.uniforms.uAceso = aceso;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMat;\nvarying vec2 vMat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAceso;\nvarying vec2 vMat;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMat;\nvarying vec2 vMat;\nvarying vec3 vMundo;\nvarying float vLado;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;\nvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvLado = 1.0 - abs(normalize(mat3(modelMatrix) * objectNormal).y);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uAceso; varying vec2 vMat; varying vec3 vMundo; varying float vLado;
+float graoH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float grao(vec3 x) { vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(graoH(i), graoH(i + vec3(1, 0, 0)), f.x), mix(graoH(i + vec3(0, 1, 0)), graoH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(graoH(i + vec3(0, 0, 1)), graoH(i + vec3(1, 0, 1)), f.x), mix(graoH(i + vec3(0, 1, 1)), graoH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.95 + 0.09 * grao(vMundo * 2.7);\ndiffuseColor.rgb *= mix(1.0, mix(0.68, 1.0, smoothstep(0.02, 0.75, vMundo.y)), vLado * step(vMat.x, 0.01));')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vMat.x * uAceso;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.26, step(0.5, vMat.y));')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.35, step(0.5, vMat.y));');

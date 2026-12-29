@@ -27,7 +27,7 @@ export const FAIXAS_LIGACAO = [{ n: 10, moedas: 15 }, { n: 20, moedas: 35 }, { n
 export const MOEDA_LENHA = 50;
 /** Quantos clientes da rua pagam moeda por dia (o resto entra na carteira do mesmo jeito) */
 export const CLIENTES_QUE_PAGAM = 12;
-/** Lead novo pego na praça (o do rodízio, que a energia libera): paga na hora */
+/** Lead novo pego no atendimento (o do rodízio, que a energia libera): paga na hora */
 export const MOEDA_LEAD = 5; export const LEADS_QUE_PAGAM = 6;
 /** As três missões do dia */
 export const PREMIO_BAU = 40;
@@ -46,7 +46,7 @@ export const MOEDAS: { fonte: Fonte; acao: string; paga: string; trava: string }
   { fonte: 'faixa', acao: 'Bater 10, 20 e 30 contatos no dia', paga: FAIXAS_LIGACAO.map((f) => f.moedas).join(', '), trava: 'uma vez cada faixa' },
   { fonte: 'lenha', acao: 'Visita ou reunião marcada', paga: String(MOEDA_LENHA), trava: 'remarcação não conta' },
   { fonte: 'cliente', acao: 'Cliente da praça resolvido no CRM', paga: '6 a 50 (VIP vale o triplo)', trava: `até ${CLIENTES_QUE_PAGAM} por dia` },
-  { fonte: 'lead', acao: 'Lead novo pego na praça', paga: String(MOEDA_LEAD), trava: `até ${LEADS_QUE_PAGAM} por dia` },
+  { fonte: 'lead', acao: 'Lead novo pego no atendimento', paga: String(MOEDA_LEAD), trava: `até ${LEADS_QUE_PAGAM} por dia` },
   { fonte: 'missao', acao: 'Missão do dia (as três são de contato)', paga: '25 a 50', trava: 'uma vez cada' },
   { fonte: 'bau', acao: 'As três missões feitas', paga: String(PREMIO_BAU), trava: 'uma vez por dia' },
   { fonte: 'nega', acao: 'Sorte da Nega', paga: String(SORTE_NEGA.moedas), trava: `depois de ${SORTE_NEGA.depoisDe} contatos, até ${SORTE_NEGA.porDia} por dia` },
@@ -91,6 +91,13 @@ export const LOJA: Produto[] = [
   { id: 'roupa-vestido', nome: 'Vestido', preco: 110, tipo: 'roupa', valor: 'vestido', texto: 'Na cor da tua camisa' },
   { id: 'roupa-social', nome: 'Social com gravata', preco: 160, tipo: 'roupa', valor: 'social', texto: 'Pra dia de assinatura' },
   { id: 'roupa-terno', nome: 'Terno', preco: 340, tipo: 'roupa', valor: 'terno', texto: 'Terno escuro, gravata na tua cor' },
+  // as skins: a da casa, a do futebol, a da praia e as de quem já vendeu muito
+  { id: 'roupa-nox', nome: 'Camisa da Nox', preco: 120, tipo: 'roupa', valor: 'nox', texto: 'Preta, com a gola e a marca em rosa' },
+  { id: 'roupa-time', nome: 'Camisa do time', preco: 90, tipo: 'roupa', valor: 'time', texto: 'Listrada na tua cor, número 10 nas costas' },
+  { id: 'roupa-regata', nome: 'Regata de praia', preco: 70, tipo: 'roupa', valor: 'regata', texto: 'Braço de fora pra captar na orla' },
+  { id: 'roupa-jaqueta', nome: 'Jaqueta de couro', preco: 220, tipo: 'roupa', valor: 'jaqueta', texto: 'Marrom, com zíper e gola' },
+  { id: 'roupa-capa', nome: 'Capa de herói', preco: 380, tipo: 'roupa', valor: 'capa', texto: 'Capa vermelha por cima da tua camisa' },
+  { id: 'roupa-smoking', nome: 'Smoking', preco: 520, tipo: 'roupa', valor: 'smoking', texto: 'Preto, gravata-borboleta: noite de premiação' },
   { id: 'antena', nome: 'Antena de mola', preco: 60, tipo: 'cabeca', valor: 'antena', texto: 'Balança quando tu corre' },
   { id: 'pat-azul', nome: 'Patinete azul', preco: 90, tipo: 'patinete', valor: '#4fb4ff', texto: 'Mesma velocidade, mais estilo' },
   { id: 'caramelo', nome: 'Petisco da Nega', preco: 130, tipo: 'pet', valor: 'sim', texto: 'Ela passa a andar contigo' },
@@ -142,7 +149,7 @@ export function fazer(b: Bolso, feito: Feito, n = 1): Efeito {
 }
 /** Fechou com um cliente da rua: entra na carteira e paga (VIP vale o triplo). Chamar ANTES de fazer(b, 'cliente'). */
 export function guardarCliente(b: Bolso, e: Perfil, vip: boolean, moedas: number): Bolso { const k = vip ? `${e}+` : e; const paga = (b.hoje.cliente || 0) < CLIENTES_QUE_PAGAM; return ganhar({ ...b, carteira: { ...b.carteira, [k]: (b.carteira[k] || 0) + 1 } }, 'cliente', paga ? moedas * (vip ? 3 : 1) : 0); }
-/** Lead pego na praça: paga na hora, até LEADS_QUE_PAGAM por dia. Conta 'lead' no dia (chamar no lugar de fazer(b, 'lead')). */
+/** Lead pego no atendimento: paga na hora, até LEADS_QUE_PAGAM por dia. Conta 'lead' no dia (chamar no lugar de fazer(b, 'lead')). */
 export function pagarLead(b: Bolso): Bolso { const n = b.hoje.lead || 0; const r = { ...b, hoje: { ...b.hoje, lead: n + 1 } }; return n < LEADS_QUE_PAGAM ? ganhar(r, 'lead', MOEDA_LEAD) : r; }
 /** Contatos do dia indo de `antes` pra `depois`: o fixo de cada um vai pra 'contato' e as faixas que cruzou pra 'faixa' */
 export function pagarContatos(b: Bolso, antes: number, depois: number): Bolso {

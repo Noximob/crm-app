@@ -39,7 +39,21 @@ O ponto vale igual em casa ou no escritório, porque a operação é híbrida.
 
 A cidade em 3D onde cada aba do CRM é um lugar. Página `/dashboard/sede`, motor em `src/lib/sede/`, telas em `src/components/sede/`.
 
-- **Moeda não é ponto.** Ponto sai só do CRM (`jogo.ts`). Moeda sai do jogo (`sede/bolso.ts`) e compra enfeite, giro na roleta e lead extra, que só abre com 10 contatos no dia.
+- **Moeda não é ponto.** Ponto sai só do CRM (`jogo.ts`). Moeda fica em `sede/bolso.ts` e compra roupa, skin, enfeite e lead extra (que só abre com 10 contatos no dia).
+- **Moeda só sai de ação no CRM.** Andar, passear, ficar num lugar ou online não paga nada. A tabela `MOEDAS` (em `bolso.ts`) é a mesma que aparece no jogo, tocando nas moedas:
+
+| Ação no CRM | Moedas | Trava |
+| --- | --- | --- |
+| Contato registrado | 2 cada | até 30 por dia, um por cliente |
+| Bater 10, 20 e 30 contatos no dia | 15, 35, 60 | uma vez cada faixa |
+| Visita ou reunião marcada | 50 | remarcação não conta |
+| Cliente da fila resolvido no CRM | 6 a 50 (VIP, o triplo) | até 12 por dia |
+| Lead novo pego no atendimento | 5 | até 6 por dia |
+| Missão do dia (as três são de contato: 5, 10 e a do teu jeito) | 25 a 50 | uma vez cada |
+| As três missões | 40 | uma vez por dia |
+| Sorte da Nega | 5 | depois de 3 contatos, até 2 por dia |
+
+  Cada moeda entra com a fonte (`ganhar`): o extrato do dia e o total ficam no bolso (`ganhos`, `total`).
 - **O rodízio normal de leads não depende de moeda.** Depende de energia: contato enche, lead gasta.
 - **Lugar de descanso não rende nada.** Ficar online também não. Não existe histórico de presença.
 - **Quem está fora aparece na rede da praia,** com o recado que deixou. Sem hora e sem "visto por último".
@@ -49,11 +63,16 @@ A cidade em 3D onde cada aba do CRM é um lugar. Página `/dashboard/sede`, moto
 - **Cidade e prédios** vêm de `sedeConfig/{imobiliariaId}`. O jogo é o mesmo em qualquer cidade do Brasil.
 - **O modo normal é o padrão.** O CRM abre como sempre. No Início tem o cartão da Sede, e cada um pode marcar "abrir direto na Sede" (no cartão ou nos Ajustes do celular do jogo). Fica em `usuarios/{uid}.sedeAbrirDireto` e vale uma vez por sessão: depois, Início é Início. Código em `sede/padrao.ts` e `components/sede/CartaoDaSede.tsx`.
 - **O mapa leva na hora.** Tocou num lugar, a tela escurece, a pessoa troca de lugar e a aba já abre (`pulo` em `sede/mundo.ts`). Andar continua valendo pra quem quiser passear.
-- **A Nega** é a mascote: preta, olho caramelo, gordinha. Lambe quem está perto, abana o rabo, dá uma corridinha e se joga pra dormir. Quando lambe o boneco da pessoa, a câmera fecha e cai a sorte: `SORTE_NEGA` em `sede/bolso.ts` (5 moedas, até 2 por dia, número de teste).
-- **A loja tem dois lados:** Visual (roupas, chapéu, patinete, rastro, petisco da Nega) e Leads (o diamante é o lead extra, com a mesma regra de sempre). As roupas (`ROUPAS` em `sede/salas.ts`) são desenhadas no próprio boneco, sem desenho a mais.
+- **A Nega** é a mascote: preta, olho caramelo, gordinha. Lambe quem está perto, abana o rabo, dá uma corridinha e se joga pra dormir. Quando lambe o boneco da pessoa, a câmera fecha e cai a sorte: `SORTE_NEGA` em `sede/bolso.ts` (5 moedas, até 2 por dia, só depois de 3 contatos no dia; número de teste).
+- **A loja tem dois lados:** Visual (roupas e skins, chapéu, patinete, rastro, petisco da Nega) e Leads (o diamante é o lead extra, com a mesma regra de sempre). As roupas e skins (`ROUPAS` em `sede/salas.ts`: polo, florida, moletom, vestido, social, terno, camisa da Nox, camisa do time, regata, jaqueta, capa de herói e smoking) são desenhadas no próprio boneco, sem desenho a mais.
+- **Lugares: só o que existe no sistema.** Cada sala abre uma aba do CRM (Ligação Ativa, Central do CRM, Agenda, Vitrine e materiais, Captações...). Fora do sistema ficam só a churrasqueira (o ponto de encontro: áudio, cerveja na mão, cigarro no canto de fora, espreguiçadeira), a loja do quiosque e a praia. Não tem academia, cozinha, coworking, sala de reunião nem roleta.
+- **Avisos em cima das salas** (`selos` em `sede/mundo.ts`): vermelho na Central do CRM com os atrasados e na War Room com negociação parada; visita de hoje na Agenda e contatos do dia na Ligação.
+- **GPS no canto:** redondo, a pessoa no meio, com os clientes da fila e o alvo de agora. Aparece em qualquer tela.
+- **Leve em qualquer notebook:** a cidade parada vira poucas malhas (`obra.ts`), cada boneco é um desenho só (`pelar` em `boneco.ts`), e a sombra da cidade é refeita só quando precisa, com uma sombrinha embaixo de cada boneco.
 - **O terreno da Nox** (`sede/terreno.ts`, medidas em `salas.ts`): 32 m de frente por 54 de fundo, imobiliária na frente, gramadão com a casinha da Nega, muro cinza com portão automático, três casas e a kitnet no fundo. O que fica na frente da câmera abaixa quando a pessoa passa atrás.
 - **Os prédios da casa** na demonstração aparecem só com o nome (Ayra, Feel Beach and Park, Lavitta e Breeze). Número de venda e o ponto no mapa ficam no banco, pelos Ajustes da Sede.
-- **Os clientes da praça são os leads** que precisam de algo hoje. O cartão do atendimento diz o que fazer (`TAREFA` em `sede/rua.ts`) e o botão abre a ficha do cliente no CRM, numa janela por cima da cidade. Resolveu lá, o cliente cumprimenta na praça e paga moeda. Fechou a janela sem resolver, o jogo avisa o que falta. Na demonstração, a ficha é de mentira (escolhe o que fazer, registra e conclui). O chip "na praça" conta quem espera e leva ao mais urgente.
+- **Fila do atendimento** (`BALCAO` e `FILA` em `sede/salas.ts`): os clientes que precisam de algo hoje esperam enfileirados no balcão ao lado da recepção, do mais urgente pro menos. Ninguém caça cliente pela praça: o botão "Atender" leva pro balcão e abre o primeiro. "Depois" manda o cliente pro fim da fila. O lead novo do rodízio cai do lado do balcão.
+- **Os clientes da fila são os leads** que precisam de algo hoje. O cartão do atendimento diz o que fazer (`TAREFA` em `sede/rua.ts`) e o botão abre a ficha do cliente no CRM, numa janela por cima da cidade. Resolveu lá, o cliente cumprimenta na praça e paga moeda. Fechou a janela sem resolver, o jogo avisa o que falta. Na demonstração, a ficha é de mentira (escolhe o que fazer, registra e conclui). O chip "na praça" conta quem espera e leva ao mais urgente.
 - **Primeiros passos:** na primeira vez, o objetivo ensina fazendo (andar, falar com a Janete, atender, resolver no CRM, sentar). Fica no navegador (`sede_inicio`), dá pra pular e rever no "?", que também mostra as missões e as teclas em qualquer tamanho de tela.
 - **Sentar e deitar:** toda cadeira, banco, sofá e rede é lugar (`sentavel` em `sede/obra.ts`). Chega perto e aperta E, ou clica na cadeira. Andar levanta. O "E" aparece em cima do boneco dizendo o que dá pra fazer ali.
 - **O andar:** 4,4 m/s a pé e 10 de patinete, com arrancada e freada macias. A perna acompanha a velocidade (`ciclo` em `sede/boneco.ts`), então o pé não escorrega. Mudou a velocidade, o passo se ajusta sozinho.

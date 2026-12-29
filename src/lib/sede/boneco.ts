@@ -94,11 +94,11 @@ export class Boneco {
   }
 
   private montar(v: Visual) {
-    const L = this.obra.leve; const t = this.tronco; const c = this.cabeca; const roupa: Roupa = v.roupa || 'camiseta'; const terno = roupa === 'terno'; const vestido = roupa === 'vestido';
+    const L = this.obra.leve; const t = this.tronco; const c = this.cabeca; const roupa: Roupa = v.roupa || 'camiseta'; const terno = roupa === 'terno' || roupa === 'smoking'; const vestido = roupa === 'vestido';
     // a camiseta de sempre segue como era (camisa escura ou branca = jeito social); as roupas compradas mandam no resto
     const antigo = roupa === 'camiseta' && (v.camisa === '#2d2a45' || v.camisa === '#fff6ea' || !!v.calca);
-    const social = antigo || roupa === 'social' || terno || roupa === 'moletom'; const pe = antigo || roupa === 'social' || terno;
-    const corTronco = terno ? '#2b3142' : v.camisa; const calca = vestido ? v.pele : terno ? '#2b3142' : v.calca || '#3f4759'; const quadril = vestido ? v.camisa : calca;
+    const social = antigo || roupa === 'social' || terno || roupa === 'moletom' || roupa === 'jaqueta'; const pe = antigo || roupa === 'social' || terno || roupa === 'jaqueta';
+    const corTronco = roupa === 'smoking' ? '#17181d' : terno ? '#2b3142' : roupa === 'nox' ? '#1d1d22' : roupa === 'jaqueta' ? '#5a3422' : v.camisa; const calca = vestido ? v.pele : roupa === 'smoking' ? '#17181d' : terno ? '#2b3142' : roupa === 'regata' ? '#d9c39a' : v.calca || '#3f4759'; const quadril = vestido ? v.camisa : calca;
     const paleto = terno || (roupa === 'camiseta' && new THREE.Color(v.camisa).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.32); const sapato = pe ? '#4a352a' : vestido ? '#9a5a44' : '#efeae0';
     // tronco: camisa por cima da calça, cinto, pescoço e gola
     this.p(torno('quadril', [[0.8, 0.09], [0.84, 0.15], [0.91, 0.176], [0.99, 0.164]], L), quadril, 0, 0, 0, t).scale.z = 0.72;
@@ -129,7 +129,7 @@ export class Boneco {
     // braços e pernas, com junta
     [0, 1].forEach((i) => {
       const s = i ? 1 : -1; const [o, k, q, j, m] = [this.om[i], this.co[i], this.qu[i], this.jo[i], this.mao[i]];
-      o.position.set(s * 0.192, 1.392, 0); t.add(o); this.p(esf(0.066, L), corTronco, -s * 0.014, -0.012, 0, o).scale.set(1, 0.92, 0.95); this.p(cil(0.06, 0.054, 0.23, L), corTronco, 0, -0.13, 0, o);
+      o.position.set(s * 0.192, 1.392, 0); t.add(o); const manga = roupa === 'regata' ? v.pele : corTronco; this.p(esf(0.066, L), manga, -s * 0.014, -0.012, 0, o).scale.set(1, 0.92, 0.95); this.p(cil(0.06, 0.054, 0.23, L), manga, 0, -0.13, 0, o);
       k.position.y = -0.265; o.add(k); this.p(esf(0.05, L), social ? corTronco : v.pele, 0, 0, 0, k); this.p(cil(social ? 0.052 : 0.046, social ? 0.043 : 0.034, 0.22, L), social ? corTronco : v.pele, 0, -0.115, 0, k);
       const palma = this.p(esf(0.05, L), v.pele, 0, -0.275, 0.004, k); palma.scale.set(0.62, 1.12, 0.86); this.p(cap(0.014, 0.035, L), v.pele, -s * 0.022, -0.262, 0.035, k, { sombra: false }).rotation.x = -0.5;
       m.scale.setScalar(0.84); m.position.y = -0.275 + 0.43 * 0.84; k.add(m);
@@ -160,6 +160,27 @@ export class Boneco {
     if (r === 'vestido') { this.p(torno('saia', [[0.5, 0.275], [0.58, 0.262], [0.72, 0.225], [0.86, 0.19], [0.96, 0.176]], L), v.camisa, 0, 0, 0, t).scale.z = 0.78; this.p(cx(0.3, 0.025, 0.2), escuro, 0, 0.94, 0, t, { sombra: false }); }
     if (r === 'social') { for (const s of [-1, 1]) { const g = this.p(cx(0.06, 0.012, 0.045), v.camisa, s * 0.04, 1.47, 0.075, t, { sombra: false }); g.rotation.set(0.6, 0, s * 0.42); } gravata(claro ? '#3a3f5c' : '#e2b23e'); }
     if (r === 'terno') { this.p(cx(0.1, 0.17, 0.01), '#f5f5f2', 0, 1.37, 0.121, t, { sombra: false }); gravata(v.camisa); for (const y of [1.06, 1.14]) this.p(esf(0.011, L), '#1a1d27', 0.02, y, 0.128, t, { sombra: false }); }
+    if (r === 'smoking') { // camisa branca, lapela de cetim e gravata-borboleta
+      this.p(cx(0.11, 0.2, 0.01), '#f7f7f5', 0, 1.35, 0.121, t, { sombra: false }); for (const s of [-1, 1]) { const l = this.p(cx(0.045, 0.22, 0.012), '#0c0c10', s * 0.045, 1.33, 0.126, t, { sombra: false }); l.rotation.z = s * 0.22; this.p(cx(0.05, 0.034, 0.016), '#0c0c10', s * 0.026, 1.442, 0.13, t, { sombra: false }).rotation.z = s * 0.35; }
+      this.p(esf(0.014, L), '#0c0c10', 0, 1.442, 0.134, t, { sombra: false }); for (const y of [1.3, 1.36]) this.p(esf(0.008, L), '#d9b44a', 0, y, 0.131, t, { sombra: false });
+    }
+    if (r === 'nox') { // a camisa da casa: preta, gola e marca em rosa
+      for (const s of [-1, 1]) { const g = this.p(cx(0.075, 0.012, 0.05), '#ff1e56', s * 0.046, 1.468, 0.07, t, { sombra: false }); g.rotation.set(0.55, 0, s * 0.32); }
+      this.p(cx(0.07, 0.04, 0.012), '#ff1e56', 0.075, 1.36, 0.124, t, { sombra: false }); this.p(cx(0.05, 0.01, 0.013), '#fff6ea', 0.075, 1.36, 0.128, t, { sombra: false });
+      this.p(cx(0.3, 0.035, 0.01), '#ff1e56', 0, 1.18, -0.123, t, { sombra: false });
+    }
+    if (r === 'time') { // listras e o 10 nas costas
+      for (const y of [1.0, 1.12, 1.24]) this.p(cx(0.312, 0.045, 0.222), '#f5f5f2', 0, y, 0, t, { sombra: false });
+      this.p(cx(0.024, 0.13, 0.01), '#f5f5f2', -0.045, 1.27, -0.127, t, { sombra: false }); const zero = this.p(aro(0.045, 0.012, Math.PI * 2), '#f5f5f2', 0.04, 1.27, -0.127, t, { sombra: false }); zero.scale.set(0.8, 1.3, 1);
+    }
+    if (r === 'regata') { for (let k = 0; k < 3; k++) { const o = this.p(aro(0.045, 0.008, Math.PI), '#fff6ea', -0.06 + k * 0.06, 1.12 + (k % 2) * 0.03, 0.124, t, { sombra: false }); o.rotation.z = Math.PI; } }
+    if (r === 'jaqueta') { // zíper, gola e bolso
+      this.p(cx(0.012, 0.44, 0.01), '#c9ced6', 0, 1.2, 0.126, t, { sombra: false }); for (const s of [-1, 1]) { const g = this.p(cx(0.07, 0.05, 0.03), '#3e2418', s * 0.05, 1.45, 0.08, t, { sombra: false }); g.rotation.set(0.5, 0, s * 0.3); this.p(cx(0.07, 0.012, 0.012), '#3e2418', s * 0.085, 1.08, 0.124, t, { sombra: false }); }
+    }
+    if (r === 'capa') { // a capa vermelha pendurada nos ombros, por cima da camisa
+      const c = this.p(cx(0.44, 0.86, 0.022), '#c62f3c', 0, 0.98, -0.175, t); c.rotation.x = 0.13; this.p(cx(0.46, 0.05, 0.05), '#a3232f', 0, 1.42, -0.15, t, { sombra: false });
+      for (const s of [-1, 1]) this.p(esf(0.022, L), '#e2b23e', s * 0.08, 1.45, 0.1, t, { sombra: false });
+    }
   }
 
   private cabelo(v: Visual, c: THREE.Group, L: boolean) {
