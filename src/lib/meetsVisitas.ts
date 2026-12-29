@@ -27,7 +27,7 @@ import { TIPO_TAREFA_MEET, TIPO_TAREFA_VISITA } from '@/lib/circuito';
  * A observação livre do corretor (depois do '📝') é ignorada na checagem, senão
  * uma obs tipo "cliente remarcada do feriado" derrubaria uma marcação nova.
  */
-const ehMarcacaoCircuito = (type: string, notes: string) => {
+export const ehMarcacaoCircuito = (type: string, notes: string) => {
   if (type !== TIPO_TAREFA_MEET && type !== TIPO_TAREFA_VISITA) return false;
   const prefixo = notes.split('📝')[0]; // só o texto gerado pelo circuito
   return /marcad/i.test(prefixo) && !/remarcad/i.test(prefixo);

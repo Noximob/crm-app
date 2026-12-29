@@ -13,6 +13,9 @@ import ConviteMeetCard from '@/components/ConviteMeetCard';
 import AtendimentoWatcher from '@/components/atendimento/AtendimentoWatcher';
 import { ativarNotificacoes, initPushSilencioso, pushJaAtivado, pushSupported } from '@/lib/push';
 import { podeVerAyra } from '@/lib/ayra';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { podeAbrirSede } from '@/lib/sede/pendencias';
 
 // Ícones
 const AlertTriangleIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>;
@@ -78,6 +81,12 @@ const GlobeIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmln
 const BinocularsIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 10h4"/><path d="M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3"/><path d="M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2z"/><path d="M22 16H2"/><path d="M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2z"/><path d="M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3"/></svg>;
 const ShieldIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>;
 
+// Troféu — O Jogo: pontos, missão da semana e ranking da temporada
+const TrophyIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>;
+
+// Prédios — A Sede: o CRM como uma cidade
+const CidadeIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18"/><path d="M5 21V8l6-4v17"/><path d="M11 9l8 4v8"/><path d="M8 9v.01"/><path d="M8 13v.01"/><path d="M8 17v.01"/><path d="M15 15v.01"/><path d="M15 18v.01"/></svg>;
+
 const NavLink = ({ href, icon: Icon, children, collapsed, isActive }: any) => (
     <Link href={href} className={`flex items-center px-3 py-2.5 text-text-secondary hover:bg-white/[0.06] rounded-lg transition-all duration-200 text-sm font-medium ${
         isActive ? 'bg-primary-500 text-white shadow-md' : 'hover:text-white'
@@ -98,6 +107,28 @@ export default function DashboardLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifAtivas, setNotifAtivas] = useState(false);
   const [standalone, setStandalone] = useState(false);
+  // Aberta numa janela da Sede (iframe do próprio site): fica só o conteúdo
+  const [embutido, setEmbutido] = useState(false);
+  const [sedeLigada, setSedeLigada] = useState(false);
+  const rota = (pathname || '').replace(/\/+$/, '') || '/';
+  const naSede = rota === '/dashboard/sede';
+
+  useEffect(() => {
+    try { setEmbutido(window.self !== window.top && window.top!.location.origin === window.location.origin); } catch { /* moldura de outro site: segue normal */ }
+  }, []);
+
+  // Dentro da janela, conta pra Sede qual cliente está aberto (é assim que o ponto sobe na hora)
+  useEffect(() => {
+    const lead = embutido && rota.match(/^\/dashboard\/crm\/(?!andamento$)([^/]+)$/);
+    if (lead) window.parent.postMessage({ sede: 'lead', id: lead[1] }, window.location.origin);
+  }, [embutido, rota]);
+
+  // A Sede só entra no menu da equipe quando o administrador abre (sede/ajustes)
+  const imobDaSede = userData?.imobiliariaId;
+  useEffect(() => {
+    if (!imobDaSede || isEspelhoDemo || embutido) return;
+    getDoc(doc(db, 'sedeConfig', imobDaSede)).then((s) => setSedeLigada(s.data()?.ligada === true)).catch(() => undefined);
+  }, [imobDaSede, isEspelhoDemo, embutido]);
 
   // Sino de notificações só aparece no app instalado (PWA standalone):
   // no navegador o card flutuante de lead já é a notificação natural
@@ -110,10 +141,10 @@ export default function DashboardLayout({
 
   // Push (FCM): renova token silenciosamente se o usuário já ativou antes
   useEffect(() => {
-    if (!user || isEspelhoDemo) return;
+    if (!user || isEspelhoDemo || embutido) return;
     setNotifAtivas(pushJaAtivado());
     initPushSilencioso(user.uid);
-  }, [user, isEspelhoDemo]);
+  }, [user, isEspelhoDemo, embutido]);
 
   const handleAtivarNotificacoes = async () => {
     if (!user) return;
@@ -179,6 +210,8 @@ export default function DashboardLayout({
   const navGroups: { titulo: string | null; itens: NavItem[] }[] = [
     { titulo: null, itens: [
       { href: '/dashboard', icon: HomeIcon, label: 'Início', cor: 'text-[#FF3364]' },
+      { href: '/dashboard/jogo', icon: TrophyIcon, label: 'O Jogo', cor: 'text-[#E8C547]' },
+      ...(podeAbrirSede(sedeLigada, userDataWithPerms) ? [{ href: '/dashboard/sede', icon: CidadeIcon, label: 'A Sede', cor: 'text-[#7CC4FF]' }] : []),
     ] },
     { titulo: 'Vendas', itens: [
       // Ayra fica ACIMA do CRM — pedido do gestor
@@ -212,6 +245,19 @@ export default function DashboardLayout({
   ];
 
   const displayName = userData?.nome || user?.email?.split('@')[0] || 'usuário';
+
+  // A Sede ocupa a tela inteira e já avisa de lead novo e de atraso do jeito dela.
+  // Dentro da janela, os avisos ficam com quem está por fora, pra não repetir.
+  if (naSede || embutido) return (
+    <PipelineStagesProvider imobiliariaId={userData?.imobiliariaId}>
+      <div className="flex h-screen min-h-screen bg-particles">
+        <main className="flex flex-col flex-1 min-w-0 min-h-0 overflow-x-hidden overflow-y-auto p-2 md:p-3">{children}</main>
+        {!embutido && <ConviteMeetCard />}
+        <ConfirmDialogHost />
+        <ToastHost />
+      </div>
+    </PipelineStagesProvider>
+  );
 
   return (
     <PipelineStagesProvider imobiliariaId={userData?.imobiliariaId}>

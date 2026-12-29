@@ -29,7 +29,7 @@ export interface RelLead {
   /** guardado na gaveta de Interesse futuro — fora da disciplina */
   guardado?: boolean;
   anotacoes?: string; qualificacao?: Record<string, string[]>;
-  createdAt?: unknown; vendaEm?: unknown; // valor da venda mora em /vendas (não no lead — leads é público pra TV)
+  createdAt?: unknown; vendaEm?: unknown; // valor da venda mora em /vendas (não no lead)
   descartadoEm?: unknown; descartadoMotivo?: string;
   circuito?: { tentativas?: number; contatosFeitos?: number; primeiroContatoEm?: unknown; tentativasAtePrimeiroContato?: number; desde?: unknown };
   [k: string]: unknown;

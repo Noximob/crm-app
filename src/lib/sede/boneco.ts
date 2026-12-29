@@ -1,0 +1,167 @@
+/** Os bonecos da Sede: proporção de gente (a cabeça é um sexto da altura), joelho e cotovelo. Desenho próprio. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { suave, type Obra } from './obra';
+import type { Pose, Visual } from './salas';
+
+export type Estado = 'parado' | 'andando' | 'patinete' | 'fone' | 'pressa' | 'bracos' | 'aperto' | Pose;
+
+const geos = new Map<string, THREE.BufferGeometry>();
+const geo = (k: string, f: () => THREE.BufferGeometry) => { if (!geos.has(k)) geos.set(k, f()); return geos.get(k)!; };
+export function limparGeometrias() { geos.forEach((g) => g.dispose()); geos.clear(); }
+
+const esf = (r: number, leve: boolean) => geo(`e${r}${leve}`, () => new THREE.SphereGeometry(r, leve ? 12 : 22, leve ? 9 : 16));
+const cap = (r: number, h: number, leve: boolean) => geo(`c${r}-${h}${leve}`, () => new THREE.CapsuleGeometry(r, h, leve ? 3 : 5, leve ? 9 : 14));
+const cil = (a: number, b: number, h: number, leve: boolean) => geo(`l${a}-${b}-${h}${leve}`, () => new THREE.CylinderGeometry(a, b, h, leve ? 10 : 18));
+const cx = (w: number, h: number, d: number) => geo(`x${w}-${h}-${d}`, () => new THREE.BoxGeometry(w, h, d));
+const calota = (r: number, t: number, leve: boolean) => geo(`k${r}-${t}${leve}`, () => new THREE.SphereGeometry(r, leve ? 14 : 24, leve ? 8 : 13, 0, Math.PI * 2, 0, Math.PI * t));
+const aro = (r: number, t: number, arco: number) => geo(`t${r}-${t}-${arco}`, () => new THREE.TorusGeometry(r, t, 7, 22, arco));
+/** Peça torneada: [altura, raio] de baixo pra cima, com a curva suavizada */
+const torno = (k: string, perfil: [number, number][], leve: boolean) => geo(`v${k}${leve}`, () => new THREE.LatheGeometry(new THREE.SplineCurve(perfil.map(([y, r]) => new THREE.Vector2(r, y))).getPoints(leve ? 9 : 20), leve ? 12 : 22));
+/** Cabeça com queixo e maçã do rosto, em vez de bola */
+const cranio = (leve: boolean) => geo(`cranio${leve}`, () => { const g = new THREE.SphereGeometry(0.42, leve ? 16 : 28, leve ? 12 : 22); const p = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.42; const b = Math.max(0, -y); p.setX(i, p.getX(i) * (1 - 0.3 * b * b)); p.setZ(i, p.getZ(i) * (1 - 0.16 * b * b) + b * 0.035 - Math.max(0, y) * 0.02); } g.computeVertexNormals(); return g; });
+
+/** Escala da cabeça em cada eixo: o rosto e o cabelo são desenhados grandes e reduzidos juntos */
+const CABECA: [number, number, number] = [0.272, 0.342, 0.312];
+const materiais = new WeakMap<Obra, THREE.Material>();
+/** Um material só pra toda a gente: a cor de cada peça vai no vértice. Cada parte do corpo vira um desenho. */
+const matGente = (o: Obra) => { let m = materiais.get(o); if (!m) { m = o.leve ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }); materiais.set(o, m); } return m; };
+
+export class Boneco {
+  raiz = new THREE.Group();
+  private corpo = new THREE.Group(); private tronco = new THREE.Group(); private cabeca = new THREE.Group();
+  /** ombro, cotovelo, quadril e joelho: [esquerda, direita] */
+  private om = [new THREE.Group(), new THREE.Group()]; private co = [new THREE.Group(), new THREE.Group()]; private qu = [new THREE.Group(), new THREE.Group()]; private jo = [new THREE.Group(), new THREE.Group()];
+  private mao = [new THREE.Group(), new THREE.Group()]; private peito = new THREE.Group();
+  private pat = new THREE.Group(); private olhos = new THREE.Group(); private cracha = new THREE.Group(); private fone = new THREE.Group(); private molas: THREE.Mesh[] = []; private peso?: THREE.Group;
+  private proprias: THREE.BufferGeometry[] = [];
+  private fase = Math.random() * 6; private piscar = 1 + Math.random() * 4; private pulo = 0; private aceno = 0; private trabalha = true;
+  /** quanto está sentado (0 a 1) */
+  private mistura = 0;
+  etiqueta?: HTMLDivElement; balao?: HTMLDivElement; private balaoT = 0;
+
+  constructor(private obra: Obra, public visual: Visual, escala = 1) {
+    this.raiz.add(this.corpo); this.corpo.add(this.tronco); this.tronco.add(this.cabeca);
+    this.montar(visual);
+    [this.tronco, this.cabeca, this.olhos, this.cracha, this.fone, this.pat, ...this.om, ...this.co, ...this.qu, ...this.jo].forEach((g) => this.fundir(g));
+    this.cabeca.scale.set(...CABECA); this.fone.visible = false; this.raiz.scale.setScalar(1.2 * escala);
+  }
+
+  private p(g: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, pai: THREE.Object3D, o: { brilho?: number; liso?: boolean; sombra?: boolean } = {}) {
+    const m = new THREE.Mesh(g, this.obra.mat(cor, o.brilho || 0, o.liso, true)); m.position.set(x, y, z); m.castShadow = !this.obra.leve && o.sombra !== false; m.receiveShadow = !this.obra.leve; m.userData.cor = o.brilho && o.brilho > 0.6 ? null : cor; pai.add(m); return m;
+  }
+  /** Junta as peças que se mexem juntas num desenho só, com a cor no vértice */
+  private fundir(g: THREE.Group) {
+    const ms = g.children.filter((o) => (o as THREE.Mesh).isMesh && o.userData.cor && !this.molas.includes(o as THREE.Mesh)) as THREE.Mesh[]; if (!ms.length) return; const c = new THREE.Color();
+    const partes = ms.map((m) => { m.updateMatrix(); const q = m.geometry.clone().applyMatrix4(m.matrix); q.deleteAttribute('uv'); c.set(suave(m.userData.cor, 0.62)); const n = q.attributes.position.count; const v = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(v, i * 3); q.setAttribute('color', new THREE.BufferAttribute(v, 3)); return q; });
+    const junta = mergeGeometries(partes); partes.forEach((q) => q.dispose()); if (!junta) return; const n = new THREE.Mesh(junta, matGente(this.obra)); n.castShadow = ms.some((m) => m.castShadow); n.receiveShadow = !this.obra.leve; this.proprias.push(junta); g.remove(...ms); g.add(n);
+  }
+
+  private montar(v: Visual) {
+    const L = this.obra.leve; const calca = v.calca || '#3f4759'; const t = this.tronco; const c = this.cabeca; const social = v.camisa === '#2d2a45' || v.camisa === '#fff6ea' || !!v.calca; const paleto = new THREE.Color(v.camisa).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.32; const sapato = social ? '#4a352a' : '#efeae0';
+    // tronco: camisa por cima da calça, cinto, pescoço e gola
+    this.p(torno('quadril', [[0.8, 0.09], [0.84, 0.15], [0.91, 0.176], [0.99, 0.164]], L), calca, 0, 0, 0, t).scale.z = 0.72;
+    this.p(torno('camisa', [[0.895, 0.186], [0.94, 0.187], [1.05, 0.172], [1.16, 0.17], [1.28, 0.188], [1.375, 0.189], [1.435, 0.152], [1.468, 0.09], [1.485, 0.066]], L), v.camisa, 0, 0, 0, t).scale.z = 0.68;
+    this.p(cil(0.054, 0.062, 0.13, L), v.pele, 0, 1.5, 0.004, t); const gola = this.p(aro(0.066, 0.014, Math.PI * 2), v.camisa, 0, 1.478, 0.006, t, { sombra: false }); gola.rotation.x = Math.PI / 2 + 0.16;
+    if (paleto) for (const s of [-1, 1]) { const l = this.p(cx(0.05, 0.2, 0.012), '#1f2638', s * 0.038, 1.36, 0.121, t, { sombra: false }); l.rotation.set(-0.2, 0, s * 0.24); }
+    // crachá: só quem trabalha na casa
+    for (const s of [-1, 1]) this.p(cx(0.013, 0.26, 0.008), '#e0a93a', s * 0.034, 1.335, 0.127, this.cracha, { sombra: false }).rotation.set(-0.1, 0, s * 0.24); this.p(cx(0.078, 0.108, 0.01), '#fffaf0', 0, 1.155, 0.126, this.cracha, { sombra: false }); this.p(cx(0.078, 0.028, 0.014), '#c4506c', 0, 1.196, 0.126, this.cracha, { sombra: false }); t.add(this.cracha);
+    this.peito.scale.set(0.62, 1, 0.5); this.peito.position.y = 0.2; t.add(this.peito);
+
+    // cabeça (desenhada com raio 0,42 e reduzida inteira)
+    c.position.y = 1.535; const cab = this.p(cranio(L), v.pele, 0, 0.34, 0, c); cab.scale.set(1, 0.97, 0.98); const fio = v.corte === 5 ? '#4a3a33' : v.cabelo; const labio = new THREE.Color(v.pele).lerp(new THREE.Color('#9c3f42'), 0.42).getStyle(); const sombra = new THREE.Color(v.pele).multiplyScalar(0.86).getStyle();
+    this.olhos.position.y = 0.36; c.add(this.olhos);
+    for (const s of [-1, 1]) {
+      this.p(esf(0.085, L), sombra, s * 0.41, 0.31, -0.02, c).scale.set(0.42, 1, 0.75);
+      this.p(esf(0.06, L), '#f6f1ea', s * 0.15, 0, 0.36, this.olhos, { sombra: false }).scale.set(1.15, 0.78, 0.5); this.p(esf(0.041, L), '#4a3324', s * 0.147, 0, 0.381, this.olhos, { sombra: false }).scale.set(1, 1, 0.5); this.p(esf(0.023, L), '#120d10', s * 0.147, 0, 0.395, this.olhos, { sombra: false }).scale.set(1, 1, 0.5); this.p(esf(0.009, L), '#ffffff', s * 0.147 + 0.014, 0.015, 0.404, this.olhos, { sombra: false });
+      const pal = this.p(cx(0.15, 0.022, 0.05), sombra, s * 0.15, 0.405, 0.363, c, { sombra: false }); pal.rotation.set(-0.35, s * 0.34, s * -0.06); const sob = this.p(cx(0.15, 0.026, 0.02), fio, s * 0.155, 0.468, 0.372, c, { sombra: false }); sob.rotation.set(-0.25, s * 0.36, s * -0.1);
+    }
+    const nariz = this.p(esf(0.05, L), v.pele, 0, 0.275, 0.408, c, { sombra: false }); nariz.scale.set(0.95, 0.85, 0.95); this.p(cap(0.028, 0.12, L), v.pele, 0, 0.335, 0.392, c, { sombra: false }).rotation.x = -0.16;
+    const boca = this.p(aro(0.12, 0.017, 1.35), labio, 0, 0.272, 0.366, c, { sombra: false }); boca.rotation.set(0.14, 0, -Math.PI / 2 - 0.675); boca.scale.z = 1.3;
+    this.cabelo(v, c, L); this.extra(v, c, L);
+    // headset: aparece quando está ligando
+    const alto = v.extra === 'capacete' ? 0.5 : 0.455; if (v.extra !== 'capacete') this.p(aro(alto, 0.026, Math.PI), '#23252d', 0, 0.34, -0.01, this.fone, { sombra: false });
+    for (const s of [-1, 1]) this.p(cil(0.1, 0.1, 0.08, L), '#23252d', s * 0.44, 0.32, 0, this.fone, { sombra: false }).rotation.z = Math.PI / 2;
+    this.p(cx(0.018, 0.018, 0.3), '#23252d', -0.36, 0.21, 0.2, this.fone, { sombra: false }).rotation.set(0.42, 0.7, 0); this.p(esf(0.034, L), '#23252d', -0.235, 0.15, 0.345, this.fone, { sombra: false }); c.add(this.fone);
+
+    // braços e pernas, com junta
+    [0, 1].forEach((i) => {
+      const s = i ? 1 : -1; const [o, k, q, j, m] = [this.om[i], this.co[i], this.qu[i], this.jo[i], this.mao[i]];
+      o.position.set(s * 0.192, 1.392, 0); t.add(o); this.p(esf(0.066, L), v.camisa, -s * 0.014, -0.012, 0, o).scale.set(1, 0.92, 0.95); this.p(cil(0.06, 0.054, 0.23, L), v.camisa, 0, -0.13, 0, o);
+      k.position.y = -0.265; o.add(k); this.p(esf(0.05, L), social ? v.camisa : v.pele, 0, 0, 0, k); this.p(cil(social ? 0.052 : 0.046, social ? 0.043 : 0.034, 0.22, L), social ? v.camisa : v.pele, 0, -0.115, 0, k);
+      const palma = this.p(esf(0.05, L), v.pele, 0, -0.275, 0.004, k); palma.scale.set(0.62, 1.12, 0.86); this.p(cap(0.014, 0.035, L), v.pele, -s * 0.022, -0.262, 0.035, k, { sombra: false }).rotation.x = -0.5;
+      m.scale.setScalar(0.84); m.position.y = -0.275 + 0.43 * 0.84; k.add(m);
+      q.position.set(s * 0.09, 0.9, 0); this.corpo.add(q); this.p(cil(0.094, 0.07, 0.42, L), calca, 0, -0.2, 0, q); this.p(esf(0.071, L), calca, 0, -0.41, 0, q);
+      j.position.y = -0.41; q.add(j); this.p(cil(0.069, 0.056, 0.39, L), calca, 0, -0.195, 0, j);
+      const pe = this.p(esf(0.075, L), sapato, 0, -0.44, 0.052, j); pe.scale.set(0.76, 0.62, 1.75); this.p(cx(0.105, 0.026, 0.25), social ? '#2b1f1a' : '#d8d2c6', 0, -0.476, 0.052, j, { sombra: false });
+    });
+
+    // patinete: aparece quando corre
+    const P = this.pat; P.scale.setScalar(0.86); this.p(cx(0.3, 0.06, 1.1), '#2b2e38', 0, 0.14, 0.05, P); this.p(cx(0.2, 0.02, 0.86), v.patinete || '#c4506c', 0, 0.18, 0, P, { brilho: v.patinete === '#ffd04a' ? 0.9 : 0, sombra: false });
+    this.p(cil(0.026, 0.026, 1.12, L), '#d4d7de', 0, 0.7, 0.55, P).rotation.x = -0.14; this.p(cil(0.028, 0.028, 0.6, L), '#2b2e38', 0, 1.24, 0.47, P).rotation.z = Math.PI / 2;
+    for (const z of [-0.45, 0.58]) this.p(cil(0.11, 0.11, 0.06, L), '#1c1d24', 0, 0.11, z, P).rotation.z = Math.PI / 2; this.p(esf(0.045, L), '#fff3c0', 0, 1.1, 0.56, P, { brilho: 2, sombra: false }); P.visible = false; this.raiz.add(P);
+  }
+
+  private cabelo(v: Visual, c: THREE.Group, L: boolean) {
+    if (v.corte === 5 || v.extra === 'capacete') { if (v.extra === 'capacete' && v.corte === 1) this.p(cap(0.3, 0.3, L), v.cabelo, 0, 0.16, -0.18, c).scale.set(1.15, 1, 0.62); return; }
+    const k = v.cabelo;
+    const topo = this.p(calota(0.452, v.corte === 3 ? 0.4 : 0.5, L), k, 0, 0.36, -0.035, c); topo.rotation.x = -0.36;
+    if (v.corte === 0) { for (let i = 0; i < 5; i++) this.p(esf(0.15, L), k, -0.22 + i * 0.11, 0.725 + Math.sin(i * 1.3) * 0.02, 0.15 - Math.abs(i - 1.5) * 0.02, c, { sombra: false }).scale.set(1.1, 0.42, 1.25); for (const s of [-1, 1]) this.p(cx(0.035, 0.17, 0.12), k, s * 0.402, 0.38, 0.06, c, { sombra: false }); }
+    if (v.corte === 1) { this.p(cap(0.33, 0.34, L), k, 0, 0.14, -0.17, c).scale.set(1.18, 1, 0.66); for (const s of [-1, 1]) this.p(cap(0.09, 0.32, L), k, s * 0.39, 0.13, 0.07, c); }
+    if (v.corte === 2) { this.p(esf(0.19, L), k, 0, 0.8, -0.2, c); this.p(aro(0.11, 0.028, Math.PI * 2), '#3b2f2a', 0, 0.69, -0.15, c, { sombra: false }).rotation.x = 1.2; this.p(esf(0.17, L), k, -0.16, 0.66, 0.25, c, { sombra: false }).scale.set(1.35, 0.5, 0.7); }
+    if (v.corte === 4) for (let i = 0; i < 15; i++) { const a = i * 2.4; const h = i / 15; const r = 0.42 * Math.sqrt(1 - h * h * 0.8); this.p(esf(0.15, L), k, Math.cos(a) * r, 0.42 + h * 0.36, Math.sin(a) * r * 0.92 - 0.05 - (Math.sin(a) > 0.5 && h < 0.4 ? 0.12 : 0), c, { sombra: false }); }
+  }
+  private extra(v: Visual, c: THREE.Group, L: boolean) {
+    if (v.extra === 'capacete') { this.p(calota(0.5, 0.5, L), '#ffc214', 0, 0.42, -0.01, c).scale.y = 0.94; this.p(cil(0.58, 0.58, 0.05, L), '#ffc214', 0, 0.425, 0.06, c); for (const s of [-0.13, 0, 0.13]) { if (s) continue; const f = this.p(aro(0.5, 0.034, Math.PI), '#ffd24d', s, 0.42, -0.01, c, { sombra: false }); f.rotation.y = Math.PI / 2; f.scale.set(1, 0.94, 1); } this.p(cil(0.075, 0.075, 0.02, L), '#c4506c', 0, 0.62, 0.41, c, { sombra: false }).rotation.x = 1.0; }
+    if (v.extra === 'bone') { this.p(calota(0.475, 0.5, L), '#b8443f', 0, 0.39, -0.02, c).scale.y = 0.88; this.p(cil(0.3, 0.3, 0.035, L), '#9c3632', 0, 0.43, 0.42, c).scale.set(1, 1, 0.95); this.p(esf(0.035, L), '#9c3632', 0, 0.805, -0.02, c, { sombra: false }); }
+    if (v.extra === 'oculos') { for (const s of [-1, 1]) { this.p(aro(0.11, 0.016, Math.PI * 2), '#26221f', s * 0.155, 0.355, 0.41, c, { sombra: false }); this.p(cx(0.015, 0.018, 0.4), '#26221f', s * 0.36, 0.37, 0.2, c, { sombra: false }).rotation.y = s * 0.26; } this.p(cx(0.09, 0.016, 0.02), '#26221f', 0, 0.365, 0.428, c, { sombra: false }); }
+    if (v.extra === 'barba') { this.p(calota(0.428, 0.4, L), v.corte === 5 ? '#4a3a33' : v.cabelo, 0, 0.29, 0.03, c, { sombra: false }).rotation.x = Math.PI - 0.5; this.p(esf(0.075, L), '#a05a58', 0, 0.165, 0.405, c, { sombra: false }).scale.set(1.1, 0.3, 0.35); }
+    if (v.extra === 'palha') { this.p(cil(0.72, 0.72, 0.035, L), '#e3c27f', 0, 0.55, -0.02, c).rotation.x = -0.12; this.p(calota(0.44, 0.5, L), '#e3c27f', 0, 0.55, -0.04, c).scale.y = 0.8; this.p(cil(0.45, 0.45, 0.08, L), '#a5483f', 0, 0.61, -0.04, c, { sombra: false }); }
+    if (v.extra === 'cartola') { this.p(cil(0.56, 0.56, 0.045, L), '#26242e', 0, 0.62, -0.03, c); this.p(cil(0.4, 0.36, 0.5, L), '#26242e', 0, 0.87, -0.03, c); this.p(cil(0.375, 0.37, 0.1, L), '#a5483f', 0, 0.7, -0.03, c, { sombra: false }); }
+    if (v.extra === 'antena') { this.p(aro(0.47, 0.03, Math.PI), '#2f9d8c', 0, 0.36, -0.03, c, { sombra: false }); for (const s of [-1, 1]) { const m = this.p(cil(0.018, 0.018, 0.4, L), '#2a2338', s * 0.2, 0.96, -0.03, c, { sombra: false }); this.molas.push(m); this.p(esf(0.1, L), '#d0567a', 0, 0.24, 0, m, { brilho: 0.7, sombra: false }); } }
+    if (v.extra === 'coroa') { this.p(cil(0.3, 0.27, 0.12, L), '#e2b23e', 0, 0.78, -0.02, c); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; this.p(geo('cor', () => new THREE.ConeGeometry(0.07, 0.18, 5)), '#e2b23e', Math.cos(a) * 0.27, 0.91, Math.sin(a) * 0.27 - 0.02, c, { sombra: false }); } }
+  }
+
+  semCracha() { this.trabalha = false; this.cracha.visible = false; }
+  /** mão esquerda, mão direita e peito: onde se penduram copo, pasta, gravata */
+  maos(): [THREE.Group, THREE.Group, THREE.Group] { return [this.mao[0], this.mao[1], this.peito]; }
+  cabecudo(v: boolean) { const k = v ? 2.1 : 1; this.cabeca.scale.set(CABECA[0] * k, CABECA[1] * k, CABECA[2] * k); }
+  pular(t = 2) { this.pulo = t; }
+  acenar(t = 1.6) { this.aceno = Math.max(this.aceno, t); }
+  falar(texto: string, t = 3.4) { if (this.balao) { this.balao.textContent = texto; this.balao.classList.add('on'); this.balaoT = t; } }
+
+  animar(e: Estado, dt: number, sem = false) {
+    const corre = e === 'corre'; const anda = e === 'andando' || corre; const pat = e === 'patinete'; const senta = e === 'senta' || e === 'liga';
+    this.fase += dt * (corre ? 12 : anda ? 9.4 : pat ? 3 : e === 'danca' ? 6.4 : 2.1); const f = this.fase; const s = Math.sin(f); const cs = Math.cos(f);
+    this.mistura += ((senta ? 1 : 0) - this.mistura) * Math.min(1, dt * 7); const m = this.mistura; this.pat.visible = pat; this.fone.visible = e === 'liga' && this.trabalha;
+    if (e === 'peso' && !this.peso) { const g = new THREE.Group(); const b = this.p(cil(0.018, 0.018, 1.1, this.obra.leve), '#c9ced8', 0, 0, 0, g); b.rotation.z = Math.PI / 2; for (const q of [-0.48, -0.41, 0.41, 0.48]) this.p(cil(0.15, 0.15, 0.05, this.obra.leve), '#30333d', q, 0, 0, g).rotation.z = Math.PI / 2; this.fundir(g); this.peso = g; this.tronco.add(g); }
+    const q = (Math.sin(f * 1.1) + 1) / 2; if (this.peso) { this.peso.visible = e === 'peso'; this.peso.position.set(0, 1.42 + q * 0.5, 0.2 - q * 0.12); }
+
+    // [ombro x, ombro y, ombro z, cotovelo] de cada braço; z positivo abre o braço
+    let bE = [0.03 + s * 0.02, 0, 0.09, -0.16]; let bD = [0.03 - s * 0.02, 0, 0.09, -0.16]; let pE = [0, 0.02]; let pD = [0, 0.02];
+    if (anda) { const a = corre ? 0.75 : 0.5; bE = [s * a, 0, 0.1, corre ? -1.5 : -0.32 - Math.max(0, -s) * 0.3]; bD = [-s * a, 0, 0.1, corre ? -1.5 : -0.32 - Math.max(0, s) * 0.3]; const h = corre ? 0.78 : 0.52; const j = corre ? 1.35 : 0.85; pE = [-s * h - 0.05, 0.12 + Math.max(0, cs) * j]; pD = [s * h - 0.05, 0.12 + Math.max(0, -cs) * j]; }
+    if (pat) { bE = [-0.82, 0, 0.02, -0.5]; bD = [-0.82, 0, 0.02, -0.5]; pE = [-0.3, 0.42]; pD = [0.12, 0.2]; }
+    if (e === 'senta') { bE = [-0.52 + Math.sin(f * 5) * 0.03, 0.12, 0.06, -1.06]; bD = [-0.52 + Math.cos(f * 5) * 0.03, 0.12, 0.06, -1.06]; }
+    if (e === 'liga') { bE = [-0.52 + Math.sin(f * 4) * 0.03, 0.12, 0.06, -1.06]; bD = [-0.62 + Math.sin(f * 1.4) * 0.2, 0, 0.28 + Math.sin(f * 0.9) * 0.14, -1.35 + Math.sin(f * 1.9) * 0.28]; }
+    if (e === 'fone') { bD = [-0.95, 0, 0.42, -2.32]; } if (e === 'pressa') { bE = [-0.7, 0.75, 0.05, -1.5 + Math.sin(f * 2) * 0.04]; bD = [0.02, 0, 0.12, -0.3]; } if (e === 'bracos') { bE = [-0.62, 0.95, 0.12, -1.62]; bD = [-0.7, 0.95, 0.12, -1.55]; } if (e === 'aperto') bD = [-0.72 + Math.sin(f * 11) * 0.1, 0.12, 0, -0.62];
+    if (e === 'peso') { bE = [-0.5 - q * 2.0, 0, 0.32, -2.05 + q * 1.75]; bD = [...bE]; pE = [-0.05, 0.08]; pD = [-0.05, 0.08]; }
+    if (e === 'danca') { bE = [-1.5 + s * 0.5, 0, 0.35, -1.5 + s * 0.35]; bD = [-1.5 - s * 0.5, 0, 0.35, -1.5 - s * 0.35]; pE = [-0.12 - Math.max(0, s) * 0.25, 0.2 + Math.max(0, s) * 0.5]; pD = [-0.12 - Math.max(0, -s) * 0.25, 0.2 + Math.max(0, -s) * 0.5]; }
+    if (this.aceno > 0) { this.aceno -= dt; bD = [0, 0, 2.35, -0.35]; this.co[1].rotation.z = Math.sin(f * 7) * 0.45; } else this.co[1].rotation.z *= 0.85;
+    let salto = 0; if (this.pulo > 0) { this.pulo = Math.max(0, this.pulo - dt); bE = [0, 0, 2.7, -0.15]; bD = [0, 0, 2.7, -0.15]; salto = Math.abs(Math.sin(this.pulo * 8)) * 0.42; pE = [-0.2, 0.3]; pD = [-0.2, 0.3]; }
+    if (senta) { pE = [-1.5, 1.46]; pD = [-1.5, 1.46]; }
+    const deita = e === 'dorme'; if (deita) { bE = [-0.62, 0.95, 0.1, -1.35]; bD = [-2.75, 0, 0.5, -2.05]; pE = [-0.42, 0.55]; pD = [-0.12, 0.1]; }
+    const k = sem ? 1 : Math.min(1, dt * 15); const vai = (r: THREE.Euler, x: number, y: number, z: number) => { r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; };
+    vai(this.om[0].rotation, bE[0], bE[1], -bE[2]); vai(this.om[1].rotation, bD[0], -bD[1], bD[2]); this.co[0].rotation.x += (bE[3] - this.co[0].rotation.x) * k; this.co[1].rotation.x += (bD[3] - this.co[1].rotation.x) * k;
+    this.qu[0].rotation.x += (pE[0] - this.qu[0].rotation.x) * k; this.qu[1].rotation.x += (pD[0] - this.qu[1].rotation.x) * k; this.jo[0].rotation.x += (pE[1] - this.jo[0].rotation.x) * k; this.jo[1].rotation.x += (pD[1] - this.jo[1].rotation.x) * k;
+    const { corpo, tronco, cabeca } = this; corpo.rotation.x = deita ? -Math.PI / 2 : 0; corpo.position.z = deita ? 0.92 : 0; if (deita) { corpo.position.y = 0.6 + Math.sin(f * 0.5) * 0.012; corpo.rotation.y = 0; this.olhos.scale.y = 0.1; cabeca.rotation.set(0.1, 0.12, 0); tronco.rotation.set(0, 0, 0); return; }
+    corpo.position.y = -0.4 * m + (anda ? Math.abs(cs) * (corre ? 0.07 : 0.03) - 0.02 : pat ? 0.14 + Math.sin(f * 3) * 0.008 : 0) - (e === 'danca' ? 0.02 + Math.abs(s) * 0.05 : 0) + salto;
+    tronco.rotation.x = corre ? 0.16 : anda ? 0.05 : pat ? 0.1 : senta ? 0.05 : 0; tronco.rotation.y = anda ? s * 0.09 : 0; tronco.rotation.z = e === 'danca' ? s * 0.09 : anda ? 0 : Math.sin(f * 0.32) * 0.012; tronco.scale.y = 1 + (anda ? 0 : Math.sin(f) * 0.004); corpo.rotation.y = e === 'danca' ? Math.sin(f * 0.5) * 0.4 : 0;
+    cabeca.rotation.y = anda || pat ? -s * 0.05 : Math.sin(f * 0.23) * 0.2; cabeca.rotation.z = e === 'danca' ? -s * 0.1 : e === 'fone' ? 0.14 : Math.sin(f * 0.6) * 0.02; cabeca.rotation.x = e === 'pressa' ? 0.32 : e === 'senta' ? 0.12 : e === 'liga' ? Math.sin(f * 1.1) * 0.05 : 0;
+    this.molas.forEach((w, i) => { w.rotation.z = (i ? -0.25 : 0.25) + Math.sin(f * 2.2 + i) * (anda || pat || e === 'danca' ? 0.35 : 0.08); });
+    this.piscar -= dt; if (this.piscar < 0) this.piscar = 2 + Math.random() * 4; this.olhos.scale.y = this.piscar < 0.09 ? 0.1 : 1;
+    if (this.balaoT > 0) { this.balaoT -= dt; if (this.balaoT <= 0) this.balao?.classList.remove('on'); }
+  }
+  /** Altura da etiqueta, acompanhando pulo e cadeira */
+  get alto() { if (this.corpo.rotation.x) return 1.42; return (1.98 + (this.visual.extra === 'cartola' ? 0.16 : this.visual.extra === 'antena' ? 0.1 : 0) + this.corpo.position.y) * this.raiz.scale.y; }
+  soltar(pai: THREE.Object3D) { pai.remove(this.raiz); this.proprias.forEach((g) => g.dispose()); this.etiqueta?.remove(); this.balao?.remove(); }
+}

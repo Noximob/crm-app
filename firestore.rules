@@ -17,7 +17,7 @@ service cloud.firestore {
     //  2. vendas/configFinanceiro/custosFixos/metas: só o gestor grava.
     // ════════════════════════════════════════════════════════════════════
 
-    function temRegraPropria(colecao) { return colecao in ['usuarios', 'imobiliarias']; }
+    function temRegraPropria(colecao) { return colecao in ['usuarios', 'imobiliarias', 'sedeConfig', 'sedePresenca', 'sedeChat', 'sedeBolso']; }
 
     function isAuth() { return request.auth != null; }
     function eu() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
@@ -25,6 +25,14 @@ service cloud.firestore {
     // mesmos papéis da área do desenvolvedor (dashboard/developer/layout.tsx)
     function isDeveloper() { return isMembro() && eu().get(['permissoes', 'developer'], false) == true; }
     function isDonoDe(imobiliariaId) { return isMembro() && eu().tipoConta == 'imobiliaria' && eu().imobiliariaId == imobiliariaId; }
+
+    // da Sede: quem é da mesma imobiliária, quem é admin, e atalhos
+    function casaDe(uid) { return get(/databases/$(database)/documents/usuarios/$(uid)).data.imobiliariaId; }
+    function daCasa(imob) { return isAuth() && eu().aprovado == true && eu().imobiliariaId == imob; }
+    function ehAdmin() { return eu().tipoConta == 'imobiliaria' || eu().get('permissoes', {}).get('admin', false) == true; }
+    function souEu(uid) { return isAuth() && request.auth.uid == uid; }
+    function novo() { return request.resource.data; }
+    function texto(t, max) { return t is string && t.size() > 0 && t.size() <= max; }
 
     function mudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasAny(campos); }
     function developerIgual() { return request.resource.data.get(['permissoes', 'developer'], false) == resource.data.get(['permissoes', 'developer'], false); }
@@ -49,6 +57,9 @@ service cloud.firestore {
       allow update: if isDonoDe(resource.data.imobiliariaId)
         && !mudou(['tipoConta', 'imobiliariaId']) && developerIgual();
       allow update: if isDeveloper();
+      // o admin escolhe o jeito de cada um na Sede, e só isso
+      allow update: if daCasa(resource.data.imobiliariaId) && ehAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sedeEstilo']);
 
       allow delete: if isDonoDe(resource.data.imobiliariaId) && resource.data.tipoConta != 'imobiliaria';
       allow delete: if isDeveloper() && resource.data.tipoConta != 'imobiliaria';
@@ -61,6 +72,62 @@ service cloud.firestore {
       allow read: if isMembro();
       allow create: if isAuth() && request.resource.data.aprovado == false;
       allow update, delete: if isDeveloper();
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    // A SEDE (o jogo): presença, conversa, bolso e configuração.
+    // Aqui a regra confere a imobiliária e o dono de cada documento. Como os
+    // matches valem em OU, estas coleções ficam em temRegraPropria(), lá em cima:
+    // coleção nova da Sede entra aqui E naquela lista.
+    // Nada disto vira ponto: o placar (jogoSemanas) sai só do CRM.
+    // ════════════════════════════════════════════════════════════════════
+
+    // Liga a Sede pra equipe e diz a região. Só o administrador muda.
+    match /sedeConfig/{imob} {
+      allow read: if daCasa(imob);
+      allow create, update: if daCasa(imob) && ehAdmin() && novo().imobiliariaId == imob;
+    }
+
+    // Onde cada um está agora. Andar não relê o cadastro: a casa já foi conferida na criação.
+    match /sedePresenca/{uid} {
+      allow read: if daCasa(resource.data.imobiliariaId);
+      allow create: if souEu(uid) && presencaOk() && daCasa(novo().imobiliariaId);
+      allow update: if souEu(uid) && presencaOk() && novo().imobiliariaId == resource.data.imobiliariaId;
+      allow delete: if souEu(uid);
+      function presencaOk() {
+        return novo().keys().hasOnly(['imobiliariaId', 'nome', 'sala', 'x', 'z', 'ocupado', 'recado', 'visual', 'nivel', 'em', 'expira'])
+          && novo().em == request.time && texto(novo().nome, 40) && texto(novo().sala, 20)
+          && novo().get('recado', '') is string && novo().get('recado', '').size() <= 36
+          && novo().get('x', 0) is number && novo().get('z', 0) is number;
+      }
+    }
+
+    // Conversa. {dono} = id da imobiliária (aberta) ou dm_{uid} (a caixa particular de alguém).
+    match /sedeChat/{dono}/sedeMsgs/{msg} {
+      allow read: if isAuth() && (dono == 'dm_' + request.auth.uid || daCasa(dono));
+      allow create: if msgOk() && (aberta() || particular());
+      allow delete: if isAuth() && (resource.data.de == request.auth.uid || (daCasa(dono) && ehAdmin()));
+      function msgOk() {
+        return daCasa(novo().imobiliariaId) && novo().de == request.auth.uid && novo().em == request.time
+          && novo().keys().hasOnly(['imobiliariaId', 'canal', 'de', 'nome', 'texto', 'em', 'expira', 'para'])
+          && texto(novo().texto, 240) && texto(novo().nome, 40) && texto(novo().canal, 160)
+          && novo().expira is timestamp && novo().expira > request.time && novo().expira < request.time + duration.value(8, 'd');
+      }
+      function aberta() { return dono == novo().imobiliariaId && !('para' in novo()) && !novo().canal.matches('dm:.*'); }
+      // uma cópia na minha caixa e outra na do colega, que tem que ser da mesma casa
+      function particular() {
+        return texto(novo().get('para', ''), 128) && novo().canal.matches('dm:.*')
+          && (dono == 'dm_' + request.auth.uid || (dono == 'dm_' + novo().para && casaDe(novo().para) == novo().imobiliariaId));
+      }
+    }
+
+    // Moedas e enfeites: só o dono lê e grava, e não entram mais de 500 por gravação
+    // (o mesmo TETO_MOEDAS de src/lib/sede/banco.ts).
+    match /sedeBolso/{uid} {
+      allow read: if souEu(uid);
+      allow create: if souEu(uid) && bolsoOk() && daCasa(novo().imobiliariaId) && novo().moedas <= 500;
+      allow update: if souEu(uid) && bolsoOk() && novo().imobiliariaId == resource.data.imobiliariaId && novo().moedas <= resource.data.moedas + 500;
+      function bolsoOk() { return novo().em == request.time && novo().moedas is int && novo().moedas >= 0 && novo().keys().size() <= 24; }
     }
 
     // ── Todo o resto (leads, metas, agenda, TV, financeiro, locação…):
