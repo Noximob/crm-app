@@ -142,7 +142,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           // Usuário logado mas sem documento no Firestore
           setIsApproved(false);
           setUserData(null);
-          await auth.signOut(); // Força o logout
+          // dentro da janela da Sede quem cuida da sessão é a página de fora: aqui nunca desloga
+          if (window.self === window.top) await auth.signOut(); // Força o logout
           setCurrentUser(null);
         }
       } else {

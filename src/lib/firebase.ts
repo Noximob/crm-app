@@ -1,6 +1,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps } from "firebase/app";
-import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence } from "firebase/auth";
+import { getAuth, initializeAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence, type Auth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
@@ -18,9 +18,16 @@ const firebaseConfig = {
 // Busca especificamente o app padrão ('[DEFAULT]') — assim continua funcionando mesmo
 // quando existe um segundo app nomeado (ex.: 'apoio' para o material de apoio).
 const app = getApps().find((a) => a.name === '[DEFAULT]') ?? initializeApp(firebaseConfig);
-const auth = getAuth(app);
-// Garantir persistência local para a sessão não sumir ao fechar aba ou ficar muito tempo inativo
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+// Dentro da janela da Sede (uma tela do próprio site num iframe), a sessão é a mesma da página de fora.
+// Ali o login só é LIDO de onde a página de fora guardou (localStorage), sem mudar de lugar: o getAuth padrão
+// muda a sessão de lugar ao abrir, e a página de fora via a sessão sumir e deslogava a pessoa.
+const naJanela = typeof window !== 'undefined' && (() => { try { return window.self !== window.top && window.top!.location.origin === window.location.origin; } catch { return false; } })();
+let auth: Auth;
+if (naJanela) { try { auth = initializeAuth(app, { persistence: browserLocalPersistence }); } catch { auth = getAuth(app); } } else {
+  auth = getAuth(app);
+  // Garantir persistência local para a sessão não sumir ao fechar aba ou ficar muito tempo inativo
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
+}
 const db = getFirestore(app);
 const storage = getStorage(app);
 
