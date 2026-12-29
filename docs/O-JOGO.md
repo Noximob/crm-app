@@ -47,6 +47,12 @@ A cidade em 3D onde cada aba do CRM é um lugar. Página `/dashboard/sede`, moto
 - **Humor** em `sede/humor.ts`: sobre a situação, nunca sobre pessoa, cliente ou número.
 - **Mudar sala, cor ou rota** é só em `sede/salas.ts`. **Mudar o tom das cores** é só no começo de `sede/obra.ts`.
 - **Cidade e prédios** vêm de `sedeConfig/{imobiliariaId}`. O jogo é o mesmo em qualquer cidade do Brasil.
+- **O modo normal é o padrão.** O CRM abre como sempre. No Início tem o cartão da Sede, e cada um pode marcar "abrir direto na Sede" (no cartão ou nos Ajustes do celular do jogo). Fica em `usuarios/{uid}.sedeAbrirDireto` e vale uma vez por sessão: depois, Início é Início. Código em `sede/padrao.ts` e `components/sede/CartaoDaSede.tsx`.
+- **O mapa leva na hora.** Tocou num lugar, a tela escurece, a pessoa troca de lugar e a aba já abre (`pulo` em `sede/mundo.ts`). Andar continua valendo pra quem quiser passear.
+- **A Nega** é a mascote: preta, olho caramelo, gordinha. Lambe quem está perto, abana o rabo, dá uma corridinha e se joga pra dormir. Quando lambe o boneco da pessoa, a câmera fecha e cai a sorte: `SORTE_NEGA` em `sede/bolso.ts` (5 moedas, até 2 por dia, número de teste).
+- **A loja tem dois lados:** Visual (roupas, chapéu, patinete, rastro, petisco da Nega) e Leads (o diamante é o lead extra, com a mesma regra de sempre). As roupas (`ROUPAS` em `sede/salas.ts`) são desenhadas no próprio boneco, sem desenho a mais.
+- **O terreno da Nox** (`sede/terreno.ts`, medidas em `salas.ts`): 32 m de frente por 54 de fundo, imobiliária na frente, gramadão com a casinha da Nega, muro cinza com portão automático, três casas e a kitnet no fundo. O que fica na frente da câmera abaixa quando a pessoa passa atrás.
+- **Os prédios da casa** na demonstração aparecem só com o nome (Ayra, Feel Beach and Park, Lavitta e Breeze). Número de venda e o ponto no mapa ficam no banco, pelos Ajustes da Sede.
 - **Testes:** `rua`, `gerente`, `equilibrio` e `sede`, em `src/lib/__tests__/`. O `equilibrio` falha se o jogo passar a pagar mais pra quem passeia do que pra quem liga.
 
 ## Antes de publicar

@@ -128,12 +128,12 @@ export class Boneco {
 
   private cabelo(v: Visual, c: THREE.Group, L: boolean) {
     if (v.corte === 5 || v.extra === 'capacete') { if (v.extra === 'capacete' && v.corte === 1) this.p(cap(0.3, 0.3, L), v.cabelo, 0, 0.16, -0.18, c).scale.set(1.15, 1, 0.62); return; }
-    const k = v.cabelo;
+    const k = v.cabelo; const chapeu = v.extra === 'bone' || v.extra === 'palha' || v.extra === 'cartola'; // de chapéu, o cabelo de cima não fura a aba
     const topo = this.p(calota(0.452, v.corte === 3 ? 0.4 : 0.5, L), k, 0, 0.36, -0.035, c); topo.rotation.x = -0.36;
-    if (v.corte === 0) { for (let i = 0; i < 5; i++) this.p(esf(0.15, L), k, -0.22 + i * 0.11, 0.725 + Math.sin(i * 1.3) * 0.02, 0.15 - Math.abs(i - 1.5) * 0.02, c, { sombra: false }).scale.set(1.1, 0.42, 1.25); for (const s of [-1, 1]) this.p(cx(0.035, 0.17, 0.12), k, s * 0.402, 0.38, 0.06, c, { sombra: false }); }
+    if (v.corte === 0) { if (!chapeu) for (let i = 0; i < 5; i++) this.p(esf(0.15, L), k, -0.22 + i * 0.11, 0.725 + Math.sin(i * 1.3) * 0.02, 0.15 - Math.abs(i - 1.5) * 0.02, c, { sombra: false }).scale.set(1.1, 0.42, 1.25); for (const s of [-1, 1]) this.p(cx(0.035, 0.17, 0.12), k, s * 0.402, 0.38, 0.06, c, { sombra: false }); }
     if (v.corte === 1) { this.p(cap(0.33, 0.34, L), k, 0, 0.14, -0.17, c).scale.set(1.18, 1, 0.66); for (const s of [-1, 1]) this.p(cap(0.09, 0.32, L), k, s * 0.39, 0.13, 0.07, c); }
-    if (v.corte === 2) { this.p(esf(0.19, L), k, 0, 0.8, -0.2, c); this.p(aro(0.11, 0.028, Math.PI * 2), '#3b2f2a', 0, 0.69, -0.15, c, { sombra: false }).rotation.x = 1.2; this.p(esf(0.17, L), k, -0.16, 0.66, 0.25, c, { sombra: false }).scale.set(1.35, 0.5, 0.7); }
-    if (v.corte === 4) for (let i = 0; i < 15; i++) { const a = i * 2.4; const h = i / 15; const r = 0.42 * Math.sqrt(1 - h * h * 0.8); this.p(esf(0.15, L), k, Math.cos(a) * r, 0.42 + h * 0.36, Math.sin(a) * r * 0.92 - 0.05 - (Math.sin(a) > 0.5 && h < 0.4 ? 0.12 : 0), c, { sombra: false }); }
+    if (v.corte === 2) { if (!chapeu) this.p(esf(0.19, L), k, 0, 0.8, -0.2, c); this.p(aro(0.11, 0.028, Math.PI * 2), '#3b2f2a', 0, 0.69, -0.15, c, { sombra: false }).rotation.x = 1.2; this.p(esf(0.17, L), k, -0.16, 0.66, 0.25, c, { sombra: false }).scale.set(1.35, 0.5, 0.7); }
+    if (v.corte === 4) for (let i = 0; i < 15; i++) { const a = i * 2.4; const h = i / 15; if (chapeu && h > 0.42) continue; const r = 0.42 * Math.sqrt(1 - h * h * 0.8); this.p(esf(0.15, L), k, Math.cos(a) * r, 0.42 + h * 0.36, Math.sin(a) * r * 0.92 - 0.05 - (Math.sin(a) > 0.5 && h < 0.4 ? 0.12 : 0), c, { sombra: false }); }
   }
   private extra(v: Visual, c: THREE.Group, L: boolean) {
     if (v.extra === 'capacete') { this.p(calota(0.5, 0.5, L), '#ffc214', 0, 0.42, -0.01, c).scale.y = 0.94; this.p(cil(0.58, 0.58, 0.05, L), '#ffc214', 0, 0.425, 0.06, c); for (const s of [-0.13, 0, 0.13]) { if (s) continue; const f = this.p(aro(0.5, 0.034, Math.PI), '#ffd24d', s, 0.42, -0.01, c, { sombra: false }); f.rotation.y = Math.PI / 2; f.scale.set(1, 0.94, 1); } this.p(cil(0.075, 0.075, 0.02, L), '#c4506c', 0, 0.62, 0.41, c, { sombra: false }).rotation.x = 1.0; }
