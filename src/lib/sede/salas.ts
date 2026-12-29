@@ -147,6 +147,8 @@ export const PREDIO = { x: -4, z: -27 };
 export const CAMPINHO = { x: 21.4, z: 33.5, w: 16.6, d: 9.5 };
 /** O canto do cigarro, do lado de fora da churrasqueira (onde era a roleta) */
 export const FUMODROMO = { x: 34.2, z: 25.4 };
+/** O isopor da churrasqueira: é dele que sai a cerveja */
+export const ISOPOR = { x: 25.9, z: 14.8 };
 /** O fogo de chão da meta da semana */
 export const FOGO = { x: 42.9, z: 14.4 };
 

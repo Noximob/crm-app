@@ -5,6 +5,8 @@ import { suave, type Obra } from './obra';
 import type { Pose, Roupa, Visual } from './salas';
 
 export type Estado = 'parado' | 'andando' | 'patinete' | 'fone' | 'pressa' | 'bracos' | 'aperto' | Pose;
+/** O que o boneco faz uma vez, por cima do que já está fazendo: carinho na Nega, toca aqui, brinde, risada... */
+export type Acao = 'carinho' | 'coca' | 'joga' | 'conversa' | 'ri' | 'palmas' | 'joinha' | 'toca' | 'brinda' | 'pega' | 'espreguica';
 
 const geos = new Map<string, THREE.BufferGeometry>();
 const geo = (k: string, f: () => THREE.BufferGeometry) => { if (!geos.has(k)) geos.set(k, f()); return geos.get(k)!; };
@@ -23,6 +25,8 @@ const cranio = (leve: boolean) => geo(`cranio${leve}`, () => { const g = new THR
 
 /** Escala da cabeça em cada eixo: o rosto e o cabelo são desenhados grandes e reduzidos juntos */
 const CABECA: [number, number, number] = [0.318, 0.4, 0.365];
+/** o ponto do quadril, pra o tronco girar em volta dele */
+const QUADRIL = new THREE.Vector3();
 const materiais = new WeakMap<Obra, THREE.Material>();
 /** Um material só pra toda a gente: a cor de cada peça vai no vértice. Cada parte do corpo vira um desenho. */
 const matGente = (o: Obra) => { let m = materiais.get(o); if (!m) { m = o.leve ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }); materiais.set(o, m); } return m; };
@@ -63,6 +67,8 @@ export class Boneco {
   private fase = Math.random() * 6; private piscar = 1 + Math.random() * 4; private pulo = 0; private aceno = 0; private trabalha = true;
   /** quanto está sentado (0 a 1) */
   private mistura = 0;
+  /** a ação de agora (some quando acaba) e o jeito de ficar sentado (muda de vez em quando: perna cruzada, mão na nuca, celular) */
+  private acao: { a: Acao; t: number; total: number } | null = null; private jeito = 0; private trocaJeito = 6 + Math.random() * 6;
   etiqueta?: HTMLDivElement; balao?: HTMLDivElement; private balaoT = 0;
 
   constructor(private obra: Obra, public visual: Visual, escala = 1) {
@@ -228,6 +234,10 @@ export class Boneco {
   maos(): [THREE.Group, THREE.Group, THREE.Group] { return [this.mao[0], this.mao[1], this.peito]; }
   cabecudo(v: boolean) { const k = v ? 2.1 : 1; this.cabeca.scale.set(CABECA[0] * k, CABECA[1] * k, CABECA[2] * k); }
   pular(t = 2) { this.pulo = t; }
+  /** Faz uma ação por `t` segundos (o braço, a perna e o corpo seguem a ação; andar cancela) */
+  fazer(a: Acao, t = 1.6) { this.acao = { a, t, total: t }; }
+  /** O que está fazendo agora e quanto já foi (0 a 1) */
+  get fazendo(): { a: Acao; p: number } | null { return this.acao ? { a: this.acao.a, p: 1 - this.acao.t / this.acao.total } : null; }
   acenar(t = 1.6) { this.aceno = Math.max(this.aceno, t); }
   falar(texto: string, t = 3.4) { if (this.balao) { this.balao.textContent = texto; this.balao.classList.add('on'); this.balaoT = t; } }
 
@@ -255,14 +265,41 @@ export class Boneco {
     if (this.aceno > 0) { this.aceno -= dt; bD = [0, 0, 2.35, -0.35]; this.co[1].rotation.z = Math.sin(f * 7) * 0.45; } else this.co[1].rotation.z *= 0.85;
     let salto = 0; if (this.pulo > 0) { this.pulo = Math.max(0, this.pulo - dt); bE = [0, 0, 2.7, -0.15]; bD = [0, 0, 2.7, -0.15]; salto = Math.abs(Math.sin(this.pulo * 8)) * 0.42; pE = [-0.2, 0.3]; pD = [-0.2, 0.3]; }
     if (senta) { pE = [-1.5, 1.46]; pD = [-1.5, 1.46]; }
+    // sentado muito tempo, muda o jeito: perna cruzada, mão na nuca encostado, olhando o celular
+    if (e === 'senta' && !this.acao && !this.segura) { this.trocaJeito -= dt; if (this.trocaJeito < 0) { this.jeito = Math.floor(Math.random() * 4); this.trocaJeito = 7 + Math.random() * 8; }
+      if (this.jeito === 1) { pD = [-1.62, 1.2]; this.qu[1].rotation.z += ((-0.34) - this.qu[1].rotation.z) * Math.min(1, dt * 6); }
+      if (this.jeito === 2) { bE = [-2.6, 0.5, 0.75, -2.3]; bD = [-2.6, 0.5, 0.75, -2.3]; }
+      if (this.jeito === 3) { bE = [-0.85, 0.55, 0.08, -1.55]; bD = [-0.85, 0.55, 0.08, -1.55]; } } else if (this.jeito === 1) this.qu[1].rotation.z *= 0.8;
+    if (e !== 'senta') { this.qu[1].rotation.z *= 0.85; }
+    // a ação de agora
+    let agacha = 0; let curva = 0; let inclina = 0; let gira = 0; let olha = 0; let ri = 0; const A = this.acao;
+    if (A) { A.t -= dt; const p = 1 - A.t / A.total; const fim = Math.min(1, A.t * 4, p * 6); const tt = A.total - A.t;
+      if (A.a === 'carinho') { curva = fim; inclina = 0.5 * fim; olha = 0.3; bD = [-0.95 + Math.sin(tt * 6.5) * 0.14, 0.1, 0.12, -0.25 + Math.sin(tt * 6.5 + 1) * 0.12]; bE = [-0.15, 0.05, 0.16, -0.35]; }
+      if (A.a === 'coca') { agacha = fim; inclina = 0.8 * fim; olha = 0.3; bE = [-0.3 + Math.sin(tt * 15) * 0.16, 0.14, 0.1, -0.25]; bD = [-0.3 + Math.cos(tt * 15) * 0.16, 0.14, 0.1, -0.25]; }
+      if (A.a === 'pega') { agacha = Math.sin(Math.min(1, p) * Math.PI); inclina = 0.5 * agacha; olha = 0.4; bD = [-0.9 * agacha - 0.2, 0.1, 0.1, -0.3]; }
+      if (A.a === 'joga') { const ida = p < 0.45; gira = ida ? 0.5 * (p / 0.45) : 0.5 - 1.1 * Math.min(1, (p - 0.45) / 0.2); bD = ida ? [0.5 + p * 0.8, 0.1, 0.35, -1.7] : p < 0.65 ? [-2.5, 0.05, 0.15, -0.15] : [-1.1 + (p - 0.65) * 2, 0, 0.12, -0.3]; inclina = ida ? -0.08 : 0.18; }
+      if (A.a === 'conversa') { bE = [-0.38 + Math.sin(tt * 2.3) * 0.26, 0.22, 0.14, -1.05 + Math.sin(tt * 3.1) * 0.32]; bD = [-0.45 + Math.cos(tt * 2.7) * 0.3, 0.26, 0.12, -1.15 + Math.cos(tt * 2.2) * 0.34]; olha = Math.sin(tt * 3.4) * 0.07; }
+      if (A.a === 'ri') { ri = fim; bE = [-0.55, 0.55, 0.1, -1.75]; bD = [-0.3, 0.2, 0.3, -0.7]; }
+      if (A.a === 'palmas') { const bate = Math.abs(Math.sin(tt * 9)); bE = [-1.18, 0.38 + bate * 0.42, 0.06, -1.05]; bD = [-1.18, 0.38 + bate * 0.42, 0.06, -1.05]; }
+      if (A.a === 'joinha') { bD = [-1.15 + Math.sin(tt * 5) * 0.05, 0.12, 0.28, -1.62]; olha = -0.05; }
+      if (A.a === 'toca') { const sobe = Math.min(1, p / 0.4); bD = [-0.4 - 1.65 * sobe, 0.42 * sobe, 0.05, -0.55 + 0.43 * sobe]; inclina = 0.1 * sobe; if (p > 0.55) bD = [-2.05 + (p - 0.55) * 2.2, 0.42, 0.05, -0.12]; }
+      if (A.a === 'brinda') { const sobe = Math.min(1, p / 0.35); bD = [-0.4 - 1.25 * sobe - (p > 0.4 && p < 0.55 ? 0.18 : 0), 0.32, 0.12, -1.05 + 0.6 * sobe]; }
+      if (A.a === 'espreguica') { const sobe = Math.sin(Math.min(1, p) * Math.PI); bE = [-2.9 * sobe, 0.2, 0.25, -0.2]; bD = [-2.9 * sobe, 0.2, 0.25, -0.2]; inclina = -0.12 * sobe; }
+      if (A.t <= 0) this.acao = null; }
+    if (anda || pat) { this.acao = A && (A.a === 'conversa' || A.a === 'joinha') ? A : null; agacha = 0; inclina = 0; }
+    // agachado (o pé fica embaixo do quadril) e meio curvado (joelho dobrado, pra alcançar a cabeça da Nega)
+    if (agacha > 0) { const q = agacha; pE = [pE[0] + (-1.45 - pE[0]) * q, pE[1] + (1.85 - pE[1]) * q]; pD = [pD[0] + (-1.15 - pD[0]) * q, pD[1] + (2.0 - pD[1]) * q]; }
+    if (curva > 0) { const q = curva; pE = [pE[0] + (-0.6 - pE[0]) * q, pE[1] + (1.0 - pE[1]) * q]; pD = [pD[0] + (-0.45 - pD[0]) * q, pD[1] + (0.8 - pD[1]) * q]; }
     const deita = e === 'dorme'; if (deita) { bE = [-0.62, 0.95, 0.1, -1.35]; bD = [-2.75, 0, 0.5, -2.05]; pE = [-0.42, 0.55]; pD = [-0.12, 0.1]; }
     const k = sem ? 1 : Math.min(1, dt * 15); const vai = (r: THREE.Euler, x: number, y: number, z: number) => { r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; };
     vai(this.om[0].rotation, bE[0], bE[1], -bE[2]); vai(this.om[1].rotation, bD[0], -bD[1], bD[2]); this.co[0].rotation.x += (bE[3] - this.co[0].rotation.x) * k; this.co[1].rotation.x += (bD[3] - this.co[1].rotation.x) * k;
     this.qu[0].rotation.x += (pE[0] - this.qu[0].rotation.x) * k; this.qu[1].rotation.x += (pD[0] - this.qu[1].rotation.x) * k; this.jo[0].rotation.x += (pE[1] - this.jo[0].rotation.x) * k; this.jo[1].rotation.x += (pD[1] - this.jo[1].rotation.x) * k;
-    const { corpo, tronco, cabeca } = this; corpo.rotation.x = deita ? -Math.PI / 2 : 0; corpo.position.z = deita ? 0.92 : 0; if (deita) { corpo.position.y = 0.6 + Math.sin(f * 0.5) * 0.012; corpo.rotation.y = 0; this.olhos.scale.y = 0.1; cabeca.rotation.set(0.1, 0.12, 0); tronco.rotation.set(0, 0, 0); return; }
-    corpo.position.y = -0.4 * m + (anda ? Math.abs(cs) * (corre ? 0.07 : 0.03) - 0.02 : pat ? 0.14 + Math.sin(f * 3) * 0.008 : 0) - (e === 'danca' ? 0.02 + Math.abs(s) * 0.05 : 0) + salto;
-    tronco.rotation.x = corre ? 0.16 : anda ? 0.05 : pat ? 0.1 : senta ? 0.05 : 0; tronco.rotation.y = anda ? s * 0.09 : 0; tronco.rotation.z = e === 'danca' ? s * 0.09 : anda ? 0 : Math.sin(f * 0.32) * 0.012; tronco.scale.y = 1 + (anda ? 0 : Math.sin(f) * 0.004); corpo.rotation.y = e === 'danca' ? Math.sin(f * 0.5) * 0.4 : 0;
-    cabeca.rotation.y = anda || pat ? -s * 0.05 : Math.sin(f * 0.23) * 0.2; cabeca.rotation.z = e === 'danca' ? -s * 0.1 : e === 'fone' ? 0.14 : Math.sin(f * 0.6) * 0.02; cabeca.rotation.x = e === 'pressa' ? 0.32 : e === 'senta' ? 0.12 : e === 'liga' ? Math.sin(f * 1.1) * 0.05 : 0;
+    const { corpo, tronco, cabeca } = this; corpo.rotation.x = deita ? -Math.PI / 2 : 0; corpo.position.z = deita ? 0.92 : 0; if (deita) { corpo.position.y = 0.6 + Math.sin(f * 0.5) * 0.012; corpo.rotation.y = 0; this.olhos.scale.y = 0.1; cabeca.rotation.set(0.1, 0.12, 0); tronco.rotation.set(0, 0, 0); tronco.position.set(0, 0, 0); return; }
+    corpo.position.y = -0.4 * m + (anda ? Math.abs(cs) * (corre ? 0.07 : 0.03) - 0.02 : pat ? 0.14 + Math.sin(f * 3) * 0.008 : 0) - (e === 'danca' ? 0.02 + Math.abs(s) * 0.05 : 0) + salto - agacha * 0.39 - curva * 0.1 + (ri ? Math.abs(Math.sin(this.fase * 9)) * 0.012 * ri : 0);
+    tronco.rotation.x = (corre ? 0.16 : anda ? 0.05 : pat ? 0.1 : senta ? (this.jeito === 2 && !A ? -0.16 : 0.05) : 0) + inclina - ri * 0.12; tronco.rotation.y = anda ? s * 0.09 : gira; tronco.rotation.z = e === 'danca' ? s * 0.09 : anda ? 0 : Math.sin(f * 0.32) * 0.012; tronco.scale.y = 1 + (anda ? 0 : Math.sin(f) * 0.004);
+    // o tronco gira em volta do quadril (não do pé): inclinado pra frente, continua preso nas pernas
+    QUADRIL.set(0, 0.9, 0).applyEuler(tronco.rotation); tronco.position.set(-QUADRIL.x, 0.9 - QUADRIL.y, -QUADRIL.z); corpo.rotation.y = e === 'danca' ? Math.sin(f * 0.5) * 0.4 : 0;
+    cabeca.rotation.y = anda || pat ? -s * 0.05 : Math.sin(f * 0.23) * 0.2; cabeca.rotation.z = e === 'danca' ? -s * 0.1 : e === 'fone' ? 0.14 : Math.sin(f * 0.6) * 0.02; cabeca.rotation.x = (e === 'pressa' ? 0.32 : e === 'senta' ? (this.jeito === 3 && !A ? 0.42 : this.jeito === 2 && !A ? -0.1 : 0.12) : e === 'liga' ? Math.sin(f * 1.1) * 0.05 : 0) + olha - ri * 0.3;
     this.molas.forEach((w, i) => { w.rotation.z = (i ? -0.25 : 0.25) + Math.sin(f * 2.2 + i) * (anda || pat || e === 'danca' ? 0.35 : 0.08); });
     this.piscar -= dt; if (this.piscar < 0) this.piscar = 2 + Math.random() * 4; this.olhos.scale.y = this.piscar < 0.09 ? 0.1 : 1;
     if (this.balaoT > 0) { this.balaoT -= dt; if (this.balaoT <= 0) this.balao?.classList.remove('on'); }

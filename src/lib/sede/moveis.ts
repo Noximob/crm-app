@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { suave, type Obra } from './obra';
 import { FONTE, painel, textura } from './texturas';
-import { BALCAO, FILA, FUMODROMO, type Sala, type SalaId } from './salas';
+import { BALCAO, FILA, FUMODROMO, ISOPOR, type Sala, type SalaId } from './salas';
 
 const N = Math.PI;
 const CREME = '#f3f2ef'; // reboco branco moderno (antes creme)
@@ -282,7 +282,7 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     v.brasa = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.8), new THREE.MeshStandardMaterial({ color: '#ff5a1f', emissive: '#ff5a1f', emissiveIntensity: 2.4 })); v.brasa.position.set(x - 5.8, 1.22, z - 2.55); cena.add(v.brasa);
     ob.cx('#d9a066', x + 1.8, 0.76, z + 0.5, 7.4, 0.15, 1.4); ob.bloquear(x + 1.8, z + 0.5, 7.4, 1.25); for (const dz of [-1.05, 2.05]) { ob.cx('#c98650', x + 1.8, 0.44, z + dz, 7.4, 0.11, 0.5); } for (const dx of [-1.4, 5]) ob.cx('#8a5c3a', x + dx, 0.08, z + 0.5, 0.25, 0.7, 1.2);
     for (let i = 0; i < 6; i++) { const px = x - 1.3 + i * 1.22; ob.cil('#fffaf0', px, 0.91, z + 0.5 + (i % 2 ? 0.36 : -0.36), 0.25, 0.04); ob.cx('#a8573a', px, 0.95, z + 0.5 + (i % 2 ? 0.36 : -0.36), 0.2, 0.08, 0.14); ob.cil(i % 2 ? '#3fae62' : '#ffb020', px + 0.42, 0.91, z + 0.5, 0.075, 0.34, { liso: true }); }
-    ob.cx('#4fb4ff', x - 2.6, 0.08, z - 3.2, 1.3, 0.75, 0.8, { solido: true }); ob.cx('#fff', x - 2.6, 0.83, z - 3.2, 1.36, 0.12, 0.86); ob.cx(ESCURO, x + 6.9, 0.08, z - 3.4, 0.9, 1.6, 0.7, { solido: true }); for (const y of [0.55, 1.2]) ob.cil('#ff8a3d', x + 6.9, y, z - 3.02, 0.26, 0.08, { deitado: 'z', brilho: 0.5 });
+    ob.cx('#4fb4ff', ISOPOR.x, 0.08, ISOPOR.z, 1.3, 0.75, 0.8, { solido: true }); ob.cx('#fff', ISOPOR.x, 0.83, ISOPOR.z, 1.36, 0.12, 0.86); /* o isopor da cerveja */ ob.cx(ESCURO, x + 6.9, 0.08, z - 3.4, 0.9, 1.6, 0.7, { solido: true }); for (const y of [0.55, 1.2]) ob.cil('#ff8a3d', x + 6.9, y, z - 3.02, 0.26, 0.08, { deitado: 'z', brilho: 0.5 });
     // os bancos da mesa são de sentar, e as duas espreguiçadeiras são de deitar
     for (const dx of [-1.2, 0.3, 1.8, 3.3, 4.8]) { ob.sentavel(x + dx, z - 1.05, 0); ob.sentavel(x + dx, z + 2.05, Math.PI); }
     for (const dz of [0.7, 2.5]) { const lx = x + 6.65; ob.cx('#fff6ea', lx, 0.08, z + dz, 1.95, 0.08, 0.72); ob.cx('#ff8a3d', lx - 0.1, 0.24, z + dz, 1.5, 0.08, 0.66); ob.cx('#ff8a3d', lx + 0.78, 0.3, z + dz, 0.5, 0.08, 0.66, { tomba: 0.55 }); for (const s of [-1, 1]) ob.cx('#b0553a', lx + s * 0.8, 0, z + dz, 0.06, 0.24, 0.62); ob.sentavel(lx, z + dz, -Math.PI / 2, 'dorme'); }

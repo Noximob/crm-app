@@ -57,5 +57,11 @@ export const som = {
   fogo: () => nota(900, ja(), 0.35, 0.03, 'sawtooth', 90),
   sino: () => { for (let i = 0; i < 3; i++) [880, 1318, 2217].forEach((f, k) => nota(f, ja(i * 0.42), 1.1, 0.05 / (k + 1), 'sine')); },
   gol: () => [392, 523, 659, 784, 784, 1047].forEach((f, i) => nota(f, ja(i * 0.1), 0.3, 0.05, 'square')),
+  /** toca aqui: duas palmas secas */
+  palma: () => { nota(1450, ja(), 0.05, 0.05, 'square', 600); nota(1650, ja(0.03), 0.05, 0.035, 'square', 700); },
+  /** o tim-tim das garrafas */
+  brinde: () => { nota(2093, ja(), 0.18, 0.035, 'sine'); nota(2637, ja(0.05), 0.24, 0.03, 'sine'); },
+  /** a tampinha saindo da cerveja */
+  abre: () => nota(1900, ja(), 0.14, 0.022, 'sawtooth', 500),
   cao: () => { nota(420, ja(), 0.1, 0.05, 'sawtooth', 240); nota(440, ja(0.16), 0.12, 0.05, 'sawtooth', 230); },
 };

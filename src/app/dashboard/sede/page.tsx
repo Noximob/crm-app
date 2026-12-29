@@ -7,7 +7,7 @@
  * de verdade numa janela; dentro da janela o layout também sai de cena.
  * No modo Espelho roda a demonstração, com gente inventada.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,7 +17,7 @@ import { showToast } from '@/components/ui/toast';
 import type { AdsLead } from '@/lib/adsLeads';
 import { ENERGIA_LEAD } from '@/lib/sede/bolso';
 import { podeAbrirSede, type QuemSou } from '@/lib/sede/pendencias';
-import { DEMONSTRACAO } from './_components/demonstracao';
+import { demonstracao } from './_components/demonstracao';
 import { gravarPerfil } from '@/lib/sede/banco';
 import { querAbrirDireto } from '@/lib/sede/padrao';
 import { useSedeReal } from './_components/useSedeReal';
@@ -84,9 +84,11 @@ function SedeReal() {
 export default function SedePage() {
   const { isEspelhoDemo } = useAuth();
   const router = useRouter();
+  // a demonstração usa os mesmos leads do CRM do Espelho, com as tarefas na hora de agora
+  const demo = useMemo(() => (isEspelhoDemo ? demonstracao() : null), [isEspelhoDemo]);
   // a Sede dentro da janela da própria Sede não faz sentido: volta pro início
   const [dentroDeJanela, setDentroDeJanela] = useState(false);
   useEffect(() => { if (window.self !== window.top) { setDentroDeJanela(true); router.replace('/dashboard'); } }, [router]);
   if (dentroDeJanela) return <Abrindo />;
-  return isEspelhoDemo ? <div className="fixed inset-0 z-40"><SedeJogo modo="demo" dados={DEMONSTRACAO} aoSair={() => router.push('/dashboard')} /></div> : <SedeReal />;
+  return demo ? <div className="fixed inset-0 z-40"><SedeJogo modo="demo" dados={demo} aoSair={() => router.push('/dashboard')} /></div> : <SedeReal />;
 }
