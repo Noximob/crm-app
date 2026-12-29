@@ -49,22 +49,9 @@ function TvPageFallback() {
 
 function TvPageWithParams() {
   const searchParams = useSearchParams();
-  const { currentUser, userData, isApproved, loading } = useAuth();
+  const { userData } = useAuth();
   const imobiliariaIdFromUrl = searchParams.get('imobiliariaId') ?? undefined;
   const imobiliariaId = imobiliariaIdFromUrl || userData?.imobiliariaId;
-  if (loading) return <TvPageFallback />;
-  // O banco só abre pra cadastro aprovado: a TV entra UMA vez com uma conta da
-  // casa e a sessão fica salva no navegador dela (persistência local).
-  if (!currentUser || !isApproved) {
-    return (
-      <div className="min-h-screen bg-particles flex flex-col items-center justify-center gap-5 text-white text-center p-8">
-        <TvIcon className="w-16 h-16 text-[#FF5C7E]" />
-        <p className="text-2xl font-semibold">Esta TV precisa entrar uma vez</p>
-        <p className="text-text-secondary max-w-md">Entre com uma conta aprovada da imobiliária e volte pra esta página. O acesso fica salvo neste navegador.</p>
-        <a href="/entrar/" className="px-6 py-3 rounded-xl bg-[#FF1E56] font-bold">Entrar</a>
-      </div>
-    );
-  }
   return (
     <PipelineStagesProvider imobiliariaId={imobiliariaId ?? undefined}>
       <TvPageContent imobiliariaId={imobiliariaId ?? undefined} />

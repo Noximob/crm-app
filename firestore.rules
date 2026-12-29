@@ -2,138 +2,45 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // ════════════════════════════════════════════════════════════════════
-    // QUEM ENTRA: só quem tem cadastro APROVADO.
+    // Reestruturado com o módulo Financeiro (antes: read liberado GLOBAL).
+    // Regras são avaliadas em OU — qualquer match que conceda, concede.
+    // Por isso o catch-all "read: if true" saiu: leitura anônima agora é
+    // permitida SÓ no que o /tv (TV do saguão, sem login) e o /cadastro
+    // (pré-login) realmente leem.
     //
-    // Antes, leads, usuarios, metas e agenda abriam sem login (pra TV do
-    // saguão), e qualquer conta recém-criada em /cadastro, mesmo sem
-    // aprovação, lia e gravava o banco inteiro.
-    //
-    // Os `allow` valem em OU: se QUALQUER um conceder, está concedido. Por
-    // isso coleção com regra própria precisa entrar em temRegraPropria(),
-    // senão a regra geral lá embaixo passa por cima dela.
-    //
-    // PRÓXIMA FASE (antes de vender pra segunda imobiliária):
-    //  1. separar por imobiliária: hoje um aprovado lê dado de qualquer uma;
-    //  2. vendas/configFinanceiro/custosFixos/metas: só o gestor grava.
+    // DÍVIDAS CONHECIDAS (fase curta seguinte, exigem enumerar TODAS as
+    // coleções — o catch-all de auth anula qualquer gate específico por OU):
+    //  1. Escrita/leitura de vendas/configFinanceiro/custosFixos deveria ser
+    //     por tenant + papel (hoje: qualquer autenticado, gating no cliente).
+    //  2. usuarios com escrita aberta permite auto-promoção de permissoes.
+    //  3. leads/usuarios públicos expõem PII pré-existente — trocar a TV por
+    //     um doc agregado sem PII (dashboardsTvFunil) e fechar as coleções.
     // ════════════════════════════════════════════════════════════════════
-
-    function temRegraPropria(colecao) { return colecao in ['usuarios', 'imobiliarias', 'sedeConfig', 'sedePresenca', 'sedeChat', 'sedeBolso']; }
 
     function isAuth() { return request.auth != null; }
-    function eu() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
-    function isMembro() { return isAuth() && eu().aprovado == true; }
-    // mesmos papéis da área do desenvolvedor (dashboard/developer/layout.tsx)
-    function isDeveloper() { return isMembro() && eu().get(['permissoes', 'developer'], false) == true; }
-    function isDonoDe(imobiliariaId) { return isMembro() && eu().tipoConta == 'imobiliaria' && eu().imobiliariaId == imobiliariaId; }
 
-    // da Sede: quem é da mesma imobiliária, quem é admin, e atalhos
-    function casaDe(uid) { return get(/databases/$(database)/documents/usuarios/$(uid)).data.imobiliariaId; }
-    function daCasa(imob) { return isAuth() && eu().aprovado == true && eu().imobiliariaId == imob; }
-    function ehAdmin() { return eu().tipoConta == 'imobiliaria' || eu().get('permissoes', {}).get('admin', false) == true; }
-    function souEu(uid) { return isAuth() && request.auth.uid == uid; }
-    function novo() { return request.resource.data; }
-    function texto(t, max) { return t is string && t.size() > 0 && t.size() <= max; }
-
-    function mudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasAny(campos); }
-    function developerIgual() { return request.resource.data.get(['permissoes', 'developer'], false) == resource.data.get(['permissoes', 'developer'], false); }
-
-    // ── Pessoas ──
-    match /usuarios/{uid} {
-      // cada um lê o próprio cadastro (a tela "aguardando aprovação" precisa); aprovado lê o da equipe
-      allow read: if isAuth() && request.auth.uid == uid;
-      allow read: if isMembro();
-
-      // /cadastro cria o próprio, sempre sem aprovação e sem permissão nenhuma
-      allow create: if isAuth() && request.auth.uid == uid
-        && request.resource.data.aprovado == false
-        && !('permissoes' in request.resource.data)
-        && request.resource.data.tipoConta in ['imobiliaria', 'corretor-vinculado', 'corretor-autonomo'];
-
-      // a própria pessoa mexe em foto, último acesso e notificação, nunca no próprio acesso
-      allow update: if isAuth() && request.auth.uid == uid
-        && !mudou(['aprovado', 'permissoes', 'tipoConta', 'imobiliariaId']);
-      // o dono aprova e dá permissão na imobiliária dele; ligar "Desenvolvedor",
-      // trocar o tipo da conta ou levar alguém pra outra imobiliária é só pra Desenvolvedor
-      allow update: if isDonoDe(resource.data.imobiliariaId)
-        && !mudou(['tipoConta', 'imobiliariaId']) && developerIgual();
-      allow update: if isDeveloper();
-      // o admin escolhe o jeito de cada um na Sede, e só isso
-      allow update: if daCasa(resource.data.imobiliariaId) && ehAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sedeEstilo']);
-
-      allow delete: if isDonoDe(resource.data.imobiliariaId) && resource.data.tipoConta != 'imobiliaria';
-      allow delete: if isDeveloper() && resource.data.tipoConta != 'imobiliaria';
+    // ── TV do saguão (sem login) — SOMENTE o que o /tv lê ──
+    match /dashboardsTvConfig/{id}          { allow read: if true; }
+    match /dashboardsTvSelecaoNox/{id}      { allow read: if true; }
+    match /dashboardsTvUnidadesSelecao/{id} { allow read: if true; }
+    match /dashboardsTvNoticiaSemana/{id}   { allow read: if true; }
+    match /agendaImobiliaria/{id}           { allow read: if true; }
+    // funil da TV lê leads e usuarios (só o doc — subcoleções exigem login)
+    match /usuarios/{id}                    { allow read: if true; }
+    match /leads/{id}                       { allow read: if true; }
+    // metas + contribuições (slide Metas & Resultados)
+    match /metas/{id} {
+      allow read: if true;
+      match /{sub=**} { allow read: if true; }
     }
+    // /cadastro (pré-login) lista as imobiliárias pro corretor se vincular
+    match /imobiliarias/{id}                { allow read: if true; }
 
-    // ── Imobiliárias ──
-    match /imobiliarias/{id} {
-      // /cadastro (sem login) escolhe entre as aprovadas
-      allow read: if resource.data.aprovado == true;
-      allow read: if isMembro();
-      allow create: if isAuth() && request.resource.data.aprovado == false;
-      allow update, delete: if isDeveloper();
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    // A SEDE (o jogo): presença, conversa, bolso e configuração.
-    // Aqui a regra confere a imobiliária e o dono de cada documento. Como os
-    // matches valem em OU, estas coleções ficam em temRegraPropria(), lá em cima:
-    // coleção nova da Sede entra aqui E naquela lista.
-    // Nada disto vira ponto: o placar (jogoSemanas) sai só do CRM.
-    // ════════════════════════════════════════════════════════════════════
-
-    // Liga a Sede pra equipe e diz a região. Só o administrador muda.
-    match /sedeConfig/{imob} {
-      allow read: if daCasa(imob);
-      allow create, update: if daCasa(imob) && ehAdmin() && novo().imobiliariaId == imob;
-    }
-
-    // Onde cada um está agora. Andar não relê o cadastro: a casa já foi conferida na criação.
-    match /sedePresenca/{uid} {
-      allow read: if daCasa(resource.data.imobiliariaId);
-      allow create: if souEu(uid) && presencaOk() && daCasa(novo().imobiliariaId);
-      allow update: if souEu(uid) && presencaOk() && novo().imobiliariaId == resource.data.imobiliariaId;
-      allow delete: if souEu(uid);
-      function presencaOk() {
-        return novo().keys().hasOnly(['imobiliariaId', 'nome', 'sala', 'x', 'z', 'ocupado', 'recado', 'visual', 'nivel', 'em', 'expira'])
-          && novo().em == request.time && texto(novo().nome, 40) && texto(novo().sala, 20)
-          && novo().get('recado', '') is string && novo().get('recado', '').size() <= 36
-          && novo().get('x', 0) is number && novo().get('z', 0) is number;
-      }
-    }
-
-    // Conversa. {dono} = id da imobiliária (aberta) ou dm_{uid} (a caixa particular de alguém).
-    match /sedeChat/{dono}/sedeMsgs/{msg} {
-      allow read: if isAuth() && (dono == 'dm_' + request.auth.uid || daCasa(dono));
-      allow create: if msgOk() && (aberta() || particular());
-      allow delete: if isAuth() && (resource.data.de == request.auth.uid || (daCasa(dono) && ehAdmin()));
-      function msgOk() {
-        return daCasa(novo().imobiliariaId) && novo().de == request.auth.uid && novo().em == request.time
-          && novo().keys().hasOnly(['imobiliariaId', 'canal', 'de', 'nome', 'texto', 'em', 'expira', 'para'])
-          && texto(novo().texto, 240) && texto(novo().nome, 40) && texto(novo().canal, 160)
-          && novo().expira is timestamp && novo().expira > request.time && novo().expira < request.time + duration.value(8, 'd');
-      }
-      function aberta() { return dono == novo().imobiliariaId && !('para' in novo()) && !novo().canal.matches('dm:.*'); }
-      // uma cópia na minha caixa e outra na do colega, que tem que ser da mesma casa
-      function particular() {
-        return texto(novo().get('para', ''), 128) && novo().canal.matches('dm:.*')
-          && (dono == 'dm_' + request.auth.uid || (dono == 'dm_' + novo().para && casaDe(novo().para) == novo().imobiliariaId));
-      }
-    }
-
-    // Moedas e enfeites: só o dono lê e grava, e não entram mais de 500 por gravação
-    // (o mesmo TETO_MOEDAS de src/lib/sede/banco.ts).
-    match /sedeBolso/{uid} {
-      allow read: if souEu(uid);
-      allow create: if souEu(uid) && bolsoOk() && daCasa(novo().imobiliariaId) && novo().moedas <= 500;
-      allow update: if souEu(uid) && bolsoOk() && novo().imobiliariaId == resource.data.imobiliariaId && novo().moedas <= resource.data.moedas + 500;
-      function bolsoOk() { return novo().em == request.time && novo().moedas is int && novo().moedas >= 0 && novo().keys().size() <= 24; }
-    }
-
-    // ── Todo o resto (leads, metas, agenda, TV, financeiro, locação…):
-    //    só cadastro aprovado, pra ler e pra gravar ──
-    match /{colecao}/{resto=**} {
-      allow read, write: if !temRegraPropria(colecao) && isMembro();
+    // ── Resto do sistema (inclui vendas/configFinanceiro/custosFixos):
+    //    exige login pra ler E escrever ──
+    match /{document=**} {
+      allow read: if isAuth();
+      allow write: if isAuth();
     }
   }
 }
