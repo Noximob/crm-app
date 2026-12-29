@@ -8,25 +8,40 @@ import { fracaoVendida, lugarDosPredios, type Regiao } from '@/lib/sede/regiao';
 import { COR_TOM, climaDe } from '@/lib/sede/salas';
 
 const X0 = MUNDO.x0 - 1; const Z0 = MUNDO.z0 - 1; const W = MUNDO.x1 - X0 + 5; const H = MUNDO.z1 - Z0 + 1;
-/** Largura que o mapinha do canto mostra: ele acompanha a pessoa de um lado pro outro */
-const VW = 90;
 
-/** Quadradinho com o chão, as salas e quem está onde. Desenha 8 vezes por segundo. */
+/**
+ * O GPS do canto: redondo, com a pessoa sempre no meio (norte pra cima, como a câmera). Mostra as salas, a praça,
+ * os clientes que esperam (na cor do que precisam), os colegas e o alvo de agora piscando. Tocou, abre o mapa inteiro.
+ * Desenha 8 vezes por segundo, num canvas pequeno: não pesa.
+ */
 export function MiniMapa({ mundo, aoAbrir }: { mundo: React.RefObject<Mundo | null>; aoAbrir: () => void }) {
   const tela = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = tela.current; if (!c) return; const k = 2.35; const r = Math.min(2, window.devicePixelRatio || 1); c.width = VW * k * r; c.height = H * k * r; c.style.width = `${VW * k}px`; c.style.height = `${H * k}px`; const g = c.getContext('2d')!;
-    let wx0 = X0; const X = (x: number) => (x - wx0) * k; const Z = (z: number) => (z - Z0) * k;
-    const t = setInterval(() => {
-      const m = mundo.current; if (!m || document.hidden) return; const p = m.posicao(); wx0 = Math.max(X0, Math.min(X0 + W - VW, p.x - VW / 2)); g.setTransform(r, 0, 0, r, 0, 0);
-      g.fillStyle = '#8fd66b'; g.fillRect(0, 0, W * k, H * k); g.fillStyle = '#f6e3cf'; for (const [a, b, w, h] of [[-36, -10, 72, 3.8], [-36, 6.2, 72, 6.2], [-36, 22.6, 72, 5], [-23.6, -10, 46, 23]]) g.fillRect(X(a), Z(b), w * k, h * k); g.fillStyle = '#ffe3ae'; g.fillRect(X(38), 0, 11 * k, H * k); g.fillStyle = '#4fc3ee'; g.fillRect(X(47.5), 0, 9 * k, H * k); g.fillStyle = '#63cf6d'; g.fillRect(X(CAMPINHO.x - CAMPINHO.w / 2), Z(CAMPINHO.z - CAMPINHO.d / 2), CAMPINHO.w * k, CAMPINHO.d * k); if (true) { g.fillStyle = '#6b6e74'; g.fillRect(X(RUA_DA_FRENTE.x0), Z(RUA_DA_FRENTE.z0), (RUA_DA_FRENTE.x1 - RUA_DA_FRENTE.x0) * k, (RUA_DA_FRENTE.z1 - RUA_DA_FRENTE.z0) * k); g.fillStyle = '#9fd47a'; g.fillRect(X(TERRENO.x0), Z(TERRENO.z0), (TERRENO.x1 - TERRENO.x0) * k, (TERRENO.z1 - TERRENO.z0) * k); g.fillStyle = '#8b8f94'; g.fillRect(X(TERRENO.x0), Z(MURO_Z - 0.3), (PORTAO.x - PORTAO.w / 2 - TERRENO.x0) * k, 0.6 * k); g.fillRect(X(PORTAO.x + PORTAO.w / 2), Z(MURO_Z - 0.3), (TERRENO.x1 - PORTAO.x - PORTAO.w / 2) * k, 0.6 * k); g.fillStyle = '#f3f2ef'; for (const [x, z] of CASAS) g.fillRect(X(x - 4.3), Z(z - 4.5), 8.6 * k, 9 * k); g.fillRect(X(KITNET.x - KITNET.w / 2), Z(KITNET.z - KITNET.d / 2), KITNET.w * k, KITNET.d * k); g.fillStyle = '#2b2f36'; g.fillRect(X(ESCRITORIO.x - ESCRITORIO.w / 2), Z(ESCRITORIO.z - ESCRITORIO.d / 2), ESCRITORIO.w * k, ESCRITORIO.d * k); g.fillStyle = '#ff1e56'; g.fillRect(X(ESCRITORIO.x - ESCRITORIO.w / 2), Z(ESCRITORIO.z + ESCRITORIO.d / 2 - 1), ESCRITORIO.w * k, 1 * k); }
-      for (const s of SALAS) { g.fillStyle = s.cor; g.beginPath(); g.roundRect(X(s.x - s.w / 2), Z(s.z - s.d / 2), s.w * k, s.d * k, 3); g.fill(); }
-      for (const n of m.posicoes()) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(n.x), Z(n.z), 2.6, 0, 7); g.fill(); g.strokeStyle = '#2d2440'; g.lineWidth = 1.2; g.stroke(); }
-      g.save(); g.translate(X(p.x), Z(p.z)); g.rotate(-p.rumo + Math.PI); g.fillStyle = '#2d2440'; g.beginPath(); g.moveTo(0, -8); g.lineTo(6.5, 6); g.lineTo(0, 3); g.lineTo(-6.5, 6); g.closePath(); g.fill(); g.fillStyle = '#ffd04a'; g.beginPath(); g.moveTo(0, -5); g.lineTo(4, 4); g.lineTo(0, 1.6); g.lineTo(-4, 4); g.closePath(); g.fill(); g.restore();
-    }, 125);
-    return () => clearInterval(t);
+    const c = tela.current; if (!c) return; const g = c.getContext('2d')!; let lado = 0; let r = 1; let t0 = 0;
+    const desenha = () => {
+      const m = mundo.current; if (!m || document.hidden) return; const quer = Math.round(c.clientWidth || 150); if (quer !== lado) { lado = quer; r = Math.min(2, window.devicePixelRatio || 1); c.width = lado * r; c.height = lado * r; }
+      const p = m.posicao(); const RAIO = 24; const k = lado / 2 / RAIO; const X = (x: number) => lado / 2 + (x - p.x) * k; const Z = (z: number) => lado / 2 + (z - p.z) * k; t0 += 0.125;
+      g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, lado, lado); g.save(); g.beginPath(); g.arc(lado / 2, lado / 2, lado / 2 - 1, 0, 7); g.clip();
+      g.fillStyle = '#8fd66b'; g.fillRect(0, 0, lado, lado);
+      g.fillStyle = '#f2e6d4'; for (const [a, b, w, h] of [[-36.6, -10.2, 73, 5.2], [-36.6, 6.1, 73.4, 6.4], [-36, 22.6, 72.4, 5.4], [-23.6, -9, 46, 21.4], [-36, 39.6, 72.4, 5.8], [-36, 54, 70, 1.8]]) g.fillRect(X(a), Z(b), w * k, h * k);
+      g.fillStyle = '#ffe3ae'; g.fillRect(X(38), Z(-30), 11 * k, 120 * k); g.fillStyle = '#4fc3ee'; g.fillRect(X(47.5), Z(-30), 40 * k, 120 * k);
+      g.fillStyle = '#63cf6d'; g.fillRect(X(CAMPINHO.x - CAMPINHO.w / 2), Z(CAMPINHO.z - CAMPINHO.d / 2), CAMPINHO.w * k, CAMPINHO.d * k);
+      g.fillStyle = '#6b6e74'; g.fillRect(X(RUA_DA_FRENTE.x0), Z(RUA_DA_FRENTE.z0), (RUA_DA_FRENTE.x1 - RUA_DA_FRENTE.x0) * k, (RUA_DA_FRENTE.z1 - RUA_DA_FRENTE.z0) * k);
+      g.fillStyle = '#9fd47a'; g.fillRect(X(TERRENO.x0), Z(TERRENO.z0), (TERRENO.x1 - TERRENO.x0) * k, (TERRENO.z1 - TERRENO.z0) * k); g.fillStyle = '#8b8f94'; g.fillRect(X(TERRENO.x0), Z(MURO_Z - 0.3), (TERRENO.x1 - TERRENO.x0) * k, 0.6 * k);
+      g.fillStyle = '#f3f2ef'; for (const [x, z] of CASAS) g.fillRect(X(x - 4.3), Z(z - 4.5), 8.6 * k, 9 * k); g.fillRect(X(KITNET.x - KITNET.w / 2), Z(KITNET.z - KITNET.d / 2), KITNET.w * k, KITNET.d * k);
+      g.fillStyle = '#2b2f36'; g.fillRect(X(ESCRITORIO.x - ESCRITORIO.w / 2), Z(ESCRITORIO.z - ESCRITORIO.d / 2), ESCRITORIO.w * k, ESCRITORIO.d * k); g.fillStyle = '#ff1e56'; g.fillRect(X(ESCRITORIO.x - ESCRITORIO.w / 2), Z(ESCRITORIO.z + ESCRITORIO.d / 2 - 1), ESCRITORIO.w * k, k);
+      for (const q of SALAS) { g.fillStyle = q.cor; g.globalAlpha = 0.9; g.beginPath(); g.roundRect(X(q.x - q.w / 2), Z(q.z - q.d / 2), q.w * k, q.d * k, 3); g.fill(); g.globalAlpha = 1; }
+      // o alvo de agora pisca; os clientes esperando têm a cor do que precisam; colegas em branco
+      const a = m.alvoNoMapa(); if (a) { const ax = Math.max(9, Math.min(lado - 9, X(a.x))); const az = Math.max(9, Math.min(lado - 9, Z(a.z))); g.strokeStyle = '#ffd04a'; g.lineWidth = 3; g.beginPath(); g.arc(ax, az, 6 + Math.sin(t0 * 6) * 2, 0, 7); g.stroke(); }
+      for (const q of m.clientesNoMapa()) { g.fillStyle = q.cor; g.beginPath(); g.arc(X(q.x), Z(q.z), 3.6, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke(); }
+      for (const n of m.posicoes()) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(n.x), Z(n.z), 2.4, 0, 7); g.fill(); g.strokeStyle = '#2d2440'; g.lineWidth = 1; g.stroke(); }
+      g.restore();
+      // a seta da pessoa no meio
+      g.save(); g.translate(lado / 2, lado / 2); g.rotate(-p.rumo + Math.PI); g.fillStyle = '#2d2440'; g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath(); g.fill(); g.fillStyle = '#ffd04a'; g.beginPath(); g.moveTo(0, -5.5); g.lineTo(4.3, 4.6); g.lineTo(0, 1.8); g.lineTo(-4.3, 4.6); g.closePath(); g.fill(); g.restore();
+    };
+    const t = setInterval(desenha, 125); desenha(); return () => clearInterval(t);
   }, [mundo]);
-  return <button className="sd-mini sd-chapa" aria-label="Abrir o mapa" onClick={aoAbrir}><canvas ref={tela} /></button>;
+  return <button className="sd-mini sd-gps" aria-label="Abrir o mapa" title="Mapa (M)" onClick={aoAbrir}><canvas ref={tela} /><b aria-hidden="true">N</b></button>;
 }
 
 interface PropsMapa { mundo: React.RefObject<Mundo | null>; pode: SalaId[]; colegas: Colega[]; clientes: Solto[]; regiao: Regiao; objetivo: AlvoId | null; aoIr: (id: PontoId) => void; aoCliente: (id: string) => void; aoPasseio: () => void; aoFechar: () => void; /** vai num pulo pra um ponto (a porta da Nox) */ aoPonto?: (x: number, z: number) => void }

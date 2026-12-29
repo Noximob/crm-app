@@ -38,7 +38,7 @@ const CASOS = [
 ];
 // Os blocos da Sede entram depois: só confere quando eles estiverem no arquivo
 if (texto.includes('/sedePresenca/')) {
-  const em = AGORA; const dia = 864e5; const aqui = { imobiliariaId: 'casa', nome: 'X', sala: 'cozinha', em }; const msg = { imobiliariaId: 'casa', canal: 'geral', de: 'corretor', nome: 'X', texto: 'Bora!', em, expira: new Date(+em + 7 * dia) }; const dm = { ...msg, canal: 'dm:colega_corretor', para: 'colega' }; const bolso = { imobiliariaId: 'casa', moedas: 400, em }; const conf = { imobiliariaId: 'casa', ligada: true };
+  const em = AGORA; const dia = 864e5; const aqui = { imobiliariaId: 'casa', nome: 'X', sala: 'churrasco', em }; const msg = { imobiliariaId: 'casa', canal: 'geral', de: 'corretor', nome: 'X', texto: 'Bora!', em, expira: new Date(+em + 7 * dia) }; const dm = { ...msg, canal: 'dm:colega_corretor', para: 'colega' }; const bolso = { imobiliariaId: 'casa', moedas: 400, em }; const conf = { imobiliariaId: 'casa', ligada: true };
   const troca = (uid, caminho, antes, depois) => ({ uid, op: 'update', caminho, antes, depois });
   CASOS.push(['A Sede', [
     ['diz onde está', criar('corretor', 'sedePresenca/corretor', aqui), true], ['diz onde OUTRO está', criar('corretor', 'sedePresenca/colega', aqui), false], ['pendente entra na cidade', criar('pendente', 'sedePresenca/pendente', aqui), false], ['anda', troca('corretor', 'sedePresenca/corretor', aqui, { ...aqui, sala: 'crm' }), true], ['vê quem tá online na casa', listar('corretor', 'sedePresenca', daCasa), true], ['outra imobiliária vê quem tá online', listar('donoB', 'sedePresenca', daCasa), false], ['sem login vê quem tá online', listar(N, 'sedePresenca', daCasa), false],

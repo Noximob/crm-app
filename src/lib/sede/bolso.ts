@@ -1,10 +1,14 @@
 /**
- * O BOLSO — o que é só do jogo: moedas, carteira de clientes, missões do dia, sequência, energia, roleta e lojinha.
+ * O BOLSO — o que é só do jogo: moedas, carteira de clientes, missões do dia, sequência, energia e lojinha.
  *
  * REGRA DE OURO: moeda NÃO é ponto. Ponto vem do CRM (lib/jogo.ts) e decide
- * ranking e prêmio. Moeda compra enfeite, vai pra roleta ou vira LEAD EXTRA, que só
- * abre depois de 10 contatos no dia. O lead normal do rodízio sai da energia, que
- * vem de ligar: quem zera as moedas na roleta continua recebendo lead igual.
+ * ranking e prêmio. Moeda compra enfeite ou vira LEAD EXTRA, que só abre depois de
+ * 10 contatos no dia. O lead normal do rodízio sai da energia, que vem de ligar.
+ *
+ * MOEDA SÓ SAI DE AÇÃO NO CRM (contato, visita marcada, cliente resolvido, lead pego,
+ * missão de contato). Andar, passear, ficar num lugar ou ficar online não pagam nada.
+ * Cada moeda entra com a fonte dela (`ganhar`): o extrato do dia (`ganhos`) e o total
+ * (`total`) dizem de onde veio cada uma. A tabela MOEDAS é a mesma que aparece no jogo.
  *
  * PRA MUDAR O RITMO DO JOGO: mexe só no bloco "OS NÚMEROS" e nas tabelas de missão
  * e de loja logo abaixo. Depois roda `node src/lib/__tests__/equilibrio.test.mjs --tabela`:
@@ -20,41 +24,46 @@ export const MOEDA_CONTATO = 2; export const CONTATOS_QUE_PAGAM = 30;
 /** Faixas da Sala de ligação: bateu no dia, ganha. Cada faixa paga melhor que a anterior. */
 export const FAIXAS_LIGACAO = [{ n: 10, moedas: 15 }, { n: 20, moedas: 35 }, { n: 30, moedas: 60 }];
 /** Visita marcada: além dos pontos, uma lenha na costela e isto no bolso */
-export const MOEDA_LENHA = 30;
+export const MOEDA_LENHA = 50;
 /** Quantos clientes da rua pagam moeda por dia (o resto entra na carteira do mesmo jeito) */
 export const CLIENTES_QUE_PAGAM = 12;
-/** Tempo de foco: sem teto, dava pra juntar moeda com o relógio rodando sozinho */
-export const MOEDA_FOCO = 10; export const FOCOS_QUE_PAGAM = 2;
-/** A cidade tem 79 moedas no chão, mas por dia só aparecem 4 trilhas de 6, cada dia num lugar */
-export const CHAO = { total: 79, trilhas: 4, porTrilha: 6 };
+/** Lead novo pego na praça (o do rodízio, que a energia libera): paga na hora */
+export const MOEDA_LEAD = 5; export const LEADS_QUE_PAGAM = 6;
 /** As três missões do dia */
 export const PREMIO_BAU = 40;
 /** Energia: cada contato enche 1, cada lead novo gasta 2. O dia começa com o bastante pra um lead. */
 export const ENERGIA_MAX = 6; export const ENERGIA_INICIO = 2; export const ENERGIA_LEAD = 2;
 /** Lead extra: custa moeda (preço na LOJA), só abre com 10 contatos no dia e no máximo 2 por dia. Sorte na roleta, sozinha, não compra lead. */
 export const LEAD_EXTRA = { minContatos: 10, porDia: 2 };
-/** A lambida da Nega: uma sorte que acontece no meio do dia. Pouca moeda e poucas vezes, pra não virar fonte de moeda.
+/** A lambida da Nega: uma sorte que acontece no meio do dia, só pra quem já fez `depoisDe` contatos. Pouca moeda e poucas vezes.
  *  (Número de teste: o Beto e o Renan calibram depois. Moeda continua sem virar ponto.) */
-export const SORTE_NEGA = { moedas: 5, porDia: 2 };
+export const SORTE_NEGA = { moedas: 5, porDia: 2, depoisDe: 3 };
+/** De onde vem moeda. É o extrato (ganhos/total) e a tabela que o jogo mostra em "Moedas". */
+export type Fonte = 'contato' | 'faixa' | 'lenha' | 'cliente' | 'lead' | 'missao' | 'bau' | 'nega';
+/** A tabela das moedas: o que fazer no CRM, quanto paga e a trava de cada uma */
+export const MOEDAS: { fonte: Fonte; acao: string; paga: string; trava: string }[] = [
+  { fonte: 'contato', acao: 'Contato registrado no CRM', paga: `${MOEDA_CONTATO} cada`, trava: `até ${CONTATOS_QUE_PAGAM} por dia, um por cliente` },
+  { fonte: 'faixa', acao: 'Bater 10, 20 e 30 contatos no dia', paga: FAIXAS_LIGACAO.map((f) => f.moedas).join(', '), trava: 'uma vez cada faixa' },
+  { fonte: 'lenha', acao: 'Visita ou reunião marcada', paga: String(MOEDA_LENHA), trava: 'remarcação não conta' },
+  { fonte: 'cliente', acao: 'Cliente da praça resolvido no CRM', paga: '6 a 50 (VIP vale o triplo)', trava: `até ${CLIENTES_QUE_PAGAM} por dia` },
+  { fonte: 'lead', acao: 'Lead novo pego na praça', paga: String(MOEDA_LEAD), trava: `até ${LEADS_QUE_PAGAM} por dia` },
+  { fonte: 'missao', acao: 'Missão do dia (as três são de contato)', paga: '25 a 50', trava: 'uma vez cada' },
+  { fonte: 'bau', acao: 'As três missões feitas', paga: String(PREMIO_BAU), trava: 'uma vez por dia' },
+  { fonte: 'nega', acao: 'Sorte da Nega', paga: String(SORTE_NEGA.moedas), trava: `depois de ${SORTE_NEGA.depoisDe} contatos, até ${SORTE_NEGA.porDia} por dia` },
+];
 /** Trava contra registro falso: de cada 10 minutos valem no máximo 8 contatos, e do mesmo cliente vale um por dia.
  *  Fica abaixo de LEAD_EXTRA.minContatos de propósito: despejar registro de uma vez não abre lead extra nem a primeira faixa. */
 export const RITMO = { contatos: 8, minutos: 10 };
-/** Roleta: oito fatias iguais, à vista de todo mundo. Na média devolve menos do que leva: é pra gastar moeda, não pra juntar.
- *  Só mexe em moeda do jogo, que ninguém compra com dinheiro. NUNCA ligar isto a ponto, prêmio, dinheiro ou ao rodízio de leads. */
-export const FATIAS = [0, 2, 0, 1, 0, 3, 0, 1]; export const APOSTAS = [5, 10, 20]; export const GIROS_DIA = 10;
 
 // ══ MISSÕES DO DIA ══════════════════════════════════════════════════════════
-export type Feito = 'cliente' | 'moeda' | 'papo' | 'chat' | 'sala' | 'gol' | 'carinho' | 'contato' | 'encontro' | 'giro' | 'foco' | 'lenha';
+/** O que a pessoa fez, contado no dia. Só contato, cliente, lenha e lead mexem em moeda; o resto é só conta. */
+export type Feito = 'cliente' | 'papo' | 'chat' | 'sala' | 'carinho' | 'contato' | 'encontro' | 'lenha' | 'lead';
 export interface MissaoDia { id: string; texto: string; feito: Feito; alvo: number; premio: number }
-/** A primeira é sempre trabalho, e dá pra fazer até com a carteira em dia (na rua, na ligação ou no CRM) */
+/** As três de cada dia são de contato, em degraus: dá pra fazer até com a carteira em dia, pela Ligação Ativa.
+ *  A terceira muda com o jeito de cada um. Nenhuma depende de ter cliente atrasado ou de marcar visita. */
 const POOL: MissaoDia[] = [
-  { id: 'contato5', texto: 'Atende 5 clientes', feito: 'contato', alvo: 5, premio: 25 },
-  { id: 'moeda15', texto: 'Junta 15 moedas na rua', feito: 'moeda', alvo: 15, premio: 10 },
-  { id: 'papo2', texto: 'Conversa com 2 colegas', feito: 'papo', alvo: 2, premio: 10 },
-  { id: 'chat1', texto: 'Manda um oi no chat', feito: 'chat', alvo: 1, premio: 5 },
-  { id: 'sala5', texto: 'Passa em 5 salas', feito: 'sala', alvo: 5, premio: 10 },
-  { id: 'gol1', texto: 'Faz um gol no campinho', feito: 'gol', alvo: 1, premio: 5 },
-  { id: 'carinho1', texto: 'Faz carinho na Nega', feito: 'carinho', alvo: 1, premio: 5 },
+  { id: 'contato5', texto: 'Faz 5 contatos', feito: 'contato', alvo: 5, premio: 25 },
+  { id: 'contato10', texto: 'Chega a 10 contatos', feito: 'contato', alvo: 10, premio: 35 },
 ];
 /** O que move cada um. A pessoa escolhe; ninguém precisa mostrar resultado de teste. */
 export type Estilo = 'competir' | 'aparecer' | 'ajudar' | 'acertar';
@@ -62,11 +71,11 @@ export const ESTILOS: { id: Estilo; nome: string; texto: string }[] = [
   { id: 'competir', nome: 'Competir', texto: 'Quero passar os outros' }, { id: 'aparecer', nome: 'Aparecer', texto: 'Gosto de gente e de palco' },
   { id: 'ajudar', nome: 'Ajudar', texto: 'Jogo pelo time' }, { id: 'acertar', nome: 'Acertar', texto: 'Quero tudo em ordem' },
 ];
-const DO_ESTILO: Record<Estilo, MissaoDia[]> = {
-  competir: [{ id: 'e-contato10', texto: 'Chega a 10 contatos', feito: 'contato', alvo: 10, premio: 35 }, { id: 'e-gol3', texto: 'Faz 3 gols no campinho', feito: 'gol', alvo: 3, premio: 15 }],
-  aparecer: [{ id: 'e-papo3', texto: 'Dá um oi pra 3 colegas', feito: 'papo', alvo: 3, premio: 15 }, { id: 'e-chat3', texto: 'Anima a conversa: 3 mensagens', feito: 'chat', alvo: 3, premio: 15 }],
-  ajudar: [{ id: 'e-costela8', texto: 'Faz 8 contatos pela costela da casa', feito: 'contato', alvo: 8, premio: 30 }, { id: 'e-papo2', texto: 'Pergunta pra 2 colegas se precisam de ajuda', feito: 'papo', alvo: 2, premio: 15 }],
-  acertar: [{ id: 'e-foco1', texto: 'Faz um tempo de foco no coworking', feito: 'foco', alvo: 1, premio: 15 }, { id: 'e-contato8', texto: 'Registra 8 contatos', feito: 'contato', alvo: 8, premio: 30 }],
+const DO_ESTILO: Record<Estilo, MissaoDia> = {
+  competir: { id: 'e-contato15', texto: 'Chega a 15 contatos e passa a turma', feito: 'contato', alvo: 15, premio: 50 },
+  aparecer: { id: 'e-contato12', texto: 'Chega a 12 contatos: quem liga aparece', feito: 'contato', alvo: 12, premio: 45 },
+  ajudar: { id: 'e-costela12', texto: 'Faz 12 contatos pela costela da casa', feito: 'contato', alvo: 12, premio: 45 },
+  acertar: { id: 'e-registra12', texto: 'Registra 12 contatos, um por cliente', feito: 'contato', alvo: 12, premio: 45 },
 };
 
 // ══ LOJA ════════════════════════════════════════════════════════════════════
@@ -100,39 +109,46 @@ export interface Bolso {
   comprados: string[]; usando: { rastro?: string; patinete?: string; pet?: boolean };
   sequencia: number; ultimoDia: string; estilo: Estilo;
   /** contadores do dia (zeram quando vira o dia). `chao` = moedas do chão que não estão lá: as que não saíram hoje e as já pegas */
-  hoje: Partial<Record<Feito | 'leadsExtra' | 'nega', number>>; pagas: string[]; bau: boolean; chao: number[];
+  hoje: Partial<Record<Feito | 'leadsExtra' | 'nega', number>>; pagas: string[]; bau: boolean;
+  /** de onde veio cada moeda: `ganhos` é o extrato de hoje, `total` desde o começo */
+  ganhos: Partial<Record<Fonte, number>>; total: Partial<Record<Fonte, number>>;
 }
-export const bolsoVazio = (): Bolso => ({ moedas: 0, carteira: {}, comprados: [], usando: {}, sequencia: 0, ultimoDia: '', estilo: 'competir', hoje: {}, pagas: [], bau: false, chao: [] });
+export const bolsoVazio = (): Bolso => ({ moedas: 0, carteira: {}, comprados: [], usando: {}, sequencia: 0, ultimoDia: '', estilo: 'competir', hoje: {}, pagas: [], bau: false, ganhos: {}, total: {} });
 
-const sorteDoDia = (dia: string) => dia.split('-').reduce((s, p) => s * 37 + Number(p), 7);
-/** Três por dia: uma de trabalho, uma igual pra casa toda e uma do jeito da pessoa */
-export function missoesDoDia(dia: string, estilo: Estilo = 'competir'): MissaoDia[] {
-  const n = sorteDoDia(dia); const resto = POOL.slice(1); const casa = resto[n % resto.length]; const minhas = DO_ESTILO[estilo].filter((m) => m.feito !== casa.feito);
-  return [POOL[0], casa, minhas[n % minhas.length]];
+/** Três por dia, todas de contato: 5, 10 e a do jeito da pessoa */
+export function missoesDoDia(_dia: string, estilo: Estilo = 'competir'): MissaoDia[] { return [POOL[0], POOL[1], DO_ESTILO[estilo] || DO_ESTILO.competir]; }
+
+/** Põe moeda no bolso dizendo de onde veio. É a única porta de entrada de moeda. */
+export function ganhar(b: Bolso, fonte: Fonte, n: number): Bolso {
+  if (!(n > 0)) return b; return { ...b, moedas: b.moedas + n, ganhos: { ...b.ganhos, [fonte]: (b.ganhos[fonte] || 0) + n }, total: { ...b.total, [fonte]: (b.total[fonte] || 0) + n } };
 }
-/** Quais moedas do chão NÃO aparecem neste dia. As que aparecem são trilhas inteiras, iguais pra casa toda. */
-export function chaoFora(dia: string): number[] {
-  const trechos = Math.floor(CHAO.total / CHAO.porTrilha); const abertos = new Set<number>(); let n = sorteDoDia(dia);
-  while (abertos.size < Math.min(CHAO.trilhas, trechos)) { n = (Math.imul(n, 1103515245) + 12345) >>> 0; abertos.add((n >>> 8) % trechos); }
-  return Array.from({ length: CHAO.total }, (_, i) => i).filter((i) => !abertos.has(Math.floor(i / CHAO.porTrilha)));
-}
+/** O extrato: quanto entrou de cada fonte (hoje ou no total), na ordem da tabela, sem as zeradas */
+export const extrato = (g: Partial<Record<Fonte, number>>) => MOEDAS.filter((m) => (g[m.fonte] || 0) > 0).map((m) => ({ ...m, n: g[m.fonte] || 0 }));
 
 const util = (d: Date) => d.getDay() !== 0 && d.getDay() !== 6; const de = (s: string) => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
 /** Vira o dia: zera os contadores e conta a sequência. Fim de semana não quebra. Moeda e item comprado ninguém perde. */
 export function abrirDia(b: Bolso, dia: string): Bolso {
   if (b.ultimoDia === dia) return b; let quebrou = !b.ultimoDia;
   if (b.ultimoDia) for (const d = de(b.ultimoDia), fim = de(dia); ;) { d.setDate(d.getDate() + 1); if (d >= fim) break; if (util(d)) { quebrou = true; break; } }
-  return { ...b, ultimoDia: dia, sequencia: quebrou ? 1 : b.sequencia + 1, hoje: {}, pagas: [], bau: false, chao: chaoFora(dia) };
+  return { ...b, ultimoDia: dia, sequencia: quebrou ? 1 : b.sequencia + 1, hoje: {}, pagas: [], bau: false, ganhos: {} };
 }
 export interface Efeito { bolso: Bolso; prontas: MissaoDia[]; bau: boolean }
-/** Conta uma coisa feita. Moeda do chão e visita marcada pagam na hora; missão paga quando fecha, uma vez só. */
+/** Conta uma coisa feita. Visita marcada paga na hora; missão paga quando fecha, uma vez só; as três abrem o baú. */
 export function fazer(b: Bolso, feito: Feito, n = 1): Efeito {
   const hoje = { ...b.hoje, [feito]: (b.hoje[feito] || 0) + n }; const ms = missoesDoDia(b.ultimoDia, b.estilo); const prontas = ms.filter((m) => !b.pagas.includes(m.id) && (hoje[m.feito] || 0) >= m.alvo);
-  const pagas = [...b.pagas, ...prontas.map((m) => m.id)]; const bau = !b.bau && ms.every((m) => pagas.includes(m.id)); const direto = feito === 'moeda' ? n : feito === 'lenha' ? n * MOEDA_LENHA : 0;
-  return { bolso: { ...b, hoje, pagas, bau: b.bau || bau, moedas: b.moedas + direto + prontas.reduce((s, m) => s + m.premio, 0) + (bau ? PREMIO_BAU : 0) }, prontas, bau };
+  const pagas = [...b.pagas, ...prontas.map((m) => m.id)]; const bau = !b.bau && ms.every((m) => pagas.includes(m.id));
+  let r: Bolso = { ...b, hoje, pagas, bau: b.bau || bau }; if (feito === 'lenha') r = ganhar(r, 'lenha', n * MOEDA_LENHA); r = ganhar(r, 'missao', prontas.reduce((s, m) => s + m.premio, 0)); if (bau) r = ganhar(r, 'bau', PREMIO_BAU);
+  return { bolso: r, prontas, bau };
 }
 /** Fechou com um cliente da rua: entra na carteira e paga (VIP vale o triplo). Chamar ANTES de fazer(b, 'cliente'). */
-export function guardarCliente(b: Bolso, e: Perfil, vip: boolean, moedas: number): Bolso { const k = vip ? `${e}+` : e; const paga = (b.hoje.cliente || 0) < CLIENTES_QUE_PAGAM; return { ...b, carteira: { ...b.carteira, [k]: (b.carteira[k] || 0) + 1 }, moedas: b.moedas + (paga ? moedas * (vip ? 3 : 1) : 0) }; }
+export function guardarCliente(b: Bolso, e: Perfil, vip: boolean, moedas: number): Bolso { const k = vip ? `${e}+` : e; const paga = (b.hoje.cliente || 0) < CLIENTES_QUE_PAGAM; return ganhar({ ...b, carteira: { ...b.carteira, [k]: (b.carteira[k] || 0) + 1 } }, 'cliente', paga ? moedas * (vip ? 3 : 1) : 0); }
+/** Lead pego na praça: paga na hora, até LEADS_QUE_PAGAM por dia. Conta 'lead' no dia (chamar no lugar de fazer(b, 'lead')). */
+export function pagarLead(b: Bolso): Bolso { const n = b.hoje.lead || 0; const r = { ...b, hoje: { ...b.hoje, lead: n + 1 } }; return n < LEADS_QUE_PAGAM ? ganhar(r, 'lead', MOEDA_LEAD) : r; }
+/** Contatos do dia indo de `antes` pra `depois`: o fixo de cada um vai pra 'contato' e as faixas que cruzou pra 'faixa' */
+export function pagarContatos(b: Bolso, antes: number, depois: number): Bolso {
+  const fixo = Math.max(0, Math.min(depois, CONTATOS_QUE_PAGAM) - Math.min(antes, CONTATOS_QUE_PAGAM)) * MOEDA_CONTATO; const faixa = FAIXAS_LIGACAO.reduce((s, f) => s + (antes < f.n && depois >= f.n ? f.moedas : 0), 0);
+  return ganhar(ganhar(b, 'contato', fixo), 'faixa', faixa);
+}
 
 // ── Ligação ─────────────────────────────────────────────────────────────────
 export const faixaDe = (antes: number, depois: number) => FAIXAS_LIGACAO.find((f) => antes < f.n && depois >= f.n) || null;
@@ -157,19 +173,8 @@ export const energiaDe = (contatosHoje: number, leadsHoje: number, extras = 0) =
  *  Sem isto, quem não liga pra ninguém levava um lead por dia só por aparecer. */
 export const energiaCom = (contatosHoje: number, leadsHoje: number, leadsSemContato: number, extras = 0) => Math.max(0, energiaDe(contatosHoje, leadsHoje, extras) - leadsSemContato * ENERGIA_LEAD);
 
-/** Foco terminado: quanto paga agora. Chamar ANTES de fazer(b, 'foco'). */
-export const moedasDeFoco = (b: Bolso) => ((b.hoje.foco || 0) < FOCOS_QUE_PAGAM ? MOEDA_FOCO : 0);
-
-// ── Roleta: só moeda do jogo ────────────────────────────────────────────────
-export interface Giro { fatia: number; vezes: number; ganho: number; bolso: Bolso }
-export function girar(b: Bolso, aposta: number, sorte: number): Giro | null {
-  if (!APOSTAS.includes(aposta) || b.moedas < aposta || (b.hoje.giro || 0) >= GIROS_DIA) return null;
-  const fatia = Math.min(FATIAS.length - 1, Math.floor(sorte * FATIAS.length)); const vezes = FATIAS[fatia]; const ganho = aposta * vezes;
-  return { fatia, vezes, ganho, bolso: { ...b, moedas: b.moedas - aposta + ganho, hoje: { ...b.hoje, giro: (b.hoje.giro || 0) + 1 } } };
-}
-
-/** A Nega lambeu: paga a sorte se ainda tem hoje. Sem sorte sobrando, devolve null. */
-export function sorteDaNega(b: Bolso): Bolso | null { const n = b.hoje.nega || 0; if (n >= SORTE_NEGA.porDia) return null; return { ...b, moedas: b.moedas + SORTE_NEGA.moedas, hoje: { ...b.hoje, nega: n + 1 } }; }
+/** A Nega lambeu: paga a sorte se a pessoa já trabalhou hoje (SORTE_NEGA.depoisDe contatos) e ainda tem sorte sobrando. Senão, null. */
+export function sorteDaNega(b: Bolso, contatosHoje: number): Bolso | null { const n = b.hoje.nega || 0; if (n >= SORTE_NEGA.porDia || contatosHoje < SORTE_NEGA.depoisDe) return null; return ganhar({ ...b, hoje: { ...b.hoje, nega: n + 1 } }, 'nega', SORTE_NEGA.moedas); }
 export function comprar(b: Bolso, id: string): Bolso | null { const p = LOJA.find((x) => x.id === id); if (!p || p.tipo === 'lead' || b.comprados.includes(id) || b.moedas < p.preco) return null; return { ...b, moedas: b.moedas - p.preco, comprados: [...b.comprados, id] }; }
 
 const falta = (n: number, um: string, varios: string) => (n === 1 ? `Falta 1 ${um}` : `Faltam ${n} ${varios}`);
@@ -185,7 +190,9 @@ export function comprarLead(b: Bolso, contatosHoje: number, leadsHoje?: number):
 }
 
 /** O que vem do banco ou do navegador pode estar velho: completa o que falta e joga fora o que não presta */
+const FONTES = new Set<string>(['contato', 'faixa', 'lenha', 'cliente', 'lead', 'missao', 'bau', 'nega']);
+const fontes = (x: unknown): Partial<Record<Fonte, number>> => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([k, n]) => FONTES.has(k) && Number.isFinite(Number(n)) && Number(n) > 0).map(([k, n]) => [k, Math.floor(Number(n))]));
 export function bolsoValido(x: unknown): Bolso {
   const v = (x && typeof x === 'object' ? x : {}) as Partial<Bolso>; const b = bolsoVazio(); const num = (n: unknown) => (Number.isFinite(Number(n)) ? Math.max(0, Math.floor(Number(n))) : 0); const txt = (l: unknown) => (Array.isArray(l) ? l.filter((s): s is string => typeof s === 'string') : []);
-  return { moedas: num(v.moedas), carteira: Object.fromEntries(Object.entries(v.carteira || {}).map(([k, n]) => [k, num(n)]).filter(([, n]) => n)), comprados: txt(v.comprados).filter((i) => LOJA.some((p) => p.id === i && p.tipo !== 'lead')), usando: v.usando && typeof v.usando === 'object' ? v.usando : {}, sequencia: num(v.sequencia), estilo: ESTILOS.some((e) => e.id === v.estilo) ? (v.estilo as Estilo) : b.estilo, ultimoDia: /^\d{4}-\d{2}-\d{2}$/.test(String(v.ultimoDia)) ? String(v.ultimoDia) : b.ultimoDia, hoje: Object.fromEntries(Object.entries(v.hoje && typeof v.hoje === 'object' ? v.hoje : {}).map(([k, n]) => [k, num(n)]).filter(([, n]) => n)), pagas: txt(v.pagas), bau: !!v.bau, chao: Array.isArray(v.chao) ? v.chao.filter((n) => Number.isInteger(n)) : [] };
+  return { moedas: num(v.moedas), carteira: Object.fromEntries(Object.entries(v.carteira || {}).map(([k, n]) => [k, num(n)]).filter(([, n]) => n)), comprados: txt(v.comprados).filter((i) => LOJA.some((p) => p.id === i && p.tipo !== 'lead')), usando: v.usando && typeof v.usando === 'object' ? v.usando : {}, sequencia: num(v.sequencia), estilo: ESTILOS.some((e) => e.id === v.estilo) ? (v.estilo as Estilo) : b.estilo, ultimoDia: /^\d{4}-\d{2}-\d{2}$/.test(String(v.ultimoDia)) ? String(v.ultimoDia) : b.ultimoDia, hoje: Object.fromEntries(Object.entries(v.hoje && typeof v.hoje === 'object' ? v.hoje : {}).map(([k, n]) => [k, num(n)]).filter(([, n]) => n)), pagas: txt(v.pagas), bau: !!v.bau, ganhos: fontes(v.ganhos), total: fontes(v.total) };
 }

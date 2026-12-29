@@ -76,6 +76,13 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
   c.postes = [[-22, -4.6], [-9, -4.6], [9, -4.6], [21, -4.6], [-22.4, 5.7], [-9.2, 5.7], [9.2, 5.7], [21.4, 5.7], [-23.2, 28.4], [-9.8, 28.4], [5.6, 28.4], [30.8, 28.4], [-21.4, 45.9], [-4.4, 45.9], [10.1, 45.9], [21.4, 45.9], [33, 45.9], [-10.2, 39.4], [4.6, 39.2]];
   c.postes.forEach(([x, z]) => { ob.cil('#2b2f36', x, 0, z, 0.16, 0.07); ob.cil('#2b2f36', x, 0, z, 0.055, 3.7, { solido: true }); ob.cx('#2b2f36', x + 0.3, 3.6, z, 0.74, 0.07, 0.13, { dura: true }); ob.cx('#fff3d6', x + 0.46, 3.565, z, 0.38, 0.03, 0.09, { brilho: 2.0, dura: true }); });
   const banco = (x: number, z: number, g: number) => { ob.cx('#c98650', x, 0.42, z, 1.9, 0.1, 0.55, { giro: g }); ob.cx('#c98650', x - Math.sin(g) * 0.27, 0.62, z - Math.cos(g) * 0.27, 1.9, 0.42, 0.09, { giro: g }); for (const s of [-1, 1]) ob.cx('#3b2f55', x + Math.cos(g) * 0.75 * s, 0, z - Math.sin(g) * 0.75 * s, 0.12, 0.44, 0.45, { giro: g }); ob.bloquear(x, z, Math.abs(Math.cos(g)) * 1.9 + Math.abs(Math.sin(g)) * 0.6, Math.abs(Math.sin(g)) * 1.9 + Math.abs(Math.cos(g)) * 0.6); for (const s of [-1, 1]) ob.sentavel(x + Math.cos(g) * 0.46 * s, z - Math.sin(g) * 0.46 * s, g); };
+  // ── a praça: onde ficava a rua da convivência. Árvore, banco, canteiro e um chafariz no meio ──
+  {
+    const cz = 49.7; ob.cil('#e9e4da', -1, 0, cz, 2.25, 0.45, { solido: true }); ob.cil('#7fd0f2', -1, 0.4, cz, 1.98, 0.06, { liso: true, brilho: 0.12 }); ob.cil('#e9e4da', -1, 0, cz, 0.3, 1.3); ob.cil('#e9e4da', -1, 1.22, cz, 0.82, 0.14); ob.cil('#7fd0f2', -1, 1.34, cz, 0.7, 0.04, { liso: true, brilho: 0.15 }); ob.bola('#bfe9fb', -1, 1.55, cz, 0.22, 0.34, 0.22, { brilho: 0.2 });
+    for (const [x, z] of [[-30, 47.4], [-21, 52.2], [-13, 47.4], [10, 52.2], [18, 47.4], [27, 52.2]] as [number, number][]) { ob.cx('#8a6248', x, 0.02, z, 3.2, 0.32, 1.5); for (let k = 0; k < 9; k++) ob.bola(['#ff7aa8', '#ffd04a', '#fff6ea', '#b48cff'][k % 4], x - 1.3 + (k % 5) * 0.65, 0.46, z - 0.35 + Math.floor(k / 5) * 0.7, 0.26, 0.2, 0.26); ob.bloquear(x, z, 3.2, 1.5); }
+    for (const [x, z, t] of [[-34, 50.5, 0.95], [-25.5, 47.2, 1.05], [-17, 52.4, 1], [-7.5, 47.1, 0.9], [5.5, 47.1, 0.95], [14, 52.4, 1.05], [22.5, 47.2, 1], [31.5, 50.5, 0.9]] as [number, number, number][]) ob.arvore(x, z, t, ['#6fa05a', '#5f9a55', '#7fb068'][Math.round(x) & 1 ? 1 : 0]);
+    banco(-6.2, 52.6, Math.PI); banco(4.2, 52.6, Math.PI); banco(-6.2, 46.8, 0); banco(4.2, 46.8, 0); banco(-28, 52.6, Math.PI); banco(24.6, 46.8, 0);
+  }
   banco(-19, 12.6, Math.PI); banco(-3, 12.9, Math.PI); banco(24.6, 12.9, Math.PI); banco(-26, -4.6, Math.PI); banco(1.2, 28.5, Math.PI); banco(-26, 22.4, 0); banco(-27, 42.2, 0); banco(15.6, 42.2, 0); banco(29, 42.2, 0);
 
   // ── praia ──

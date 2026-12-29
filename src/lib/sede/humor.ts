@@ -7,7 +7,7 @@
  *  - curta, seca, sem ponto de exclamação; quem fala não sabe que é engraçado;
  *  - aparece pouco (INTERVALO) e dá pra desligar no celular, em Ajustes.
  */
-export type Gatilho = 'perdeu' | 'ganhou' | 'vendeu' | 'marcou' | 'mao' | 'dez' | 'limpo' | 'academia' | 'cozinha' | 'coworking' | 'reuniao' | 'churrasco' | 'praia' | 'parado';
+export type Gatilho = 'perdeu' | 'ganhou' | 'vendeu' | 'marcou' | 'mao' | 'dez' | 'limpo' | 'churrasco' | 'praia' | 'parado';
 export const FRASES: Record<Gatilho, string[]> = {
   perdeu: ['Eu tinha um método.', 'Não perdi. Investi em aprendizado.', 'Agora eu sei que não funciona. Isso também é resultado.'],
   ganhou: ['Eu nunca duvidei. Quem viu as outras vezes não precisa comentar.', 'Vou guardar com responsabilidade. Quanto custa a cartola mesmo?'],
@@ -16,11 +16,7 @@ export const FRASES: Record<Gatilho, string[]> = {
   mao: ['Eu fui de aperto, ele foi de soquinho. Ninguém saiu bem dessa.', 'Foi um cumprimento. Tecnicamente.'],
   dez: ['Dez ligações. Uma era engano. A gente conversou bastante.', 'Dez contatos. Minha mãe não conta, mas atendeu.'],
   limpo: ['Zero atrasado. Tirei print. Vai pra moldura.', 'Não tem mais nada em vermelho. Eu não sei o que fazer com as mãos.'],
-  academia: ['Eu avisei que tava na academia. Ninguém perguntou fazendo o quê.', 'Hoje foi perna. Amanhã eu atendo sentado.'],
-  cozinha: ['Vim buscar uma água. Faz quarenta minutos.', 'Aqui ninguém fala de trabalho. A gente fala do micro-ondas.'],
-  coworking: ['O fone não tá tocando nada. É uma placa de agora não.', 'Tô com doze abas abertas. Uma é trabalho. É a do meio.'],
-  reuniao: ['Essa reunião podia ser uma mensagem. A mensagem podia ser um ok.', 'A gente marcou uma reunião pra decidir o horário da reunião.'],
-  churrasco: ['Perguntei quem cuidava da carne. Quatro responderam. Aí começou o problema.', 'Falaram que era só uma passadinha. Já escureceu.'],
+  churrasco: ['Perguntei quem cuidava da carne. Quatro responderam. Aí começou o problema.', 'Falaram que era só uma passadinha. Já escureceu.', 'Vim buscar uma água. Faz quarenta minutos.'],
   praia: ['Ligação na orla sai mais calma. E com vento. Bastante vento.', 'Tô trabalhando. O mar é que tá passando.'],
   parado: ['Não tô parado. Tô deixando o mercado vir até mim.', 'A porta da Janete tá sempre aberta. Ela não tem porta.'],
 };

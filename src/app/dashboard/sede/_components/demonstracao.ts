@@ -5,7 +5,7 @@ import { SALAS } from '@/lib/sede/salas';
 
 export const DEMONSTRACAO: DadosSede = {
   eu: 'eu', nome: 'Visitante', pontos: 84, pontosTemporada: 260, vendas: 7, metaVendas: 15, marcadas: 6,
-  dia: { atrasadas: 3, marquei: 0 }, colegas: COLEGAS_DEMO, pode: SALAS.map((s) => s.id),
+  dia: { atrasadas: 3, marquei: 0, hoje: [{ nome: 'Gustavo', hora: '16h' }], propostas: 1 }, colegas: COLEGAS_DEMO, pode: SALAS.map((s) => s.id),
   // os prédios da casa, sem número de venda (isso mora no banco). Os pontos de verdade se põem nos Ajustes da Sede.
   regiao: { cidade: 'Penha', placas: ['Balneário Piçarras', 'Barra Velha'], predios: [
     { nome: 'Ayra', vendidas: 0, total: 0, progresso: 0.3 }, { nome: 'Feel Beach and Park', vendidas: 0, total: 0, progresso: 0.6 },

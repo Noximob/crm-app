@@ -33,7 +33,7 @@ import { FICHAS, fichaDe, type Solto } from './rua';
 import { lugarDosPredios, placaDoPredio, type Regiao } from './regiao';
 import type { Estilo } from './bolso';
 import { JEITO } from './jeitos';
-import { CAMPINHO, JANETE, MUNDO, PREDIO, FOGO, REDES, SALAS, VISUAL_JANETE, salaDe, visualDe, type AlvoId, type PontoId, type Pose, type SalaId, type Visual } from './salas';
+import { CAMPINHO, FUMODROMO, JANETE, MUNDO, PREDIO, FOGO, REDES, SALAS, VISUAL_JANETE, salaDe, visualDe, type AlvoId, type PontoId, type Pose, type SalaId, type Visual } from './salas';
 import { limparTexturas } from './texturas';
 import { montarTerreno, passoTerreno, type Terreno } from './terreno';
 
@@ -73,8 +73,6 @@ export interface OpcoesMundo {
   podeSorteNega?: () => boolean; aoSorteNega?: () => void;
   /** entrou numa sala (ou saiu pra rua) */
   aoSala?: (s: SalaId | null) => void;
-  /** passou por cima da moeda número i */
-  aoMoeda?: (i: number) => void;
   /** começou a andar pra (x, z), ou parou lá: é o que os outros precisam saber */
   aoAndar?: (x: number, z: number) => void;
   /** sentou (ou deitou na rede) num lugar; null = levantou */
@@ -132,6 +130,10 @@ export class Mundo {
   private assentos: Assento[] = []; private noAssento: number | null = null; private indoSentar: number | null = null;
   /** velocidade de agora: arranca e freia macio */
   private velAgora = 0; private dirAnda = { x: 0, z: 1 };
+  /** onde a pessoa pegou a cerveja (ou o cigarro): andou pra longe, larga */
+  private itemDe: { x: number; z: number } | null = null; private tragava = false;
+  /** os avisos em cima das salas (atrasados no CRM, visita de hoje na agenda) */
+  private selosEl = new Map<SalaId, { el: HTMLDivElement; p: THREE.Vector3 }>();
   /** o "E" que aparece em cima do que dá pra usar */
   private dicaEl!: HTMLButtonElement; private anelPerto!: THREE.Mesh;
   /** Sombra. No nível 0 tudo projeta sombra a cada quadro. Nos outros, a sombra da cidade parada só é refeita
@@ -141,8 +143,8 @@ export class Mundo {
   private negaEl: HTMLDivElement | null = null; private proxSorte = 25; private veu: HTMLDivElement | null = null; private cortarCamera = false;
   private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Object3D[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0, corre: false, deita: 0, proxCorrida: 35, lambe: 0, indoLamber: false, tombo: 0, miolo: new THREE.Group(), lingua: null as THREE.Object3D | null, zz: 0 };
   private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = ''; private bolaV = new V3(); private golT = 0;
-  private rua = new Map<string, NaRua>(); private fogo: FogoDeChao; private fogoEl: HTMLDivElement; private moedaPos: Ponto[] = []; private moedaMalha!: THREE.InstancedMesh; private moedaFora = new Set<number>();
-  private aperto: { id: string; t: number; fim: () => void } | null = null; private seguePet = false; private giro: { t: number; de: number; volta: number; fim: () => void } | null = null; private grupoIlhas = new THREE.Group(); private poste: THREE.Group | null = null; private placasIlha: { el: HTMLDivElement; p: THREE.Vector3 }[] = []; private publicado = { x: 0, z: 0, t: 0, anda: false };
+  private rua = new Map<string, NaRua>(); private fogo: FogoDeChao; private fogoEl: HTMLDivElement;
+  private aperto: { id: string; t: number; fim: () => void } | null = null; private seguePet = false; private grupoIlhas = new THREE.Group(); private poste: THREE.Group | null = null; private placasIlha: { el: HTMLDivElement; p: THREE.Vector3 }[] = []; private publicado = { x: 0, z: 0, t: 0, anda: false };
 
   private hemi = new THREE.HemisphereLight(); private sol = new THREE.DirectionalLight(); private luzes: { l: THREE.PointLight; alvo: SalaId | null; f: number }[] = [];
   private andares: THREE.Group[] = []; private lead: { g: THREE.Group; feixe: THREE.Mesh; y: number; x: number; z: number } | null = null; private lugarLead = 0;
@@ -179,7 +181,7 @@ export class Mundo {
     const pode = new Set(op.pode || SALAS.map((s) => s.id));
     this.alvos = [{ id: 'janete' as PontoId, x: JANETE.ponto[0], z: JANETE.ponto[1], cor: JANETE.cor, giro: Math.PI, pose: 'pe' as Pose, raio: 1.6 }, ...SALAS.filter((s) => pode.has(s.id)).map((s) => ({ id: s.id as PontoId, x: s.ponto[0], z: s.ponto[1], cor: s.cor, giro: s.giro, pose: s.pose || 'pe', raio: 1.55 }))];
     this.placas2D = SALAS.map((s) => { const el = document.createElement('div'); el.className = 'sd-placa'; el.textContent = s.nome; el.style.borderColor = s.cor; el.style.display = 'none'; this.camadaTexto.appendChild(el); return { el, p: new V3(s.id === 'captacao' ? s.x + 2.1 : s.x, s.aberta ? 3.9 : 3.2, s.id === 'captacao' ? s.z + 1.5 : s.z - s.d / 2) }; });
-    this.cena.add(this.grupoIlhas); this.montarSinais(); this.montarCao(); this.montarMoedas(); this.montarSombrinhas();
+    this.cena.add(this.grupoIlhas); this.montarSinais(); this.montarCao(); this.montarSombrinhas();
     this.fogo = new FogoDeChao(this.ob); this.fogo.raiz.position.set(FOGO.x, 0, FOGO.z); this.cena.add(this.fogo.raiz); this.fogoEl = document.createElement('div'); this.fogoEl.className = 'sd-chefe'; this.fogoEl.innerHTML = '<b></b><span><i></i></span>'; this.camadaTexto.appendChild(this.fogoEl);
 
     this.janete = new Boneco(this.ob, VISUAL_JANETE, 1.04); this.janete.raiz.position.set(JANETE.x, 0.06, JANETE.z); this.cena.add(this.janete.raiz); this.rotular(this.janete, `${JANETE.nome}, gerente`, 'sd-janete');
@@ -237,12 +239,6 @@ export class Mundo {
     pelar(c.raiz, [k, c.cabeca, c.rabo, ...c.pernas, c.lingua], materialDeGente(this.ob), (q) => { const mt = q.material as THREE.MeshStandardMaterial; return mt.emissiveIntensity > 0 ? null : mt.color.clone(); }, !this.op.leve, new THREE.Sphere(new THREE.Vector3(0, 0.45, 0), 0.95));
     c.raiz.scale.setScalar(1.3); this.cena.add(c.raiz);
     const nome = document.createElement('div'); nome.className = 'sd-nome sd-nega'; nome.textContent = 'Nega'; this.camadaTexto.appendChild(nome); this.negaEl = nome;
-  }
-  /** Moedas no chão */
-  private montarMoedas() {
-    const p: Ponto[] = []; const fio = (x0: number, z0: number, x1: number, z1: number, n: number) => { for (let i = 0; i < n; i++) p.push([x0 + ((x1 - x0) * i) / (n - 1), z0 + ((z1 - z0) * i) / (n - 1)]); };
-    fio(-20.5, 11.4, -11.5, 11.4, 6); fio(6.4, 8.4, 13, 8.4, 5); fio(-34, 7.4, -26, 7.4, 5); fio(23, 11, 33, 11, 6); fio(-22, -8.8, -8, -8.8, 7); fio(9, -8.9, 26, -8.9, 8); fio(-21.7, 14, -23.4, 21, 4); fio(4.8, 14.5, 4.8, 21, 4); fio(-26, 27.2, -14, 27.2, 6); fio(14, 27.4, 26, 27.4, 6); fio(39, -3, 40, 9, 6); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; p.push([Math.cos(a) * 3.1, 9.3 + Math.sin(a) * 2.7]); } fio(39.4, 31, 43, 38, 5);
-    this.moedaPos = p.filter(([x, z]) => !this.grade.bate(x, z, 0.3)); const g = new THREE.CylinderGeometry(0.27, 0.27, 0.08, 20); g.rotateX(Math.PI / 2); this.moedaMalha = new THREE.InstancedMesh(g, this.ob.mat('#f4b62c', 0.4, true), this.moedaPos.length); this.moedaMalha.castShadow = !this.op.leve; this.moedaMalha.frustumCulled = false; this.cena.add(this.moedaMalha);
   }
   private montarFiltros() {
     const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -353,6 +349,26 @@ export class Mundo {
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, x, z); this.usarAoChegar = null;
     if (this.caminho.length) { this.indoSentar = i; this.marcar(a.x, a.z); } else if (Math.hypot(a.x - this.pos.x, a.z - this.pos.z) < 4) this.sentarJa(i);
   }
+  // ── a resenha: cerveja, cigarro lá fora e a espreguiçadeira ──
+  /** Pega (ou larga) alguma coisa na mão: a cerveja da churrasqueira ou o cigarro lá fora. Andar pra longe larga. */
+  segurar(c: 'cerveja' | 'cigarro' | null) { this.eu.segurar(c); this.itemDe = c ? { x: this.pos.x, z: this.pos.z } : null; }
+  /** Vai até o canto do cigarro, do lado de fora, e acende */
+  fumar() { this.levantar(); const [x, z] = this.livrePerto(FUMODROMO.x + 0.2, FUMODROMO.z + 0.15); this.caminho = this.grade.rota(this.pos.x, this.pos.z, x, z); this.usarAoChegar = null; this.marcar(x, z); const acende = () => { this.rumo = 0; this.segurar('cigarro'); }; if (this.caminho.length) this.aoParar = acende; else acende(); }
+  /** Deita na espreguiçadeira (ou rede) livre mais perto de (x, z) */
+  deitarPerto(x: number, z: number) { let melhor = -1; let d0 = 30; this.assentos.forEach((a, i) => { const d = Math.hypot(a.x - x, a.z - z); if (a.pose === 'dorme' && d < d0 && this.assentoLivre(i)) { d0 = d; melhor = i; } }); if (melhor >= 0) this.sentar(melhor); }
+  // ── o que o CRM tem pra contar em cada lugar ──
+  /** Avisos em cima das salas: vermelho é atraso (ou negociação parada); escuro é informação (visita de hoje, contatos do dia) */
+  selos(lista: { sala: SalaId; texto: string; alerta: boolean }[]) {
+    const ids = new Set(lista.map((l) => l.sala)); this.selosEl.forEach((v, id) => { if (!ids.has(id)) { v.el.remove(); this.selosEl.delete(id); } });
+    for (const l of lista) {
+      let v = this.selosEl.get(l.sala); const s = salaDe(l.sala);
+      if (!v) { const el = document.createElement('div'); el.className = 'sd-selo'; this.camadaTexto.appendChild(el); v = { el, p: new V3(s.ponto[0], 3.9, s.ponto[1] - 1.8) }; this.selosEl.set(l.sala, v); }
+      if (v.el.textContent !== l.texto) v.el.textContent = l.texto; v.el.classList.toggle('alerta', l.alerta);
+    }
+  }
+  /** O que o GPS do canto mostra: os clientes da praça (na cor do que precisam) e o alvo de agora */
+  clientesNoMapa() { return Array.from(this.rua.values()).filter((v) => !v.preso).map((v) => ({ x: v.pos.x, z: v.pos.z, cor: fichaDe(v.s.perfil).cor })); }
+  alvoNoMapa(): { x: number; z: number } | null { const l = this.lead; if (l && l.y < 2) return { x: l.x, z: l.z }; return this.objetivo ? this.ondeFica(this.objetivo) : null; }
   /** O lugar livre de sentar mais perto da pessoa (pros primeiros passos) */
   assentoProximo(): number | null { return this.assentoPerto(this.pos.x, this.pos.z, 80); }
   private sentarJa(i: number) { this.caminho = []; this.usarAoChegar = null; this.velAgora = 0; this.noAssento = i; this.op.aoSentar?.(this.assentos[i]); }
@@ -390,13 +406,9 @@ export class Mundo {
   cumprimentar(id: string, fim: () => void) { const v = this.rua.get(id); if (!v || this.aperto) { fim(); return; } v.preso = true; v.caminho = []; v.b.semSinal(); this.aperto = { id, t: 0, fim }; }
   /** Errou o tempo: o cliente recua um passo */
   recuar(id: string) { const v = this.rua.get(id); if (!v) return; const a = Math.atan2(v.pos.z - this.pos.z, v.pos.x - this.pos.x); for (let k = 0; k < 8; k++) { const g = a + (k % 2 ? -1 : 1) * k * 0.4; const x = v.pos.x + Math.cos(g) * 0.7; const z = v.pos.z + Math.sin(g) * 0.7; if (!this.grade.bate(x, z, 0.4)) { v.caminho = [[x, z]]; return; } } }
-  /** Quais moedas do chão já foram pegas hoje */
-  moedasPegas(l: number[]) { this.moedaFora = new Set(l); }
   /** A costela da semana: uma lenha por visita marcada pela casa */
   costela(feitos: number, meta: number) { this.fogo.estado(feitos, meta); this.fogoEl.querySelector('b')!.textContent = feitos >= meta ? 'Costela pronta! Sexta tem churrasco' : `Costela da semana: ${feitos} de ${meta} visitas`; (this.fogoEl.querySelector('i') as HTMLElement).style.width = `${Math.min(100, (feitos / meta) * 100)}%`; }
   lenha(comCamera = false) { this.fogo.lenha(); this.depois(620, () => { const c = new THREE.Color('#ffb347'); for (let i = 0; i < 26; i++) this.solta(new V3(FOGO.x, 0.8, FOGO.z), new V3((Math.random() - 0.5) * 2.4, 3 + Math.random() * 3.4, (Math.random() - 0.5) * 2.4), 1.1, c, 0.09, 2.4); }); if (comCamera && !this.op.semMovimento && !this.plano) this.cinema = { ate: this.tempo + 2.8, olhar: new V3(FOGO.x, 1.3, FOGO.z), de: new V3(FOGO.x - 2.4, 3.6, FOGO.z + 7.4) }; }
-  /** Gira a roleta e para na fatia certa (0 a 7) */
-  rodarRoleta(fatia: number, fim: () => void) { const r = this.vivos.roleta; const de = r.rotation.z % (Math.PI * 2); const alvo = (fatia / 8) * Math.PI * 2 + (Math.random() - 0.5) * 0.5; let volta = alvo - de; while (volta < Math.PI * 9) volta += Math.PI * 2; this.giro = { t: 0, de, volta, fim }; }
   /** A região da imobiliária: os prédios que ela vende (uma tábua na ponte por unidade vendida) e as placas da cidade */
   regiao(r: Regiao) {
     this.sombraSuja = true;
@@ -533,7 +545,7 @@ export class Mundo {
   private sombraDeGente() {
     const v = this.sombraViva(); const poe = (o: THREE.Object3D) => o.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = v; });
     poe(this.eu.raiz); poe(this.janete.raiz); this.npcs.forEach((n) => poe(n.b.raiz)); this.rua.forEach((r) => poe(r.b.raiz)); if (this.cliente) poe(this.cliente.b.raiz); poe(this.cao.raiz);
-    if (this.moedaMalha) this.moedaMalha.castShadow = v; if (this.lead) poe(this.lead.g); this.sombraSuja = true;
+    if (this.lead) poe(this.lead.g); this.sombraSuja = true;
   }
   private montarSombrinhas() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(20,16,30,0.62)'); gr.addColorStop(0.55, 'rgba(20,16,30,0.3)'); gr.addColorStop(1, 'rgba(20,16,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -582,6 +594,13 @@ export class Mundo {
     if (this.entrada) { this.rumo = Math.sin(this.tempo * 0.5) * 0.35; if (Math.floor(this.tempo) % 9 === 3) this.eu.acenar(0.8); }
     if (this.depo) { this.rumo = 0; e = 'parado'; }
     if (this.festa > 0 && e === 'parado' && !this.depo) e = 'danca';
+    if (this.itemDe && Math.hypot(this.pos.x - this.itemDe.x, this.pos.z - this.itemDe.z) > 14) this.segurar(null);
+    if (this.eu.segura === 'cigarro' && !this.op.semMovimento) {
+      const traga = this.eu.tragando(); if (Math.random() < dt * (traga ? 1 : 4)) { this.eu.pontaDoItem(this.tmp); this.solta(this.tmp.clone(), new V3((Math.random() - 0.5) * 0.14, 0.38 + Math.random() * 0.2, (Math.random() - 0.5) * 0.14), 2.0, new THREE.Color('#e3e6ec'), 0.1, -0.12); }
+      // acabou a tragada: solta a fumaça pela boca
+      if (this.tragava && !traga) { const b = this.pos.clone().setY(this.eu.alto - 0.38); b.x += Math.sin(this.rumo) * 0.32; b.z += Math.cos(this.rumo) * 0.32; for (let i = 0; i < 7; i++) this.solta(b.clone(), new V3(Math.sin(this.rumo) * 0.5 + (Math.random() - 0.5) * 0.3, 0.3 + Math.random() * 0.3, Math.cos(this.rumo) * 0.5 + (Math.random() - 0.5) * 0.3), 1.8, new THREE.Color('#eef0f4'), 0.14, -0.1); }
+      this.tragava = traga;
+    }
     if (e === 'patinete' && this.eu.visual.rastro && Math.random() < dt * 26) this.solta(new V3(this.pos.x - Math.sin(this.rumo) * 0.7, 0.35, this.pos.z - Math.cos(this.rumo) * 0.7), new V3((Math.random() - 0.5) * 0.8, 0.9 + Math.random(), (Math.random() - 0.5) * 0.8), 0.9, new THREE.Color(this.eu.visual.rastro), 0.17, 0.4);
     this.eu.raiz.position.copy(this.pos); this.virar(this.eu.raiz, this.rumo, dt); this.eu.animar(e, dt, this.op.semMovimento, this.velAgora);
 
@@ -610,17 +629,15 @@ export class Mundo {
     if ((longe && this.tempo - p.t > 1.5) || (p.anda && !anda && Math.hypot(x - p.x, z - p.z) > 0.3)) { this.publicado = { x, z, t: this.tempo, anda }; this.op.aoAndar(x, z); } else p.anda = anda;
   }
 
-  // ── clientes na rua, moedas, roleta e a costela ──
+  // ── clientes na rua e a costela ──
   private passoRua(dt: number) {
-    const t = this.tempo; const m4 = new THREE.Matrix4(); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t * 2.6, 0)); const um = new V3(1, 1, 1); const nada = new V3(0, 0, 0);
-    this.moedaPos.forEach(([x, z], i) => { const fora = this.moedaFora.has(i); if (!fora && !this.entrada && Math.hypot(x - this.pos.x, z - this.pos.z) < 0.95) { this.moedaFora.add(i); const c = new THREE.Color('#ffd04a'); for (let k = 0; k < 5; k++) this.solta(new V3(x, 0.8, z), new V3((Math.random() - 0.5) * 2.4, 2.4 + Math.random() * 1.4, (Math.random() - 0.5) * 2.4), 0.5, c, 0.12, 7); this.op.aoMoeda?.(i); } this.moedaMalha.setMatrixAt(i, m4.compose(this.tmp.set(x, 0.62 + Math.sin(t * 2.4 + i * 0.6) * 0.07, z), q, fora || this.entrada ? nada : um)); }); this.moedaMalha.instanceMatrix.needsUpdate = true;
+    const t = this.tempo;
     this.rua.forEach((v) => {
       let e: Estado = 'parado'; const d = Math.hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z); const alvo = this.emPainel === `cliente:${v.s.id}`;
       if (!v.preso) { if (v.caminho.length) { const r = this.seguir(v.pos, v.caminho, (v.s.perfil === 'novo' ? 2.6 : 1.5) * dt); if (r !== null && !alvo) this.virar(v.b.raiz, r, dt); e = 'andando'; } else { v.espera -= dt; if (d < 4.6 || alvo) { this.virar(v.b.raiz, Math.atan2(this.pos.x - v.pos.x, this.pos.z - v.pos.z), dt * 0.7); if (!v.el.dataset.viu && d < 4) { v.el.dataset.viu = '1'; v.b.b.acenar(1.3); } } if (v.espera <= 0 && !alvo && d > 2.6 && v.s.perfil !== 'atrasado' && v.s.perfil !== 'dono') { const a = Math.random() * 6.3; const x = v.s.x + Math.cos(a) * 2.2; const z = v.s.z + Math.sin(a) * 1.6; if (!this.grade.bate(x, z, 0.45) && this.grade.livre([v.pos.x, v.pos.z], [x, z])) v.caminho = [[x, z]]; v.espera = 2.5 + Math.random() * 6; } } }
       if (this.aperto?.id === v.s.id) { const w = this.aperto; w.t += dt; const dx = this.pos.x - v.pos.x; const dz = this.pos.z - v.pos.z; const l = Math.hypot(dx, dz) || 1; if (l > 0.98) { const k = Math.min(l - 0.98, dt * 3); v.pos.x += (dx / l) * k; v.pos.z += (dz / l) * k; } this.virar(v.b.raiz, Math.atan2(dx, dz), dt); e = w.t < 1.25 ? 'aperto' : 'parado'; if (w.t >= 1.25 && !v.el.dataset.fim) { v.el.dataset.fim = '1'; v.b.b.pular(0.8); this.confete(new V3(v.pos.x, 1.9, v.pos.z), v.s.vip ? 80 : 40); } if (w.t > 2.1) { this.aperto = null; this.irEmbora(v.s.id); w.fim(); return; } }
       v.b.raiz.position.copy(v.pos); v.b.animar(t, dt, e, d < 2.2);
     });
-    if (this.giro) { const g = this.giro; g.t = Math.min(1, g.t + dt / 3.6); this.vivos.roleta.rotation.z = g.de + g.volta * (1 - (1 - g.t) ** 3); if (g.t >= 1) { this.giro = null; g.fim(); } }
     this.fogo.animar(t, dt, this.horaAtual !== 'dia'); if (Math.random() < dt * 5 && Math.hypot(this.pos.x - FOGO.x, this.pos.z - FOGO.z) < 26) this.solta(new V3(FOGO.x + (Math.random() - 0.5) * 0.6, 1.5, FOGO.z + (Math.random() - 0.5) * 0.4), new V3(0.3 + Math.random() * 0.4, 1.5, 0), 2.4, new THREE.Color('#ffffff').lerp(new THREE.Color(this.luz.nevoa), 0.6), 0.3, -0.25);
   }
 
@@ -734,7 +751,8 @@ export class Mundo {
 
   private camEntrada(p: THREE.Vector3, o: THREE.Vector3) { const em = this.camera.aspect < 0.95; const x = this.pos.x; const z = this.pos.z; if (em) { p.set(x + 0.5, 2.9, z + 8.6); o.set(x, -0.55, z); } else { const k = Math.min(1.25, this.camera.aspect / 1.78); p.set(x - 0.9 * k, 2.35, z + 7.4); o.set(x - 1.75 * k, 1.5, z); } }
   private passoCamera(dt: number) {
-    const em = this.camera.aspect < 0.95; const k = this.zoom * (em ? 1.22 : 1); const p = this.tmp.set(this.pos.x, 9.9 * k, this.pos.z + 13.4 * k); const o = new V3(this.pos.x, 1.2, this.pos.z - 1.6); let v = this.op.semMovimento ? 60 : 6;
+    const em = this.camera.aspect < 0.95; const k = this.zoom * (em ? 1.22 : 1); // tela estreita (o placar ocupa o alto): olha um pouco mais pra frente, e o boneco desce na tela
+    const frente = this.larg <= 760 ? 2.4 : 0; const p = this.tmp.set(this.pos.x, 9.9 * k, this.pos.z + 13.4 * k - frente); const o = new V3(this.pos.x, 1.2, this.pos.z - 1.6 - frente); let v = this.op.semMovimento ? 60 : 6;
     if (this.entrada) { this.camEntrada(p, o); v = this.op.semMovimento ? 60 : 5; } else if (this.travado && this.emPainel?.startsWith('cliente:') && this.ondeFica(this.emPainel)) { const b = this.ondeFica(this.emPainel)!; const mx = (this.pos.x + b.x) / 2; const mz = (this.pos.z + b.z) / 2; p.set(mx + 0.6, em ? 4.2 : 3.1, mz + (em ? 8.2 : 6.6)); o.set(mx, em ? -0.15 : 0.72, mz); } else if (this.travado && this.emPainel) { const q = 0.62; if (em) { p.set(this.pos.x, 9 * q, this.pos.z + 13.2 * q); o.set(this.pos.x, -1.7, this.pos.z); } else { const dx = Math.min(3, 1.62 * this.camera.aspect); p.set(this.pos.x + dx, 8.2 * q + 0.6, this.pos.z + 13.6 * q); o.set(this.pos.x + dx, 1.5, this.pos.z - 1.4); } }
     if (this.voo) { const l = Math.max(1, 1.62 / this.camera.aspect); p.set(-14, 92 * l, 24 + 84 * l); o.set(-14, 0, 24); v = this.op.semMovimento ? 60 : 1.9; }
     if (this.depo) { const t = this.op.semMovimento ? 0 : this.tempo; p.set(this.pos.x + 0.62 + Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.9) * 0.012, 1.98 + Math.sin(t * 0.9) * 0.018, this.pos.z + (em ? 3.9 : 2.75)); o.set(this.pos.x - (em ? 0 : 0.3), 1.68, this.pos.z); v = this.op.semMovimento ? 60 : 7; }
@@ -755,6 +773,7 @@ export class Mundo {
     if (this.negaEl) { const c = this.cao; p.copy(c.pos); p.y = c.deita > 0 ? 0.95 : 1.3; const [x, y, ok] = this.naTela(p); const ver = ok && !this.cinema && !this.entrada && !this.depo && !this.voo && c.pos.distanceTo(this.pos) < 9; this.negaEl.style.display = ver ? '' : 'none'; if (ver) { this.negaEl.textContent = c.deita > 0 ? 'Nega 💤' : 'Nega'; this.negaEl.style.transform = 'translate(-50%,-100%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; } }
     { p.set(FOGO.x, 3.9, FOGO.z); const [x, y, ok] = this.naTela(p); const ver = ok && !this.entrada && Math.hypot(FOGO.x - this.pos.x, FOGO.z - this.pos.z) < 24; this.fogoEl.style.display = ver ? '' : 'none'; if (ver) this.fogoEl.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
     this.passoDica(p);
+    this.selosEl.forEach((v) => { const [x, y, ok] = !this.entrada && !this.depo && !this.cinema ? this.naTela(v.p) : [0, 0, false]; v.el.style.display = ok ? '' : 'none'; if (ok) v.el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; });
     poe(this.eu); poe(this.janete); this.npcs.forEach((n) => poe(n.b)); if (this.cliente) poe(this.cliente.b);
     this.avisos = this.avisos.filter((a) => { a.t += dt; a.p.y += dt * 0.75; const [x, y] = this.naTela(a.p); a.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; a.el.style.opacity = String(Math.min(1, (2.3 - a.t) * 1.6)); if (a.t > 2.3) { a.el.remove(); return false; } return true; });
   }

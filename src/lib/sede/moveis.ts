@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { suave, type Obra } from './obra';
 import { FONTE, painel, textura } from './texturas';
-import type { Sala, SalaId } from './salas';
+import { FUMODROMO, type Sala, type SalaId } from './salas';
 
 const N = Math.PI;
 const CREME = '#f3f2ef'; // reboco branco moderno (antes creme)
@@ -31,7 +31,7 @@ export function letreiro(nome: string, cor: string, largMax: number): THREE.Mesh
 }
 
 /** O material da parede do fundo: [textura, metros que ela cobre] */
-const PAPEL: Partial<Record<SalaId, [string, number]>> = { ligacao: ['ripado', 2.6], trofeus: ['ripado', 2.6], coworking: ['ripado', 2.6], reuniao: ['ripado', 2.2], reuniao2: ['ripado', 2.2], gerencia: ['ripado', 2.6], war: ['tijolo', 2.4], locacao: ['tijolo', 2.4], vitrine: ['concreto', 3], cofre: ['concreto', 3], academia: ['concreto', 3], maquinas: ['concreto', 3], cozinha: ['azulejo', 1.7] };
+const PAPEL: Partial<Record<SalaId, [string, number]>> = { ligacao: ['ripado', 2.6], trofeus: ['ripado', 2.6], gerencia: ['ripado', 2.6], war: ['tijolo', 2.4], locacao: ['tijolo', 2.4], vitrine: ['concreto', 3], cofre: ['concreto', 3], maquinas: ['concreto', 3] };
 
 /** Piso + paredes. Devolve o grupo das paredes, que abaixa quando atrapalha a visão. */
 export function montarCasca(ob: Obra, cena: THREE.Object3D, s: Sala): THREE.Group {
@@ -43,7 +43,7 @@ export function montarCasca(ob: Obra, cena: THREE.Object3D, s: Sala): THREE.Grou
   const g = new THREE.Group(); cena.add(g);
   const placa = letreiro(s.nome, s.cor, w - 0.6);
   if (s.aberta) {
-    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (s.id !== 'churrasco' && s.id !== 'captacao' && s.id !== 'quiosque' && s.id !== 'roleta') ob.cx(s.cor, x + dx * (w / 2 - 0.12), 0.02, z + dz * (d / 2 - 0.12), 0.34, 0.2, 0.34);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (s.id !== 'churrasco' && s.id !== 'captacao' && s.id !== 'quiosque') ob.cx(s.cor, x + dx * (w / 2 - 0.12), 0.02, z + dz * (d / 2 - 0.12), 0.34, 0.2, 0.34);
     ob.fechar(g); if (s.id === 'captacao') { placa.scale.setScalar(0.8); placa.position.set(x + 2.1, 2.95, z + 1.5); } else if (s.id === 'quiosque') { placa.scale.setScalar(0.85); placa.position.set(x, 3.05, z + 0.62); } else placa.position.set(x, 3.75, fundo + 0.2); g.add(placa);
     return g;
   }
@@ -77,7 +77,6 @@ export function montarCasca(ob: Obra, cena: THREE.Object3D, s: Sala): THREE.Grou
 }
 
 export interface Vivos {
-  roleta: THREE.Group;
   /** peças que giram, piscam ou mudam */
   holograma: THREE.Group; torreStand: THREE.Group; brasa: THREE.Mesh; leds: THREE.InstancedMesh; relogio: { tex: THREE.CanvasTexture; g: G }; sino: THREE.Group;
   bolasFunil: THREE.Group; captado: THREE.Group; itens: Map<string, THREE.Object3D>; placaMesa: THREE.Mesh;
@@ -284,9 +283,17 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     ob.cx('#d9a066', x + 1.8, 0.76, z + 0.5, 7.4, 0.15, 1.4); ob.bloquear(x + 1.8, z + 0.5, 7.4, 1.25); for (const dz of [-1.05, 2.05]) { ob.cx('#c98650', x + 1.8, 0.44, z + dz, 7.4, 0.11, 0.5); } for (const dx of [-1.4, 5]) ob.cx('#8a5c3a', x + dx, 0.08, z + 0.5, 0.25, 0.7, 1.2);
     for (let i = 0; i < 6; i++) { const px = x - 1.3 + i * 1.22; ob.cil('#fffaf0', px, 0.91, z + 0.5 + (i % 2 ? 0.36 : -0.36), 0.25, 0.04); ob.cx('#a8573a', px, 0.95, z + 0.5 + (i % 2 ? 0.36 : -0.36), 0.2, 0.08, 0.14); ob.cil(i % 2 ? '#3fae62' : '#ffb020', px + 0.42, 0.91, z + 0.5, 0.075, 0.34, { liso: true }); }
     ob.cx('#4fb4ff', x - 2.6, 0.08, z - 3.2, 1.3, 0.75, 0.8, { solido: true }); ob.cx('#fff', x - 2.6, 0.83, z - 3.2, 1.36, 0.12, 0.86); ob.cx(ESCURO, x + 6.9, 0.08, z - 3.4, 0.9, 1.6, 0.7, { solido: true }); for (const y of [0.55, 1.2]) ob.cil('#ff8a3d', x + 6.9, y, z - 3.02, 0.26, 0.08, { deitado: 'z', brilho: 0.5 });
+    // os bancos da mesa são de sentar, e as duas espreguiçadeiras são de deitar
+    for (const dx of [-1.2, 0.3, 1.8, 3.3, 4.8]) { ob.sentavel(x + dx, z - 1.05, 0); ob.sentavel(x + dx, z + 2.05, Math.PI); }
+    for (const dz of [0.7, 2.5]) { const lx = x + 6.65; ob.cx('#fff6ea', lx, 0.08, z + dz, 1.95, 0.08, 0.72); ob.cx('#ff8a3d', lx - 0.1, 0.24, z + dz, 1.5, 0.08, 0.66); ob.cx('#ff8a3d', lx + 0.78, 0.3, z + dz, 0.5, 0.08, 0.66, { tomba: 0.55 }); for (const s of [-1, 1]) ob.cx('#b0553a', lx + s * 0.8, 0, z + dz, 0.06, 0.24, 0.62); ob.sentavel(lx, z + dz, -Math.PI / 2, 'dorme'); }
     const p4: [number, number][] = [[-7.6, -4.1], [7.6, -4.1], [-7.6, 4.1], [7.6, 4.1]]; p4.forEach(([dx, dz]) => { ob.cil('#8a5c3a', x + dx, 0, z + dz, 0.1, 3.5, { solido: true }); });
     const fio = (a: [number, number], b: [number, number]) => { for (let i = 0; i <= 13; i++) { const k = i / 13; ob.bola(['#ffd04a', '#ff7ab0', '#4fb4ff', '#3fe08a'][i % 4], x + a[0] + (b[0] - a[0]) * k, 3.4 - Math.sin(k * N) * 0.75, z + a[1] + (b[1] - a[1]) * k, 0.2, 0.24, 0.2, { brilho: 1.9 }); } };
     fio(p4[0], p4[1]); fio(p4[2], p4[3]); fio(p4[0], p4[3]); fio(p4[1], p4[2]);
+    { // o canto do cigarro, do lado de fora: banco, cinzeiro de pé e a plaquinha
+      const { x: fx, z: fz } = FUMODROMO; ob.cx('#c98650', fx, 0.42, fz - 0.9, 1.7, 0.1, 0.5); ob.cx('#c98650', fx, 0.62, fz - 1.15, 1.7, 0.4, 0.08); for (const s of [-1, 1]) ob.cx(ESCURO, fx + s * 0.7, 0, fz - 0.9, 0.1, 0.44, 0.42); ob.bloquear(fx, fz - 0.9, 1.7, 0.55); for (const s of [-1, 1]) ob.sentavel(fx + s * 0.42, fz - 0.88, 0);
+      ob.cil('#8c9196', fx + 1.25, 0, fz - 0.4, 0.05, 0.95, { liso: true }); ob.cil('#5b6066', fx + 1.25, 0.95, fz - 0.4, 0.17, 0.08, { liso: true }); ob.cil('#8c9196', fx + 1.25, 0, fz - 0.4, 0.2, 0.04);
+      ob.cx('#8c9196', fx - 1.15, 0, fz - 1.3, 0.06, 1.25, 0.06); ob.cx('#fff6ea', fx - 1.15, 1.2, fz - 1.28, 0.5, 0.32, 0.04); ob.cx('#c9694a', fx - 1.15, 1.31, fz - 1.255, 0.36, 0.05, 0.02);
+    }
   }
   { // ── GERÊNCIA ──
     const { x, z } = S.gerencia;
@@ -310,51 +317,12 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     ob.cx('#3b4d57', x, 0.08, z - 0.6, 4.2, 0.72, 1.1, { solido: true }); ob.cx('#3dff9e', x, 0.8, z - 0.6, 4.3, 0.05, 1.2, { brilho: 0.8 }); for (const dx of [-1.3, 0, 1.3]) ob.monitor(x + dx, 0.85, z - 0.75, 1.1, 0.66, '#7dffc0', 1.1);
     for (const s of [-1, 1]) { ob.cil('#ff8a3d', x + s * 5.2, 0.08, z + 2.2, 0.52, 1.5, { solido: true }); ob.cil('#ffd04a', x + s * 5.2, 0.6, z + 2.2, 0.54, 0.18, { brilho: 0.5 }); ob.cil('#8fa6b0', x + s * 5.2, 1.58, z + 2.2, 0.2, 0.5); }
   }
-  { // ── COZINHA: o lugar do papo leve ──
-    const { x, z } = S.cozinha;
-    encostado('cozinha', () => {
-      ob.cx('#fff6ea', x - 1.2, 0.08, z - 3.85, 7.0, 0.92, 1.0, { solido: true }); ob.cx('#c98650', x - 1.2, 1.0, z - 3.82, 7.15, 0.1, 1.1); for (let i = 0; i < 6; i++) { ob.cx('#ffe3c2', x - 4.05 + i * 1.14, 0.22, z - 3.33, 0.98, 0.66, 0.04); ob.cx('#c98650', x - 4.05 + i * 1.14, 0.72, z - 3.29, 0.4, 0.05, 0.05); }
-      ob.cx('#5fd0c5', x + 4.2, 0.08, z - 3.8, 1.5, 2.15, 1.1, { solido: true }); ob.cx('#4bb8ad', x + 4.2, 1.35, z - 3.24, 1.4, 0.04, 0.03); for (const y of [0.9, 1.6]) ob.cx('#fffaf0', x + 3.68, y, z - 3.19, 0.07, 0.36, 0.07);
-      ob.cx('#3a3348', x - 2.9, 1.1, z - 3.8, 1.3, 0.05, 0.85); for (const [p, q] of [[-0.3, -0.2], [0.3, -0.2], [-0.3, 0.2], [0.3, 0.2]]) ob.cil('#ff8a3d', x - 2.9 + p, 1.15, z - 3.8 + q, 0.17, 0.02, { brilho: 0.9 }); ob.cil('#ff5c7e', x - 3.2, 1.17, z - 3.95, 0.27, 0.32); ob.cil('#d1264a', x - 3.2, 1.49, z - 3.95, 0.29, 0.05); ob.bola('#fff6ea', x - 3.2, 1.58, z - 3.95, 0.11); ob.cil('#3a3348', x - 2.6, 1.17, z - 3.6, 0.25, 0.09); ob.cx('#3a3348', x - 2.6, 1.2, z - 3.2, 0.08, 0.05, 0.5);
-      ob.cx('#2d2440', x + 0.8, 1.1, z - 3.85, 0.65, 0.66, 0.55); ob.cx('#3dff9e', x + 0.92, 1.55, z - 3.56, 0.2, 0.09, 0.02, { brilho: 1.4 }); ob.cil('#fffaf0', x + 0.75, 1.1, z - 3.48, 0.09, 0.16); for (let i = 0; i < 4; i++) ob.cil(['#ff5c7e', '#ffd04a', '#4fb4ff', '#3fe08a'][i], x + 1.5 + (i % 2) * 0.28, 1.1, z - 4.0 + Math.floor(i / 2) * 0.3, 0.1, 0.18); ob.cx('#dfe6f2', x - 1.0, 1.08, z - 3.8, 0.95, 0.04, 0.6, { liso: true }); ob.cil('#c8d0e0', x - 1.0, 1.1, z - 4.1, 0.03, 0.42, { liso: true });
-      ob.cx('#c98650', x - 1.2, 2.2, z - 4.2, 5.6, 0.08, 0.36); for (let i = 0; i < 15; i++) ob.cil(['#ff9ab8', '#fff6ea', '#a8dcff', '#ffd04a'][i % 4], x - 3.8 + i * 0.37, 2.28, z - 4.2, 0.12, 0.2 + (i % 3) * 0.05);
-    });
-    ob.cx('#d9a066', x, 0.74, z + 1.55, 2.2, 0.12, 2.8); ob.bloquear(x, z + 1.55, 2.1, 2.6); for (const dz of [0.5, 2.6]) ob.cx('#8a5c3a', x, 0.08, z + dz, 1.1, 0.66, 0.2); for (const [dx, dz, g] of [[-1.9, 0.9, 1.57], [1.9, 0.9, -1.57], [-1.9, 2.2, 1.57], [1.9, 2.2, -1.57]] as [number, number, number][]) { ob.cadeira(x + dx, z + dz, '#5fd0c5', g); const px = x + Math.sign(dx) * 0.72; ob.cil('#fffaf0', px, 0.86, z + dz, 0.25, 0.04); ob.bola(dz > 1 ? '#8fd16b' : '#a8573a', px, 0.94, z + dz, 0.26, 0.13, 0.22); ob.cil(dz > 1 ? '#ffb020' : '#4fb4ff', px + 0.05, 0.86, z + dz - 0.38, 0.07, 0.2); }
-    ob.cil('#ff5c7e', x, 0.86, z + 1.55, 0.3, 0.24); ob.bola('#ffe2a0', x, 1.1, z + 1.55, 0.52, 0.16, 0.52); ob.planta(x - 4.9, 0.08, z + 3.7, 1.15, '#5fd0c5'); ob.planta(x + 4.9, 0.08, z + 3.7, 1.15, '#5fd0c5');
-  }
-  { // ── ACADEMIA ──
-    const { x, z } = S.academia;
-    for (const dx of [-4.2, -1.8]) { ob.cx('#2d2440', x + dx, 0.08, z - 1.5, 1.05, 0.16, 2.1); ob.cx('#56506b', x + dx, 0.24, z - 1.45, 0.78, 0.03, 1.8); for (const s of [-1, 1]) ob.cx('#c6f24e', x + dx + s * 0.46, 0.2, z - 2.35, 0.08, 1.15, 0.08); ob.cx('#2d2440', x + dx, 1.25, z - 2.42, 1.0, 0.42, 0.1, { incl: -0.35 }); ob.cx('#8fffd0', x + dx, 1.32, z - 2.36, 0.72, 0.24, 0.05, { incl: -0.35, brilho: 0.9 }); }
-    encostado('academia', () => { ob.cx('#dff4ff', x + 2.7, 0.35, z - 4.32, 5.6, 2.25, 0.06, { liso: true, brilho: 0.12 }); ob.cx('#c6f24e', x + 2.7, 0.27, z - 4.3, 5.8, 0.09, 0.1); ob.cx('#c6f24e', x + 2.7, 2.6, z - 4.3, 5.8, 0.09, 0.1); });
-    ob.cx('#2d2440', x + 3.4, 0.08, z - 2.9, 3.6, 0.16, 0.8); ob.cx('#2d2440', x + 3.4, 0.75, z - 3.05, 3.6, 0.1, 0.45); for (const s of [-1, 1]) ob.cx('#2d2440', x + 3.4 + s * 1.7, 0.08, z - 3.0, 0.12, 0.85, 0.6); ob.bloquear(x + 3.4, z - 2.95, 3.6, 0.8); const halter = (px: number, py: number, pz: number, t: number, c: string) => { ob.cil('#dfe6f2', px, py, pz, 0.035 * t, 0.55 * t, { deitado: 'x', liso: true }); for (const s of [-1, 1]) ob.cil(c, px + s * 0.22 * t, py, pz, 0.13 * t, 0.12 * t, { deitado: 'x' }); }; for (let i = 0; i < 5; i++) { halter(x + 2.0 + i * 0.7, 0.98, z - 3.0, 1 + (i % 3) * 0.12, ['#ff5c7e', '#ffd04a', '#4fb4ff', '#c6f24e', '#ff8a3d'][i]); if (i < 4) halter(x + 2.3 + i * 0.7, 0.38, z - 2.8, 1.25, '#56506b'); }
-    ob.cx('#ff5c7e', x + 3.4, 0.42, z + 0.6 - 0.05, 0.62, 0.16, 1.7); ob.cx('#2d2440', x + 3.4, 0.08, z + 0.1, 0.3, 0.35, 0.14); ob.cx('#2d2440', x + 3.4, 0.08, z + 1.1, 0.3, 0.35, 0.14); ob.cx('#4fb4ff', x + 1.2, 0.08, z + 2.3, 1.1, 0.05, 2.1); ob.cil('#ff8a3d', x - 5.3, 0.08, z + 2.6, 0.55, 0.62, { solido: true }); ob.cx('#c6f24e', x - 5.3, 0.7, z + 2.6, 0.5, 0.1, 0.5);
-    ob.cil('#ff4d6d', x - 3.0, 1.2, z + 2.0, 0.36, 1.35); ob.cil('#2d2440', x - 3.0, 2.55, z + 2.0, 0.03, 0.75); ob.cil('#2d2440', x - 3.0, 0.08, z + 2.0 + 0.75, 0.08, 3.25, { solido: true }); ob.cx('#2d2440', x - 3.0, 3.25, z + 2.38, 0.1, 0.1, 0.85);
-  }
-  { // ── COWORKING ──
-    const { x, z } = S.coworking;
-    for (const [dx, dz] of [[-5.6, -2.2], [-2.8, -2.2], [2.8, -2.2], [5.6, -2.2], [-5.6, 1.4], [5.6, 1.4]]) mesaTrab(ob, x + dx, z + dz, '#7cc4ff', '#dff1ff'); mesaTrab(ob, x, z + 0.3, '#4f7fd0', '#fff2c8', true); ob.cil('#4f7fd0', x, 0.085, z + 0.85, 1.7, 0.02); ob.cil('#dbeaff', x, 0.09, z + 0.85, 1.45, 0.025);
-    encostado('coworking', () => { ob.estante(x - 7.1, z - 3.9, 2.4, '#3a5580'); ob.estante(x + 7.1, z - 3.9, 2.4, '#3a5580'); for (let i = 0; i < 4; i++) { const px = x - 3.6 + i * 2.4; ob.cx('#fffaf0', px, 1.05, z - 4.32, 1.9, 1.45, 0.08); ob.cx(['#9fdcff', '#bfe9ff'][i % 2], px, 1.13, z - 4.28, 1.72, 1.28, 0.05, { brilho: 0.35 }); ob.cx('#fffaf0', px, 1.13, z - 4.24, 0.06, 1.28, 0.05); } });
-    ob.cil('#fffaf0', x - 2.7, 0.08, z + 2.7, 0.62, 0.44); ob.cx('#ff8fa8', x - 2.7, 0.1, z + 3.9, 2.4, 0.45, 0.9, { solido: true }); ob.cx('#f0708c', x - 2.7, 0.1, z + 4.25, 2.4, 0.9, 0.25); ob.planta(x + 2.7, 0.08, z + 3.4, 1.35, '#ffd04a'); ob.planta(x - 8, 0.08, z + 3.9, 1.1, '#ffd04a'); ob.planta(x + 8, 0.08, z + 3.9, 1.1, '#ffd04a');
-  }
-  for (const id of ['reuniao', 'reuniao2'] as SalaId[]) { // ── SALAS DE REUNIÃO: aquário de vidro ──
-    const { x, z, d, cor } = S[id];
-    ob.cx('#f7e3c8', x, 0.74, z - 0.05, 2.5, 0.12, 3.6); ob.bloquear(x, z - 0.05, 2.4, 3.4); ob.cx('#3b2f55', x, 0.08, z - 0.05, 0.7, 0.67, 2.0); for (const [dx, dz, g] of [[-2.1, -0.9, 1.57], [2.1, -0.9, -1.57], [-2.1, 0.7, 1.57], [2.1, 0.7, -1.57]] as [number, number, number][]) { ob.cadeira(x + dx, z + dz, cor, g); ob.cx('#fffaf0', x + Math.sign(dx) * 0.8, 0.865, z + dz, 0.34, 0.015, 0.46); } ob.cadeira(x, z + 2.85, '#ffd04a', N); ob.cil('#ffd04a', x, 0.86, z - 0.2, 0.12, 0.22); ob.folha('#4fb866', x, 1.2, z - 0.2, 0.34, 0.4, 0.34);
-    moldura(id, 4.4, 1.55, painel(800, 282, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2d2440'); gr.addColorStop(1, '#4a3a75'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 6; i++) { const px = 26 + (i % 3) * 252; const py = 20 + Math.floor(i / 3) * 124; g.fillStyle = ['#ff9ab8', '#a8dcff', '#ffd98a', '#a6f0c4', '#d6bfff', '#ffb98a'][i]; g.beginPath(); g.roundRect(px, py, 236, 112, 16); g.fill(); g.fillStyle = 'rgba(45,36,64,.75)'; g.beginPath(); g.arc(px + 118, py + 42, 24, 0, 7); g.fill(); g.beginPath(); g.arc(px + 118, py + 112, 44, N, 0); g.fill(); } }), 0, 1.75);
-    for (const l of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.3, 0.07), new THREE.MeshLambertMaterial({ color: '#d5f0ff', transparent: true, opacity: 0.24, depthWrite: false })); q.position.set(x + l * 3.0, 1.2, z + d / 2 - 0.1); q.renderOrder = 3; paredes.get(id)!.add(q); } ob.bloquear(x - 3.0, z + d / 2 - 0.1, 2.7, 0.2); ob.bloquear(x + 3.0, z + d / 2 - 0.1, 2.7, 0.2);
-    encostado(id, () => { for (const l of [-1, 1]) { ob.cx(cor, x + l * 3.0, 2.35, z + d / 2 - 0.1, 2.8, 0.12, 0.14); ob.cx(cor, x + l * 1.62, 0.08, z + d / 2 - 0.1, 0.12, 2.3, 0.14); } ob.cx(cor, x, 2.35, z + d / 2 - 0.1, 3.3, 0.12, 0.14); });
-  }
   { // ── QUIOSQUE DA PRAIA (lojinha) ──
     const { x, z } = S.quiosque; const kz = z - 0.6;
     ob.fechar(cena); for (const [dx, dz] of [[-2.1, -1.3], [2.1, -1.3], [-2.1, 1.1], [2.1, 1.1]]) ob.cil('#a06f42', x + dx, 0, kz + dz, 0.11, 2.75, { solido: true }); ob.cone('#e8c06a', x, 2.65, kz - 0.1, 3.5, 1.5, { giro: 0.4 }); ob.cone('#d9a94f', x, 3.45, kz - 0.1, 2.1, 1.1, { giro: 0.9 }); ob.cone('#e8c06a', x, 4.15, kz - 0.1, 1.0, 0.8); ob.fechar(paredes.get('quiosque')!, true);
     ob.cx('#5fe3c0', x, 0.08, kz + 0.95, 4.3, 0.95, 0.62, { solido: true }); ob.cx('#fff6ea', x, 1.03, kz + 0.95, 4.55, 0.1, 0.85); for (let i = 0; i < 6; i++) ob.cx(i % 2 ? '#fff6ea' : '#3cc7a2', x - 1.8 + i * 0.72, 0.16, kz + 1.27, 0.68, 0.8, 0.04); ob.bloquear(x, kz - 0.2, 4.2, 2.2);
     const cab = (dx: number, f: () => void) => { ob.cil('#8a5c3a', x + dx, 1.13, kz + 0.85, 0.05, 0.3); f(); }; cab(-1.6, () => { ob.cil('#f0cd84', x - 1.6, 1.42, kz + 0.85, 0.38, 0.03); ob.bola('#f0cd84', x - 1.6, 1.47, kz + 0.85, 0.4, 0.34, 0.4); }); cab(-0.7, () => { ob.cil('#2d2440', x - 0.7, 1.42, kz + 0.85, 0.32, 0.04); ob.cil('#2d2440', x - 0.7, 1.45, kz + 0.85, 0.2, 0.34); }); cab(0.2, () => { ob.cil('#ffd04a', x + 0.2, 1.42, kz + 0.85, 0.2, 0.12, { brilho: 0.5 }); for (let i = 0; i < 6; i++) ob.cone('#ffd04a', x + 0.2 + Math.cos(i) * 0.17, 1.53, kz + 0.85 + Math.sin(i) * 0.17, 0.05, 0.15, { brilho: 0.5 }); });
     ob.cil('#ff8a3d', x + 1.1, 1.13, kz + 0.85, 0.13, 0.34); ob.bola('#4fb866', x + 1.1, 1.55, kz + 0.85, 0.26); ob.cil('#ff5c8a', x + 1.6, 1.13, kz + 0.9, 0.1, 0.3); ob.cx('#ffd04a', x + 3.1, 0.05, z - 1.2, 0.6, 2.4, 0.14, { incl: -0.12 }); ob.cx('#ff4d6d', x + 3.1, 0.6, z - 1.1, 0.62, 0.3, 0.15, { incl: -0.12 }); ob.cx('#4fb4ff', x - 3.1, 0.05, z - 1.2, 0.6, 2.2, 0.14, { incl: -0.12 });
-  }
-  { // ── ROLETA ──
-    const { x, z } = S.roleta; const y = 1.95; const rz = z - 0.75; ob.fechar(cena); for (const s of [-1, 1]) ob.cx('#7a5638', x + s * 0.75, 0, rz - 0.12, 0.2, 2.1, 0.2, { tomba: s * 0.2 }); ob.cx('#7a5638', x, 0.06, rz - 0.1, 2.6, 0.16, 0.7); ob.bloquear(x, rz, 2.7, 0.8); ob.cone('#ffd04a', x, y + 1.5, rz + 0.12, 0.13, 0.34, { tomba: Math.PI, brilho: 0.5 });
-    for (let i = 0; i < 20; i++) { const a = (i / 20) * N * 2; ob.bola(i % 2 ? '#fff3c4' : '#ff7a5c', x + Math.cos(a) * 1.55, y + Math.sin(a) * 1.55, rz, 0.15, 0.15, 0.15, { brilho: 1.5 }); }
-    const cs = ['#8c7b9e', '#e8a24a', '#8c7b9e', '#6fa8bd', '#8c7b9e', '#cf5f56', '#8c7b9e', '#6fa8bd']; const txt = ['0', '2x', '0', '1x', '0', '3x', '0', '1x']; const t = painel(512, 512, (g) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * N * 2 - N / 2 - N / 8; g.fillStyle = cs[i]; g.beginPath(); g.moveTo(256, 256); g.arc(256, 256, 250, a0, a0 + N / 4); g.fill(); g.strokeStyle = '#fff3e4'; g.lineWidth = 5; g.stroke(); g.save(); g.translate(256, 256); g.rotate(a0 + N / 8 + N / 2); texto(g, txt[i], 0, -178, 74, '#fff', 'center'); g.restore(); } g.fillStyle = '#ffd04a'; g.beginPath(); g.arc(256, 256, 46, 0, 7); g.fill(); g.strokeStyle = '#7a5638'; g.lineWidth = 8; g.stroke(); });
-    v.roleta = new THREE.Group(); const dsc = new THREE.Mesh(new THREE.CircleGeometry(1.45, 48), new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.25 })); dsc.position.z = 0.09; const bor = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.52, 0.14, 40), ob.mat('#7a5638')); bor.rotation.x = N / 2; bor.castShadow = !ob.leve; v.roleta.add(bor, dsc); v.roleta.position.set(x, y, rz); cena.add(v.roleta);
   }
   { // ── MIRANTE DA CAPTAÇÃO ──
     const { x, z } = S.captacao; const tz = z - 1.4;

@@ -7,7 +7,7 @@
  */
 export type SalaId =
   | 'recepcao' | 'crm' | 'ligacao' | 'agenda' | 'treino' | 'vitrine' | 'calculadora' | 'captacao' | 'war'
-  | 'trofeus' | 'mesa' | 'cofre' | 'churrasco' | 'stand' | 'locacao' | 'gerencia' | 'maquinas' | 'cozinha' | 'academia' | 'coworking' | 'reuniao' | 'reuniao2' | 'quiosque' | 'roleta';
+  | 'trofeus' | 'mesa' | 'cofre' | 'churrasco' | 'stand' | 'locacao' | 'gerencia' | 'maquinas' | 'quiosque';
 /** Onde dá pra apertar o botão: uma sala ou a gerente */
 export type PontoId = SalaId | 'janete';
 /** Tudo com que dá pra interagir: sala, gerente, cliente na rua, colega, um lugar pra sentar (ou deitar) e a Nega */
@@ -85,7 +85,7 @@ export const SALAS: Sala[] = [
   { id: 'stand', rende: 'Reserva no teu nome', nome: 'Stand do lançamento', curto: 'Stand', acao: 'Entrar no lançamento', aba: 'Ayra', rota: '/dashboard/ayra', so: 'ayra', cor: '#ff62d0', parede: '#ff62d0', piso: ['pedra', '#dfd8ce'],
     x: 15, z: 1, w: 9, d: 6.4, ponto: [15, 2.9], giro: N, aberta: true,
     lugares: [[-3, 1.5, 2.6, 'pe'], [3, 1.5, -2.6, 'pe']] },
-  { id: 'vitrine', rende: '30 por visita feita', nome: 'Vitrine', acao: 'Mostrar imóveis', aba: 'Materiais de apoio', rota: '/dashboard/materiais', cor: '#4fb4ff', parede: '#c3c6c4', piso: ['ladrilho', '#e6ebee'],
+  { id: 'vitrine', rende: '30 por visita feita', nome: 'Vitrine e materiais', curto: 'Materiais', acao: 'Ver materiais e informativos', aba: 'Materiais de apoio', rota: '/dashboard/materiais', cor: '#4fb4ff', parede: '#c3c6c4', piso: ['ladrilho', '#e6ebee'],
     x: 29, z: 1, w: 13, d: 8.5, ponto: [29, 2.7], giro: N, clima: { tom: 'foco', estado: 'Mostrando imóvel', como: 'Pode estar com cliente. Chama por mensagem.' },
     lugares: [[-4.6, 1.1, N, 'pe'], [4.6, 1.1, N, 'pe'], [-2.2, 2.9, 2.6, 'pe']] },
 
@@ -109,26 +109,7 @@ export const SALAS: Sala[] = [
     x: -2, z: 33.5, w: 12, d: 9, ponto: [-2, 34.4], giro: N, lugares: [[3.6, 1.6, -2.4, 'pe']] },
 
 
-  // ── rua da convivência: aqui o lugar conta como tu tá ──
-  { id: 'academia', rende: 'Sem ponto. Cuida de ti', nome: 'Academia', acao: 'Avisar que tá treinando', aba: 'Só na Sede', social: true, cor: '#c6f24e', parede: '#b2b5ad', piso: ['carpete', '#6b7270'],
-    x: -29.5, z: 50.5, w: 13, d: 9, ponto: [-29.5, 53.1], giro: N, pose: 'peso', clima: { tom: 'fora', estado: 'Na academia', como: 'Treinando de verdade. Responde quando der.' },
-    lugares: [[-4.2, -1.55, N, 'corre'], [-1.8, -1.55, N, 'corre'], [3.4, 0.6, 0.5, 'peso'], [1.2, 2.3, -0.4, 'peso']] },
-  { id: 'coworking', rende: '10 moedas por tempo de foco', nome: 'Coworking', acao: 'Sentar pra trabalhar', aba: 'Só na Sede', social: true, cor: '#7cc4ff', parede: '#cdb189', piso: ['madeira', '#c7a27c'],
-    x: -12.5, z: 50.5, w: 17, d: 9, ponto: [-12.5, 51.75], giro: N, pose: 'senta', clima: { tom: 'foco', estado: 'No computador', como: 'Trabalhando. Manda mensagem antes de chamar.' },
-    lugares: [[-5.6, -1.25, N, 'senta'], [-2.8, -1.25, N, 'senta'], [2.8, -1.25, N, 'senta'], [5.6, -1.25, N, 'senta'], [-5.6, 2.35, N, 'senta'], [5.6, 2.35, N, 'senta']] },
-  { id: 'cozinha', voz: true, rende: 'Sem ponto. Aqui é resenha', nome: 'Cozinha', acao: 'Sentar com a galera', aba: 'Só na Sede', social: true, cor: '#ffb36b', parede: '#eee8dc', piso: ['ladrilho', '#f3e2cc'],
-    x: 3.5, z: 50.5, w: 11, d: 9, ponto: [3.5, 53.95], giro: N, clima: { tom: 'leve', estado: 'Na cozinha', como: 'Fazendo um rango. Papo leve, pode chegar.' },
-    lugares: [[-1.9, 0.9, 1.57, 'senta'], [1.9, 0.9, -1.57, 'senta'], [-1.9, 2.2, 1.57, 'senta'], [1.9, 2.2, -1.57, 'senta'], [-2.9, -2.4, N, 'pe'], [0.8, -2.4, N, 'pe']] },
-  { id: 'reuniao', voz: true, nome: 'Reunião 1', acao: 'Entrar na reunião', aba: 'Só na Sede', social: true, cor: '#ff9ad5', parede: '#8a7d86', piso: ['carpete', '#5f606b'],
-    x: 16, z: 50.5, w: 9, d: 9, ponto: [16, 53.35], giro: N, pose: 'senta', clima: { tom: 'reuniao', estado: 'Em reunião', como: 'Porta fechada. Bate antes de entrar.' },
-    lugares: [[-2.1, -0.9, 1.57, 'senta'], [2.1, -0.9, -1.57, 'senta'], [-2.1, 0.7, 1.57, 'senta'], [2.1, 0.7, -1.57, 'senta']] },
-  { id: 'reuniao2', voz: true, nome: 'Reunião 2', acao: 'Entrar na reunião', aba: 'Só na Sede', social: true, cor: '#9ad0ff', parede: '#77899a', piso: ['carpete', '#55657a'],
-    x: 27, z: 50.5, w: 9, d: 9, ponto: [27, 53.35], giro: N, pose: 'senta', clima: { tom: 'reuniao', estado: 'Em reunião', como: 'Porta fechada. Bate antes de entrar.' },
-    lugares: [[-2.1, -0.9, 1.57, 'senta'], [2.1, -0.9, -1.57, 'senta'], [-2.1, 0.7, 1.57, 'senta'], [2.1, 0.7, -1.57, 'senta']] },
-
   // ── praia ──
-  { id: 'roleta', nome: 'Roleta', acao: 'Girar a roleta', aba: 'Só na Sede', cor: '#ff7a5c', parede: '#ff7a5c', piso: ['madeira', '#c79a6b'],
-    x: 34.2, z: 24.7, w: 4.4, d: 3.4, ponto: [34.2, 26.1], giro: N, aberta: true, lugares: [[-1.5, 1.2, 2.6, 'pe']] },
   { id: 'quiosque', rende: 'Gasta moeda, não dá ponto', nome: 'Quiosque', acao: 'Ver a lojinha', aba: 'Só na Sede', cor: '#5fe3c0', parede: '#5fe3c0', piso: ['madeira', '#d9ad74'],
     x: 41.8, z: 24.6, w: 7, d: 5.4, ponto: [41.8, 26.1], giro: N, aberta: true, clima: { tom: 'leve', estado: 'Na praia', como: 'Caminhando na orla. Boa hora pra ligar.' }, lugares: [[-2.4, 1.6, 2.6, 'pe'], [2.4, 1.5, -2.6, 'pe']] },
   { id: 'captacao', rende: 'Imóvel novo na Vitrine', nome: 'Mirante', acao: 'Procurar imóvel pra captar', aba: 'Captações', rota: '/dashboard/captacoes', cor: '#ffe45c', parede: '#ffe45c', piso: ['madeira', '#d8b27a'],
@@ -138,7 +119,7 @@ export const salaDe = (id: SalaId): Sala => SALAS.find((s) => s.id === id)!;
 export const climaDe = (id: SalaId): Clima => { const s = salaDe(id); return s.clima || { tom: 'leve', estado: s.aberta ? `Perto: ${s.nome}` : s.nome, como: 'Pode chamar.' }; };
 export const COR_TOM: Record<Tom, string> = { leve: '#3fd07f', foco: '#ffc22e', reuniao: '#ff4d6d', fora: '#a99fc0' };
 /** "Onde tu tá agora?": os atalhos de quem abre pelo celular */
-export const ONDE_TO: { t: string; sala: SalaId }[] = [{ t: 'No computador', sala: 'coworking' }, { t: 'Ligando', sala: 'ligacao' }, { t: 'Com cliente', sala: 'vitrine' }, { t: 'Em reunião', sala: 'reuniao' }, { t: 'Na cozinha', sala: 'cozinha' }, { t: 'Na academia', sala: 'academia' }, { t: 'Na praia', sala: 'quiosque' }, { t: 'Fazendo uma carne', sala: 'churrasco' }];
+export const ONDE_TO: { t: string; sala: SalaId }[] = [{ t: 'No CRM', sala: 'crm' }, { t: 'Ligando', sala: 'ligacao' }, { t: 'Com cliente', sala: 'vitrine' }, { t: 'Na agenda', sala: 'agenda' }, { t: 'Na praia', sala: 'quiosque' }, { t: 'Na churrasqueira', sala: 'churrasco' }];
 
 /** A gerente: fica atrás do balcão e diz o que fazer agora */
 export const JANETE = { nome: 'Janete', x: 0, z: -0.35, ponto: [0, 2.75] as [number, number], cor: '#ff7ab0' };
@@ -159,6 +140,8 @@ export const RUA_DA_FRENTE = { x0: -80, x1: 37, z0: 58.2, z1: 63.6 };
 export const PORTA_DA_NOX: [number, number] = [-64.6, 57.6];
 export const PREDIO = { x: -4, z: -27 };
 export const CAMPINHO = { x: 21.4, z: 33.5, w: 16.6, d: 9.5 };
+/** O canto do cigarro, do lado de fora da churrasqueira (onde era a roleta) */
+export const FUMODROMO = { x: 34.2, z: 25.4 };
 /** O fogo de chão da meta da semana */
 export const FOGO = { x: 42.9, z: 14.4 };
 

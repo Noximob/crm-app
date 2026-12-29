@@ -183,6 +183,26 @@ export class Boneco {
   }
 
   semCracha() { this.trabalha = false; this.mostrar(this.cracha, false); }
+  /** O que tá na mão direita: a cerveja da churrasqueira ou o cigarro lá fora */
+  segura: 'cerveja' | 'cigarro' | null = null; private item: THREE.Group | null = null; private ponta: THREE.Object3D | null = null; private gole = 2.5;
+  segurar(c: 'cerveja' | 'cigarro' | null) {
+    if (this.item) { this.mao[1].remove(this.item); this.item.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); }); this.item = null; this.ponta = null; }
+    this.segura = c; if (!c) return; const g = new THREE.Group(); const L = this.obra.leve;
+    if (c === 'cerveja') { // long neck, rótulo claro e a tampinha
+      this.p(cil(0.034, 0.034, 0.13, L), '#6b3a14', 0, -0.47, 0.07, g, { liso: true }); this.p(cil(0.0345, 0.0345, 0.05, L), '#efe2c2', 0, -0.47, 0.07, g, { sombra: false });
+      this.p(cil(0.014, 0.03, 0.05, L), '#6b3a14', 0, -0.385, 0.07, g, { liso: true }); this.p(cil(0.014, 0.014, 0.04, L), '#6b3a14', 0, -0.345, 0.07, g, { liso: true }); this.p(cil(0.016, 0.016, 0.012, L), '#d9b44a', 0, -0.322, 0.07, g, { sombra: false });
+    } else { // cigarro entre os dedos, com a ponta acesa
+      // um pouco maior que o de verdade, senão some visto de cima
+      const k = new THREE.Group(); k.position.set(0.01, -0.5, 0.12); k.rotation.x = Math.PI / 2 - 0.25; g.add(k);
+      this.p(cil(0.016, 0.016, 0.1, L), '#f6f3ec', 0, 0.016, 0, k, { sombra: false }); this.p(cil(0.017, 0.017, 0.04, L), '#d98a3c', 0, -0.052, 0, k, { sombra: false });
+      const brasa = this.p(cil(0.0165, 0.0165, 0.014, L), '#ff5a1f', 0, 0.072, 0, k, { brilho: 2.4, sombra: false }); this.ponta = brasa;
+    }
+    this.mao[1].add(g); this.item = g; this.gole = 1.5;
+  }
+  /** Tá levando a mão na boca agora (gole ou tragada) */
+  tragando() { return !!this.segura && this.gole < 0; }
+  /** Onde fica a ponta acesa do cigarro (ou a boca da garrafa), no mundo */
+  pontaDoItem(v: THREE.Vector3) { (this.ponta || this.item || this.mao[1]).getWorldPosition(v); return v; }
   /** mão esquerda, mão direita e peito: onde se penduram copo, pasta, gravata */
   maos(): [THREE.Group, THREE.Group, THREE.Group] { return [this.mao[0], this.mao[1], this.peito]; }
   cabecudo(v: boolean) { const k = v ? 2.1 : 1; this.cabeca.scale.set(CABECA[0] * k, CABECA[1] * k, CABECA[2] * k); }
@@ -209,6 +229,8 @@ export class Boneco {
     if (e === 'fone') { bD = [-0.95, 0, 0.42, -2.32]; } if (e === 'pressa') { bE = [-0.7, 0.75, 0.05, -1.5 + Math.sin(f * 2) * 0.04]; bD = [0.02, 0, 0.12, -0.3]; } if (e === 'bracos') { bE = [-0.62, 0.95, 0.12, -1.62]; bD = [-0.7, 0.95, 0.12, -1.55]; } if (e === 'aperto') bD = [-0.72 + Math.sin(f * 11) * 0.1, 0.12, 0, -0.62];
     if (e === 'peso') { bE = [-0.5 - q * 2.0, 0, 0.32, -2.05 + q * 1.75]; bD = [...bE]; pE = [-0.05, 0.08]; pD = [-0.05, 0.08]; }
     if (e === 'danca') { bE = [-1.5 + s * 0.5, 0, 0.35, -1.5 + s * 0.35]; bD = [-1.5 - s * 0.5, 0, 0.35, -1.5 - s * 0.35]; pE = [-0.12 - Math.max(0, s) * 0.25, 0.2 + Math.max(0, s) * 0.5]; pD = [-0.12 - Math.max(0, -s) * 0.25, 0.2 + Math.max(0, -s) * 0.5]; }
+    // com alguma coisa na mão: de vez em quando leva na boca (um gole, uma tragada)
+    if (this.segura && !anda && !pat && e !== 'dorme') { this.gole -= dt; if (this.gole < -1.25) this.gole = 3.5 + Math.random() * 3; bD = this.gole < 0 ? [-1.25, 0.42, 0.1, -2.15] : e === 'senta' ? bD : [-0.32, 0.12, 0.08, -1.05]; }
     if (this.aceno > 0) { this.aceno -= dt; bD = [0, 0, 2.35, -0.35]; this.co[1].rotation.z = Math.sin(f * 7) * 0.45; } else this.co[1].rotation.z *= 0.85;
     let salto = 0; if (this.pulo > 0) { this.pulo = Math.max(0, this.pulo - dt); bE = [0, 0, 2.7, -0.15]; bD = [0, 0, 2.7, -0.15]; salto = Math.abs(Math.sin(this.pulo * 8)) * 0.42; pE = [-0.2, 0.3]; pD = [-0.2, 0.3]; }
     if (senta) { pE = [-1.5, 1.46]; pD = [-1.5, 1.46]; }

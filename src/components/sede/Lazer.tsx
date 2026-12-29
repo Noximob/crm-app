@@ -2,7 +2,7 @@
 /** O lado jogo: o atendimento na rua, a carteira, a lojinha, a roleta e os lugares de convivência. */
 import React, { useEffect, useRef, useState } from 'react';
 import { ETAPA_DO_PERFIL, FICHAS, TAREFA, comoChamar, fichaDe, type Solto } from '@/lib/sede/rua';
-import { APOSTAS, FATIAS, GIROS_DIA, LOJA, PREMIO_BAU, comprarLead, girar, missoesDoDia, type Bolso, type Produto } from '@/lib/sede/bolso';
+import { LOJA, MOEDAS, PREMIO_BAU, comprarLead, extrato, missoesDoDia, type Bolso, type Produto } from '@/lib/sede/bolso';
 import { COR_TOM, climaDe, visualDe, type SalaId, type Visual } from '@/lib/sede/salas';
 import { som } from '@/lib/sede/som';
 import type { Colega } from '@/lib/sede/mundo';
@@ -109,16 +109,22 @@ export function Lojinha({ bolso, visual, contatosHoje, leadsHoje, comLead, aoCom
     )}</>);
 }
 
-export function RoletaPainel({ bolso, aoGirar }: { bolso: Bolso; aoGirar: (aposta: number, fatia: number, fim: (ganho: number) => void) => void }) {
-  const [aposta, setAposta] = useState(5); const [gira, setGira] = useState(false); const [saiu, setSaiu] = useState<{ v: number; a: number } | null>(null); const usados = bolso.hoje.giro || 0; const pode = !gira && bolso.moedas >= aposta && usados < GIROS_DIA;
-  const vai = () => { const g = girar(bolso, aposta, Math.random()); if (!g) return; setGira(true); setSaiu(null); som.clique(); aoGirar(aposta, g.fatia, (ganho) => { setGira(false); setSaiu({ v: ganho, a: aposta }); if (ganho > aposta) som.gol(); else if (ganho === aposta) som.clique(); else som.erro(); }); };
-  return (<><div className="sd-saldo"><Moeda n={bolso.moedas} /><span>{GIROS_DIA - usados} giros hoje</span></div>
-    <p>Oito fatias iguais: {FATIAS.filter((f) => !f).length} perdem, {FATIAS.filter((f) => f === 1).length} devolvem, uma dobra e uma triplica.</p>
-    <div className="sd-chips" role="group" aria-label="Aposta">{APOSTAS.map((a) => <button key={a} aria-pressed={aposta === a} disabled={gira} onClick={() => setAposta(a)}>Apostar {a}</button>)}</div>
-    <div className="sd-acoes"><button className="sd-bt" disabled={!pode} onClick={vai}>{gira ? 'Girando...' : 'Girar'}</button></div>
-    {saiu && <p role="status" className="sd-saiu">{saiu.v === 0 ? `Perdeu ${saiu.a}. Cada ligação te dá mais 2.` : saiu.v === saiu.a ? 'Devolveu a aposta.' : `Ganhou ${saiu.v - saiu.a} moedas!`}</p>}
-    {!gira && bolso.moedas < aposta && <p className="leve">Faltam moedas. Liga, atende alguém na rua ou anda pela cidade.</p>}
-    <p className="leve">A roleta só mexe com moeda. Ponto, prêmio e o teu lugar no rodízio de leads ninguém tira.</p></>);
+/** As moedas: de onde veio cada uma (hoje e desde o começo) e a tabela do que paga. Moeda só sai de ação no CRM. */
+export function Extrato({ bolso, aoFechar }: { bolso: Bolso; aoFechar: () => void }) {
+  const hoje = extrato(bolso.ganhos); const total = extrato(bolso.total); const somaHoje = hoje.reduce((t, m) => t + m.n, 0);
+  return (
+    <div className="sd-ajuda" onClick={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
+      <section className="sd-papel" role="dialog" aria-modal="true" aria-label="Moedas">
+        <header><h2>Moedas</h2><span className="saldo"><Moeda n={bolso.moedas} /></span><button className="sd-fecha" aria-label="Fechar" autoFocus onClick={aoFechar}>✕</button></header>
+        <div className="dentro">
+          <div><h3>Hoje: +{somaHoje}</h3>{hoje.length ? <ul className="sd-extrato">{hoje.map((m) => <li key={m.fonte}><span>{m.acao}</span><b>+{m.n}</b></li>)}</ul> : <p className="leve">Nada ainda hoje. Um contato registrado no CRM já paga.</p>}</div>
+          <div><h3>Desde o começo</h3>{total.length ? <ul className="sd-extrato">{total.map((m) => <li key={m.fonte}><span>{m.acao}</span><b>{m.n}</b></li>)}</ul> : <p className="leve">O extrato conta a partir de agora.</p>}</div>
+          <div className="largo"><h3>O que paga</h3><p className="leve">Moeda só sai de ação no CRM. Andar, passear e ficar num lugar não pagam nada.</p>
+            <table className="sd-tabela"><thead><tr><th>Ação</th><th>Moedas</th><th>Trava</th></tr></thead><tbody>{MOEDAS.map((m) => <tr key={m.fonte}><td>{m.acao}</td><td><b>{m.paga}</b></td><td>{m.trava}</td></tr>)}</tbody></table></div>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 export function Missoes({ bolso, claro }: { bolso: Bolso; /** no papel claro (a ajuda), em vez da chapa escura */ claro?: boolean }) {
@@ -155,14 +161,14 @@ export function ComoJogar({ bolso, toque, aoFechar, aoRever }: { bolso: Bolso; t
 }
 
 /** Cozinha, academia, coworking, reunião e churrasco: quem tá aqui e o que cabe aqui */
-export function Social({ id, colegas, foco, aoFoco, aoPapo, aoVideo, aoBrindar }: { id: SalaId; colegas: Colega[]; foco: number | null; aoFoco: (min: number) => void; aoPapo: () => void; aoVideo?: () => void; aoBrindar?: () => void }) {
+export function Social({ id, colegas, aoPapo, aoVideo, aoBrindar, aoCerveja, aoCigarro, aoDeitar }: { id: SalaId; colegas: Colega[]; aoPapo: () => void; aoVideo?: () => void; aoBrindar?: () => void; aoCerveja?: () => void; aoCigarro?: () => void; aoDeitar?: () => void }) {
   const k = climaDe(id); const aqui = colegas.filter((c) => c.sala === id && !c.fora);
   return (<>
     <div className="sd-clima" style={{ ['--t' as string]: COR_TOM[k.tom] }}><i /><p>Enquanto tu tá aqui, a turma vê: <b>{k.estado}</b>. {k.como}</p></div>
+    {(aoCerveja || aoCigarro || aoDeitar) && <><h3>Enquanto tá aqui</h3><div className="sd-chips">{aoCerveja && <button onClick={aoCerveja}>Pegar uma cerveja</button>}{aoCigarro && <button onClick={aoCigarro}>Fumar um cigarro lá fora</button>}{aoDeitar && <button onClick={aoDeitar}>Deitar na espreguiçadeira</button>}</div><p className="leve">Aqui é resenha: não paga moeda nem ponto.</p></>}
     <h3>{aqui.length ? 'Quem tá aqui' : 'Ninguém aqui agora'}</h3>
     {aqui.length > 0 && <ul className="sd-lista">{aqui.map((c) => <li key={c.id}><Rosto v={c.visual || visualDe(c.id + c.nome)} t={36} /><div>{c.nome}{c.recado && <small>{c.recado}</small>}</div></li>)}</ul>}
-    {id === 'coworking' && <><h3>Tempo de foco</h3><p className="leve">Enquanto o relógio corre, quem te chamar vê que tu tá focado. No fim, 10 moedas.</p><div className="sd-chips">{[15, 25, 50].map((m) => <button key={m} disabled={foco !== null} onClick={() => aoFoco(m)}>{m} minutos</button>)}</div></>}
-    <div className="sd-acoes"><button className="sd-bt" onClick={aoPapo}>{id === 'cozinha' || id === 'churrasco' ? 'Puxar assunto' : 'Conversar aqui'}</button>{aoVideo && <button className="sd-bt sec" onClick={aoVideo}>Abrir o vídeo</button>}{aoBrindar && <button className="sd-bt sec" onClick={aoBrindar}>Brindar</button>}</div>
+    <div className="sd-acoes"><button className="sd-bt" onClick={aoPapo}>{id === 'churrasco' ? 'Puxar assunto' : 'Conversar aqui'}</button>{aoVideo && <button className="sd-bt sec" onClick={aoVideo}>Abrir o vídeo</button>}{aoBrindar && <button className="sd-bt sec" onClick={aoBrindar}>Brindar</button>}</div>
   </>);
 }
 
@@ -177,6 +183,6 @@ export function CartaoGente({ c, aoOi, aoPapo, aoReuniao, aoSala }: { c: Colega;
     <div className="sd-quem"><Rosto v={c.visual || visualDe(c.id + c.nome)} t={72} /><div style={{ flex: 1 }}><h3>{c.nome}{c.nivel ? `, nível ${c.nivel}` : ''}</h3><p className="leve">{c.recado || k.estado}</p></div></div>
     <div className="sd-clima" style={{ ['--t' as string]: COR_TOM[k.tom] }}><i /><p>{k.como}</p></div>
     {j && <p className="sd-jeito"><i style={{ background: j.cor }} /><span><b>O que move: {j.nome.toLowerCase()}.</b> {j.dica}</span></p>}
-    <div className="sd-acoes"><button className="sd-bt" onClick={aoOi}>Dar um oi</button><button className="sd-bt sec" onClick={aoPapo}>Mandar mensagem</button><button className="sd-bt sec" onClick={aoReuniao}>Chamar pra reunião</button><button className="sd-bt sec" onClick={aoSala}>Visitar a sala</button></div>
+    <div className="sd-acoes"><button className="sd-bt" onClick={aoOi}>Dar um oi</button><button className="sd-bt sec" onClick={aoPapo}>Mandar mensagem</button><button className="sd-bt sec" onClick={aoReuniao}>Chamar pra churrasqueira</button><button className="sd-bt sec" onClick={aoSala}>Visitar a sala</button></div>
   </>);
 }

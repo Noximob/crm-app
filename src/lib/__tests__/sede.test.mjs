@@ -64,7 +64,7 @@ const muito = J.feitosVazios(); muito.contatos = Array.from({ length: 40 }, (_, 
 
 console.log('\n— A TURMA —');
 const pessoas = { eu: { nome: 'Rita Moura' }, on: { nome: 'Caio Reis', sedeEstilo: 'ajudar' }, off: { nome: 'Caio Brito', sedeRecado: 'No dentista', sedeRecadoDia: hoje }, ontem: { nome: 'Duda Paz', sedeRecado: 'Na praia', sedeRecadoDia: '2027-01-12' }, some: { nome: 'Edu', sedeInvisivel: true }, casa: { nome: 'Imobiliária', tipoConta: 'imobiliaria' } };
-const sinais = [{ id: 'on', nome: 'x', sala: 'cozinha', em: agora - 30_000, recado: 'Fazendo   café', nivel: 4 }, { id: 'some', nome: 'Edu', sala: 'crm', em: agora }, { id: 'eu', nome: 'Rita', sala: 'crm', em: agora }, { id: 'fantasma', nome: 'Saiu da casa', sala: 'crm', em: agora }];
+const sinais = [{ id: 'on', nome: 'x', sala: 'churrasco', em: agora - 30_000, recado: 'Fazendo   café', nivel: 4 }, { id: 'some', nome: 'Edu', sala: 'crm', em: agora }, { id: 'eu', nome: 'Rita', sala: 'crm', em: agora }, { id: 'fantasma', nome: 'Saiu da casa', sala: 'crm', em: agora }];
 const turma = P.aTurma({ sinais, pessoas, eu: 'eu', agoraNoServidor: agora, hoje, pontosTemporada: { off: 300 }, ultimaVenda: { off: '2027-01-11', ontem: '2027-01-02' } });
 checa('online primeiro, depois quem está de fora; eu, invisível, conta da casa e ex-colega não aparecem', turma.map((c) => [c.id, !!c.fora]), [['on', false], ['off', true], ['ontem', true]]);
 checa('dois Caios na casa ganham a letra do sobrenome', turma.map((c) => c.nome), ['Caio R.', 'Caio B.', 'Duda']);
@@ -87,7 +87,7 @@ checa('desligada ou sem configuração, só o admin abre', [P.podeAbrirSede(unde
 console.log('\n— CONVERSA E REGIÃO —');
 checa('texto vira uma linha, sem caractere invisível, no tamanho certo', [P.limparTexto('  oi\n\ttudo\u200b bem? '), P.limparTexto('a'.repeat(500)).length, P.limparTexto(null)], ['oi tudo bem?', 240, '']);
 checa('emoji cortado no meio não vai pro banco', P.limparTexto('a'.repeat(239) + '😀'), 'a'.repeat(239));
-checa('canal aberto: geral e sala que existe', ['geral', 'sala:cozinha', 'sala:porao', 'dm:a_b', ''].map(P.canalAberto), [true, true, false, false, false]);
+checa('canal aberto: geral e sala que existe', ['geral', 'sala:churrasco', 'sala:porao', 'dm:a_b', ''].map(P.canalAberto), [true, true, false, false, false]);
 checa('particular: acha o outro lado, e não deixa entrar na dos outros', [P.outroDoDm('dm:a_eu', 'eu'), P.outroDoDm('dm:eu_z', 'eu'), P.outroDoDm('dm:a_b', 'eu'), P.outroDoDm('geral', 'eu'), P.outroDoDm('dm:eu_eu', 'eu')], ['a', 'z', null, null, null]);
 checa('região pela metade não derruba o mapa', [P.regiaoValida(null), P.regiaoValida({ placas: ['x'] }), P.regiaoValida({ cidade: 'Vila', predios: [{ nome: 'Um', total: 3, vendidas: 9, lat: '1' }, { total: 2 }] })], [undefined, undefined, { cidade: 'Vila', placas: [], predios: [{ nome: 'Um', total: 3, vendidas: 3 }] }]);
 checa('venda assinada conta pelo nome do prédio, sem ligar pra acento', P.vendidasPorPredio([{ nome: 'Farol do Sul' }, { nome: 'Outro' }], [{ status: 'assinada', empreendimento: 'FAROL DO SÚL ' }, { status: 'pendente_confirmacao', empreendimento: 'Farol do Sul' }, { status: 'assinada' }]), { 'Farol do Sul': 1, Outro: 0 });

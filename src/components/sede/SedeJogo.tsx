@@ -10,7 +10,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { JOGADAS, META_MARCACOES_SEMANA, nivelDe, ymd } from '@/lib/jogo';
-import { ENERGIA_LEAD, ENERGIA_MAX, ESTILOS, SORTE_NEGA, abrirDia, bolsoValido, bolsoVazio, comprar, comprarLead, sorteDaNega, energiaDe, faixaDe, fazer, guardarCliente, girar, moedasDeContato, moedasDeFoco, type Bolso, type Estilo, type Feito, type Produto } from '@/lib/sede/bolso';
+import { ENERGIA_LEAD, ENERGIA_MAX, ESTILOS, SORTE_NEGA, abrirDia, bolsoValido, bolsoVazio, comprar, comprarLead, sorteDaNega, energiaDe, faixaDe, fazer, guardarCliente, pagarContatos, pagarLead, type Bolso, type Estilo, type Feito, type Produto } from '@/lib/sede/bolso';
 import { proximosPassos, saudacao, type Dia } from '@/lib/sede/gerente';
 import { INTERVALO, frase, type Gatilho } from '@/lib/sede/humor';
 import { REGIAO_EXEMPLO, type Regiao } from '@/lib/sede/regiao';
@@ -21,7 +21,7 @@ import type { Colega, Hora, Mundo } from '@/lib/sede/mundo';
 import { CSS_SEDE } from './estilo';
 import { lembrarNoNavegador, querAbrirDireto } from '@/lib/sede/padrao';
 import { Celular, canalDm, canalSala, type Msg } from './Celular';
-import { Carteira, CartaoGente, ComoJogar, Encontro, Lojinha, Missoes, Moeda, RoletaPainel, Social } from './Lazer';
+import { Carteira, CartaoGente, ComoJogar, Encontro, Extrato, Lojinha, Missoes, Moeda, Social } from './Lazer';
 import { MapaInteiro, MiniMapa } from './Mapa';
 import { Alavanca, Aparencia, Barra, IC, Ic, Rosto, RostoJanete } from './Pecas';
 import { ATRASOS, CHAT_INICIAL, LEADS_NOVOS, NA_RUA, PAPOS, PASSEIO, RESPOSTAS, TREINO, type Contato, type NaRua } from './roteiro';
@@ -85,7 +85,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const [celular, setCelular] = useState<false | 'papo' | 'gente' | 'ajustes'>(false); const [canal, setCanal] = useState('geral'); const [lidas, setLidas] = useState(0);
   const [comSom, setComSom] = useState(true); const [tocaMusica, setTocaMusica] = useState(true); const [plano, setPlano] = useState(false); const [leve, setLeve] = useState(false); const [hora, setHora] = useState<Hora>('dia'); const [toque, setToque] = useState(false);
   const [feed, setFeed] = useState<{ id: number; t: string; q?: boolean }[]>([]); const [subiu, setSubiu] = useState<{ n: number; titulo: string } | null>(null); const [visitadas, setVisitadas] = useState<Set<string>>(new Set()); const [fotos, setFotos] = useState<Record<string, string>>({});
-  const [salaAqui, setSalaAqui] = useState<SalaId | null>(null); const [salaFixa, setSalaFixa] = useState<SalaId>('recepcao'); const [recado, setRecado] = useState(recadoInicial || ''); const [foco, setFoco] = useState<number | null>(null); const [resta, setResta] = useState(0); const [visita, setVisita] = useState<string | null>(null);
+  const [salaAqui, setSalaAqui] = useState<SalaId | null>(null); const [salaFixa, setSalaFixa] = useState<SalaId>('recepcao'); const [recado, setRecado] = useState(recadoInicial || ''); const [extratoAberto, setExtratoAberto] = useState(false); const [visita, setVisita] = useState<string | null>(null);
   const [e, setE] = useState<EstadoDemo>(DEMO_INICIAL); const [ganho, setGanho] = useState({ pontos: 0, marcadas: 0, vendas: 0 }); const [praca, setPraca] = useState(false); const [falou, setFalou] = useState(!demo); const [extras, setExtras] = useState<NaRua[]>([]); const nLead = useRef(0);
   const [colegas, setColegas] = useState<Colega[]>(dados.colegas); const [msgsDemo, setMsgsDemo] = useState<Msg[]>(() => (demo ? CHAT_INICIAL.map((m, i) => ({ ...m, id: `i${i}`, em: i })) : [])); const [mudoDemo, setMudoDemo] = useState(false); const [falando, setFalando] = useState<string | null>(null);
   const [passeio, setPasseio] = useState<number | null>(null); const [chegou, setChegou] = useState(false); const [depo, setDepo] = useState<string | null>(null); const [humor, setHumor] = useState(true); const [retro, setRetro] = useState(false);
@@ -106,7 +106,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const conquistar = useCallback((k: string) => setE((s) => (s.itens.includes(k) ? s : { ...s, itens: [...s.itens, k] })), []); const itensVistos = useRef(0);
   useEffect(() => { if (e.itens.length > itensVistos.current) avisar('Objeto novo na tua sala'); itensVistos.current = e.itens.length; }, [e.itens, avisar]);
   useEffect(() => { if (!pronto) return; const c = visita ? colegas.find((x) => x.id === visita) : null; mundo.current?.salaDeQuem(c ? c.nome : nome || 'Você', c ? ['planta', 'foguete', 'predinho', 'caneca', 'chave'].filter((_, i) => (c.nome.charCodeAt(0) + i) % 2 === 0) : e.itens); }, [pronto, visita, colegas, nome, e.itens]);
-  const muda = useCallback((p: Partial<EstadoDemo>) => setE((s) => ({ ...s, ...p })), []); const aposDaRoleta = useRef<Gatilho | null>(null); const fechar = useCallback(() => { setPainel((p) => { if (p === 'roleta' && aposDaRoleta.current) { contar.current(aposDaRoleta.current, 600); aposDaRoleta.current = null; } else if (p && (['academia', 'cozinha', 'coworking', 'reuniao', 'churrasco'] as string[]).includes(p)) contar.current(p as Gatilho, 1500); if (p && !p.includes(':') && p !== 'janete') { const s = salaDe(p as SalaId); if (s.social && !s.id.startsWith('churrasco')) mundo.current?.ficar(s.id); } return null; }); setAba(null);
+  const muda = useCallback((p: Partial<EstadoDemo>) => setE((s) => ({ ...s, ...p })), []); const fechar = useCallback(() => { setPainel((p) => { if (p === 'churrasco') contar.current('churrasco', 1500); if (p && !p.includes(':') && p !== 'janete') { const s = salaDe(p as SalaId); if (s.social && !s.id.startsWith('churrasco')) mundo.current?.ficar(s.id); } return null; }); setAba(null);
     const v = voltaDe.current; if (v) { voltaDe.current = null; const t = TAREFA[v.perfil]; temporiza.current.push(setTimeout(() => { if (naRuaAgora.current.some((c) => c.id === v.id)) { const id = ++nFeed.current; setFeed((f) => [...f.slice(-2), { id, t: `${comoChamar(v.nome)} ainda tá esperando. Falta: ${t.passos[t.passos.length - 1].toLowerCase()}`, q: true }]); temporiza.current.push(setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 6500)); } }, 2600)); }
   }, []);
   const eAgora = useRef(e); eAgora.current = e;
@@ -114,12 +114,12 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const contar = useRef<(g: Gatilho, ms?: number, ja?: boolean) => void>(() => undefined); const ultimoDepo = useRef(-1e9); const ocupada = useRef(false);
   contar.current = (g, ms = 900, ja = false) => { if (!ja && (!humor || performance.now() - ultimoDepo.current < INTERVALO[modo] * 1000)) return; if (!ja) ultimoDepo.current = performance.now(); depois(ms, () => { if (ocupada.current) { if (!ja) ultimoDepo.current = -1e9; return; } ultimoDepo.current = performance.now(); setDepo(frase(g)); }); };
   /** Um contato: 1 ponto, 1 de energia e um troco. Cruzou a faixa da Sala de ligação, moeda extra. */
-  const contato = useCallback(() => { const antes = eAgora.current.contatos; pontuar(PTS.contato, 'contato'); setE((s) => ({ ...s, contatos: s.contatos + 1 })); eAgora.current = { ...eAgora.current, contatos: antes + 1 }; const f = faixaDe(antes, antes + 1); poeBolso({ ...bolsoAgora.current, moedas: bolsoAgora.current.moedas + moedasDeContato(antes, antes + 1) }); fiz('contato'); if (f) { avisar(`${f.n} contatos hoje! +${f.moedas} moedas`, true); som.nivel(); if (f.n === 10) contar.current('dez', 5200); } }, [pontuar, poeBolso, fiz, avisar]);
+  const contato = useCallback(() => { const antes = eAgora.current.contatos; pontuar(PTS.contato, 'contato'); setE((s) => ({ ...s, contatos: s.contatos + 1 })); eAgora.current = { ...eAgora.current, contatos: antes + 1 }; const f = faixaDe(antes, antes + 1); poeBolso(pagarContatos(bolsoAgora.current, antes, antes + 1)); fiz('contato'); if (f) { avisar(`${f.n} contatos hoje! +${f.moedas} moedas`, true); som.nivel(); if (f.n === 10) contar.current('dez', 5200); } }, [pontuar, poeBolso, fiz, avisar]);
   // CRM de verdade: o que foi registrado lá paga moeda e conta missão aqui, uma vez só, mesmo recarregando a página
   useEffect(() => {
     if (demo || !pronto || !jaLeu.current) return; const dia = ymd(new Date()); if (bolsoAgora.current.ultimoDia !== dia) poeBolso(abrirDia(bolsoAgora.current, dia));
     const antes = bolsoAgora.current.hoje.contato || 0; const agora = dados.contatosHoje || 0; const n = agora - antes;
-    if (n > 0) { const f = faixaDe(antes, agora); const veio = moedasDeContato(antes, agora); poeBolso({ ...bolsoAgora.current, moedas: bolsoAgora.current.moedas + veio }); fiz('contato', n); mundo.current?.moedas(Math.min(30, veio)); if (f) { avisar(`${f.n} contatos hoje! +${f.moedas} moedas`, true); som.nivel(); } }
+    if (n > 0) { const f = faixaDe(antes, agora); const b0 = bolsoAgora.current.moedas; poeBolso(pagarContatos(bolsoAgora.current, antes, agora)); const veio = bolsoAgora.current.moedas - b0; fiz('contato', n); mundo.current?.moedas(Math.min(30, veio)); if (f) { avisar(`${f.n} contatos hoje! +${f.moedas} moedas`, true); som.nivel(); } }
     const lenhas = (dados.marqueiHoje || 0) - (bolsoAgora.current.hoje.lenha || 0); if (lenhas > 0) { fiz('lenha', lenhas); avisar(lenhas === 1 ? 'Visita marcada. Mais uma lenha na costela' : `${lenhas} visitas marcadas. Mais lenha na costela`, true); contar.current('marcou', 2600); }
   }, [demo, pronto, dados.contatosHoje, dados.marqueiHoje, bolsoInicial, poeBolso, fiz, avisar]);
   const juntar = useCallback((s: SalaId, ms: number, ids?: string[]) => { setColegas((l) => l.map((c) => (!ids || ids.includes(c.id) ? { ...c, sala: s } : c))); depois(ms, () => setColegas((l) => l.map((c) => { const o = dados.colegas.find((d) => d.id === c.id); return o && c.sala === s && (!ids || ids.includes(c.id)) ? { ...c, sala: o.sala } : c; }))); }, [dados.colegas, depois]);
@@ -128,7 +128,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   // ── quem está na rua ──
   const pegos = e.resolvidos; const abertos = useRef(new Set<string>());
   const naRua: Solto[] = useMemo(() => (demo ? [...NA_RUA, ...extras].filter((c) => !pegos.includes(c.id)).map((c) => ({ id: c.id, perfil: c.perfil, nome: c.nome, nota: c.nota, x: c.x, z: c.z, vip: c.vip ?? ehVip(c.id), visual: c.visual })) : clientesNaRua(dados.pendencias || [], Date.now())), [demo, extras, pegos, dados.pendencias]);
-  naRuaAgora.current = naRua; const errou = useRef(false);
+  naRuaAgora.current = naRua; const errou = useRef(false); const contatosAgora = useRef(0);
   const ganhou = useCallback((b: Solto, perfeito: boolean) => { cumprir.current('crm'); avisar(`${TAREFA[b.perfil].feito}: ${b.nome}`, true); const antes = bolsoAgora.current.moedas; poeBolso(guardarCliente(bolsoAgora.current, b.perfil, b.vip, fichaDe(b.perfil).moedas + (perfeito ? 5 : 0))); const veio = bolsoAgora.current.moedas - antes; mundo.current?.aviso(veio ? `+${veio} moedas` : 'Na carteira', 'info'); som.lead(); fiz('cliente'); }, [poeBolso, fiz, avisar]);
   const vistos = useRef<Solto[]>([]);
   useEffect(() => {
@@ -142,21 +142,20 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   useEffect(() => { if (demo && atrasosPend === 0 && atrasosAntes.current > 0) depois(700, () => { pontuar(PTS.diaLimpo, 'dia sem atraso'); conquistar('ampulheta'); contar.current('limpo', 2400); }); atrasosAntes.current = atrasosPend; }, [demo, atrasosPend, depois, pontuar, conquistar]);
 
   // ── energia: ligação puxa lead ──
-  const energia = demo ? energiaDe(e.contatos, e.leads + 2, bolso.hoje.leadsExtra || 0) : dados.energia ?? ENERGIA_MAX; const energiaAgora = useRef(energia); energiaAgora.current = energia; const contatosHoje = demo ? e.contatos : dados.contatosHoje || 0; const leadsHoje = demo ? e.leads + 2 : dados.leadsHoje || 0; const trava = demo || !!dados.energiaTrava; const travaAgora = useRef(trava); travaAgora.current = trava;
+  const energia = demo ? energiaDe(e.contatos, e.leads + 2, bolso.hoje.leadsExtra || 0) : dados.energia ?? ENERGIA_MAX; const energiaAgora = useRef(energia); energiaAgora.current = energia; const contatosHoje = demo ? e.contatos : dados.contatosHoje || 0; contatosAgora.current = contatosHoje; const leadsHoje = demo ? e.leads + 2 : dados.leadsHoje || 0; const trava = demo || !!dados.energiaTrava; const travaAgora = useRef(trava); travaAgora.current = trava;
 
   // ── o mundo avisa, a tela responde ──
-  const aoUsar = useRef<(p: AlvoId) => void>(() => undefined); const aoChegar = useRef<(p: AlvoId | null) => void>(() => undefined); const aoLead = useRef<(x: number, z: number) => void>(() => undefined); const aoMoeda = useRef<(i: number) => void>(() => undefined); const aoSala = useRef<(s: SalaId | null) => void>(() => undefined); const presenca = useRef(aoPresenca); presenca.current = aoPresenca; const seguidas = useRef({ n: 0, t: 0 });
+  const aoUsar = useRef<(p: AlvoId) => void>(() => undefined); const aoChegar = useRef<(p: AlvoId | null) => void>(() => undefined); const aoLead = useRef<(x: number, z: number) => void>(() => undefined); const aoSala = useRef<(s: SalaId | null) => void>(() => undefined); const presenca = useRef(aoPresenca); presenca.current = aoPresenca;
   aoUsar.current = (p) => {
     // sentar e carinho na Nega não abrem janela nenhuma
     if (p.startsWith('assento:')) { mundo.current?.sentar(Number(p.slice(8))); return; } if (p === 'cao:nega') { mundo.current?.agradar(); return; }
     som.clique(); setMapa(false); setPainel(p); if (p === 'janete') { setFalou(true); cumprir.current('janete'); return; } if (p.startsWith('cliente:')) { ultimoCli.current = p.slice(8); cumprir.current('cliente'); return; } if (p.startsWith('gente:')) return; const s = salaDe(p as SalaId); if (s.id !== 'mesa') setVisita(null); if (!visitadas.has(p)) { setVisitadas((v) => new Set(v).add(p)); fiz('sala'); } setAba(s.rota || null); presenca.current?.({ sala: s.id, ocupado: true }); };
   aoChegar.current = setPerto;
   aoSala.current = (s) => { setSalaAqui(s); if (s) setSalaFixa(s); presenca.current?.({ sala: s || 'recepcao' }); };
-  aoMoeda.current = (i) => { const a = seguidas.current; const agora = performance.now(); a.n = agora - a.t < 1300 ? a.n + 1 : 0; a.t = agora; som.moeda(a.n); poeBolso({ ...bolsoAgora.current, chao: [...bolsoAgora.current.chao, i] }); fiz('moeda'); };
   aoLead.current = (x, z) => {
     setPraca(false);
-    if (demo) { const l = LEADS_NOVOS[nLead.current++ % LEADS_NOVOS.length]; const id = `${l.id}-${nLead.current}`; setE((s) => ({ ...s, leads: s.leads + 1 })); pontuar(PTS.leadRapido, 'lead rápido'); setExtras((q) => [...q, { ...l, id, x: x + 1.5, z }]); depois(350, () => setPainel(`cliente:${id}`)); return; }
-    void aoPegarLead?.().then((ok) => { if (ok) { mundo.current?.aviso('Lead teu!', 'info'); som.lead(); setPainel('crm'); setAba('/dashboard/crm'); } else avisar('Outro corretor pegou esse antes'); });
+    if (demo) { const l = LEADS_NOVOS[nLead.current++ % LEADS_NOVOS.length]; const id = `${l.id}-${nLead.current}`; setE((s) => ({ ...s, leads: s.leads + 1 })); pontuar(PTS.leadRapido, 'lead rápido'); poeBolso(pagarLead(bolsoAgora.current)); setExtras((q) => [...q, { ...l, id, x: x + 1.5, z }]); depois(350, () => setPainel(`cliente:${id}`)); return; }
+    void aoPegarLead?.().then((ok) => { if (ok) { poeBolso(pagarLead(bolsoAgora.current)); mundo.current?.aviso('Lead teu!', 'info'); som.lead(); setPainel('crm'); setAba('/dashboard/crm'); } else avisar('Outro corretor pegou esse antes'); });
   };
 
   // O mundo só é baixado quando a Sede abre: o resto do CRM não paga por ele
@@ -166,10 +165,10 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
       if (!vivo || !caixa.current) return;
       try {
         m = new M(caixa.current, { nome: nome || 'Você', visual, pode: dados.pode, nivel: Number.isInteger(nv) ? nv : undefined, aoNivel: (n) => guarda.por('nivel', String(n)), leve: tocavel || (navigator.hardwareConcurrency || 8) <= 2, qualidadeFixa: process.env.NODE_ENV !== 'production' && navigator.webdriver, semMovimento: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          aoChegarPerto: (p) => aoChegar.current(p), aoUsar: (p) => aoUsar.current(p), aoSala: (s) => aoSala.current(s), aoMoeda: (i) => aoMoeda.current(i), aoAndar: (x, z) => { presenca.current?.({ x, z, ocupado: false }); const p = partida.current; if (p && Math.hypot(x - p.x, z - p.z) > 3) cumprir.current('andar'); }, aoSentar: (a) => { if (a) cumprir.current('sentar'); },
+          aoChegarPerto: (p) => aoChegar.current(p), aoUsar: (p) => aoUsar.current(p), aoSala: (s) => aoSala.current(s), aoAndar: (x, z) => { presenca.current?.({ x, z, ocupado: false }); const p = partida.current; if (p && Math.hypot(x - p.x, z - p.z) > 3) cumprir.current('andar'); }, aoSentar: (a) => { if (a) cumprir.current('sentar'); },
           podeLead: () => !travaAgora.current || energiaAgora.current >= ENERGIA_LEAD, aoNegarLead: () => { som.erro(); avisar(`Falta energia. Faz ${ENERGIA_LEAD - energiaAgora.current} ${ENERGIA_LEAD - energiaAgora.current === 1 ? 'contato' : 'contatos'} e volta aqui`, true); }, aoPegarLead: (x, z) => aoLead.current(x, z),
-          aoGol: () => { som.gol(); avisar('Goool!', true); fiz('gol'); }, aoAgradar: () => { som.cao(); fiz('carinho'); },
-          podeSorteNega: () => sorteDaNega(bolsoAgora.current) !== null, aoSorteNega: () => { const b = sorteDaNega(bolsoAgora.current); if (!b) return; poeBolso(b); som.cao(); avisar(`A Nega te deu sorte: +${SORTE_NEGA.moedas} moedas`, true); } });
+          aoGol: () => { som.gol(); avisar('Goool!', true); }, aoAgradar: () => { som.cao(); fiz('carinho'); },
+          podeSorteNega: () => sorteDaNega(bolsoAgora.current, contatosAgora.current) !== null, aoSorteNega: () => { const b = sorteDaNega(bolsoAgora.current, contatosAgora.current); if (!b) return; poeBolso(b); som.cao(); avisar(`A Nega te deu sorte: +${SORTE_NEGA.moedas} moedas`, true); } });
       } catch (erro) { console.error('A Sede não abriu:', erro); setSemWebgl(true); return; }
       mundo.current = m; m.travar(true); m.hora(h); if (jaLeve) m.modoLeve(true); m.regiao(dados.regiao || REGIAO_EXEMPLO); if (process.env.NODE_ENV !== 'production') (window as any).__sede = m; setPronto(true);
     }).catch((erro) => { console.error('A Sede não carregou:', erro); setSemWebgl(true); });
@@ -180,7 +179,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const estadoPainel = painel; const cobre = !!painel || mapa || carteira || ajuda || depo !== null; ocupada.current = cobre || passeio !== null || !dentro || foco !== null || salaAqui === 'ligacao';
+  const estadoPainel = painel; const cobre = !!painel || mapa || carteira || ajuda || extratoAberto || depo !== null; ocupada.current = cobre || passeio !== null || !dentro || salaAqui === 'ligacao';
   useEffect(() => { if (!demo) setColegas(dados.colegas); }, [demo, dados.colegas]);
   useEffect(() => { if (pronto) mundo.current?.colegas(colegas); }, [pronto, colegas]);
   const andares = useRef(-1); useEffect(() => { if (!pronto) return; const n = dados.vendas; if (!demo && andares.current >= 0 && n > andares.current && dentro) { mundo.current?.subirAndar(!cobre); som.venda(); avisar('Venda na casa! O prédio subiu um andar', true); } else mundo.current?.definirAndares(n); andares.current = n; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pronto, dados.vendas]);
@@ -193,7 +192,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   useEffect(() => { if (pronto) mundo.current?.vista2D(plano && dentro, retro); }, [plano, dentro, pronto, retro]);
   useEffect(() => { if (pronto) mundo.current?.hora(hora); }, [hora, pronto]);
   useEffect(() => { ligarSom(comSom); if (dentro) musica(comSom && tocaMusica); }, [comSom, tocaMusica, dentro]);
-  useEffect(() => { if (pronto) mundo.current?.petSegue(!!bolso.usando.pet); }, [pronto, bolso.usando.pet]); useEffect(() => { if (pronto) mundo.current?.moedasPegas(bolso.chao); /* só quando vira o dia ou carrega */ /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pronto, bolso.ultimoDia]);
+  useEffect(() => { if (pronto) mundo.current?.petSegue(!!bolso.usando.pet); }, [pronto, bolso.usando.pet]);
   useEffect(() => { if (demo || !pronto || !dentro) return; if (dados.lead) { mundo.current?.tirarLead(); mundo.current?.soltarLead(); som.lead(); avisar('Lead novo na praça! Corre lá', true); setPraca(true); } else { mundo.current?.tirarLead(); setPraca(false); } }, [demo, dados.lead, pronto, dentro, avisar]);
 
   // ── a gerente ──
@@ -225,6 +224,15 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   useEffect(() => { mundo.current?.apontar(alvo); }, [alvo, pronto]);
   const irAgora = () => { if (passoInicio === 'sentar' && assentoGuia !== null) { mundo.current?.sentar(assentoGuia); return; } if (praca && falou && !passoInicio) { if (energia >= ENERGIA_LEAD) mundo.current?.irAoLead(); else mundo.current?.irPara('ligacao', true); } else if (alvo?.includes(':')) mundo.current?.irAte(alvo, true); else if (alvo) mundo.current?.irPara(alvo as PontoId, true, true); };
 
+  // ── o que o CRM conta em cada lugar: atraso em vermelho na Central, visita de hoje na Agenda ──
+  const atrasados = demo ? atrasosPend : dados.dia.atrasadas || 0; const visitasHoje = dados.dia.hoje?.length || 0; const paradas = dados.dia.propostas || 0;
+  useEffect(() => { if (!pronto) return; const l: { sala: SalaId; texto: string; alerta: boolean }[] = [];
+    if (atrasados > 0) l.push({ sala: 'crm', texto: atrasados === 1 ? '1 atrasado' : `${atrasados} atrasados`, alerta: true });
+    if (visitasHoje > 0) l.push({ sala: 'agenda', texto: visitasHoje === 1 ? '1 visita hoje' : `${visitasHoje} visitas hoje`, alerta: false });
+    if (paradas > 0) l.push({ sala: 'war', texto: paradas === 1 ? '1 parada' : `${paradas} paradas`, alerta: true });
+    if (contatosHoje > 0) l.push({ sala: 'ligacao', texto: `${contatosHoje} ${contatosHoje === 1 ? 'contato' : 'contatos'} hoje`, alerta: false });
+    mundo.current?.selos(l.filter((x) => dados.pode.includes(x.sala))); }, [pronto, atrasados, visitasHoje, paradas, contatosHoje, dados.pode]);
+
   // ── a praça ──
   const pracaAntes = useRef(-1); useEffect(() => { if (!pronto || !dentro) return; const n = naRua.length; if (pracaAntes.current > 0 && n === 0) { avisar('Praça limpa! Ninguém mais esperando por ti', true); som.venda(); mundo.current?.confete(undefined, 70); mundo.current?.fogosAqui(); } pracaAntes.current = n; }, [naRua.length, pronto, dentro, avisar]);
   const irProximo = () => { const c = naRua[0]; if (!c) return; som.clique(); mundo.current?.irAte(`cliente:${c.id}`, true); };
@@ -242,8 +250,6 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   useEffect(() => { if (!demo || !salaVoz || !daSala.length) { setFalando(null); return; } const t = setInterval(() => setFalando(Math.random() < 0.3 ? null : daSala[Math.floor(Math.random() * daSala.length)].id), 1600); return () => clearInterval(t); }, [demo, salaVoz, daSala]);
   const vozes = voz ? voz.pessoas : daSala.map((c) => ({ id: c.id, nome: c.nome, falando: falando === c.id })); const mudo = voz ? voz.mudo : mudoDemo;
 
-  // ── tempo de foco ──
-  useEffect(() => { if (foco === null) return; const t = setInterval(() => { const r = Math.max(0, Math.round((foco - Date.now()) / 1000)); setResta(r); if (r === 0) { setFoco(null); const paga = moedasDeFoco(bolsoAgora.current); poeBolso({ ...bolsoAgora.current, moedas: bolsoAgora.current.moedas + paga }); fiz('foco'); avisar(paga ? `Foco terminado! +${paga} moedas` : 'Foco terminado! Hoje já rendeu o que tinha', true); som.nivel(); } }, 500); return () => clearInterval(t); }, [foco, poeBolso, fiz, avisar]);
 
   // A demonstração tem vida própria: colegas marcam, um lead cai do céu, alguém vende
   useEffect(() => {
@@ -260,9 +266,9 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   }, [demo, dentro, avisar]);
 
   useEffect(() => {
-    const f = (ev: KeyboardEvent) => { const digita = /^(INPUT|TEXTAREA)$/.test((ev.target as HTMLElement)?.tagName || ''); if (ev.key === 'Escape') { if (depo !== null) setDepo(null); else if (passeio !== null) setPasseio(null); else if (painel) fechar(); else if (mapa) setMapa(false); else if (carteira) setCarteira(false); else if (ajuda) setAjuda(false); else setCelular(false); } if (digita || !dentro || painel) return; const k = ev.key.toLowerCase(); if (passeio !== null) { if (k.startsWith('arrow') || ['w', 'a', 's', 'd'].includes(k)) setPasseio(null); return; } if (k === 'm') setMapa((v) => !v); if (ev.key === '?') setAjuda((v) => !v); if (k === 't') { ev.preventDefault(); setCelular((v) => (v ? false : 'papo')); } };
+    const f = (ev: KeyboardEvent) => { const digita = /^(INPUT|TEXTAREA)$/.test((ev.target as HTMLElement)?.tagName || ''); if (ev.key === 'Escape') { if (depo !== null) setDepo(null); else if (passeio !== null) setPasseio(null); else if (painel) fechar(); else if (mapa) setMapa(false); else if (carteira) setCarteira(false); else if (ajuda) setAjuda(false); else if (extratoAberto) setExtratoAberto(false); else setCelular(false); } if (digita || !dentro || painel) return; const k = ev.key.toLowerCase(); if (passeio !== null) { if (k.startsWith('arrow') || ['w', 'a', 's', 'd'].includes(k)) setPasseio(null); return; } if (k === 'm') setMapa((v) => !v); if (ev.key === '?') setAjuda((v) => !v); if (k === 't') { ev.preventDefault(); setCelular((v) => (v ? false : 'papo')); } };
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
-  }, [dentro, painel, mapa, carteira, fechar, passeio, depo, ajuda]);
+  }, [dentro, painel, mapa, carteira, fechar, passeio, depo, ajuda, extratoAberto]);
 
   // ── placar ──
   const pontos = dados.pontos + ganho.pontos; const temporada = dados.pontosTemporada + ganho.pontos; const vendas = dados.vendas + ganho.vendas; const marcadas = dados.marcadas + ganho.marcadas; const nivel = nivelDe(temporada);
@@ -289,7 +295,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const pertoCli = perto?.startsWith('cliente:') ? naRua.find((c) => c.id === perto.slice(8)) : null; const pertoGente = perto?.startsWith('gente:') ? colegas.find((c) => c.id === perto.slice(6)) : null;
   const usavel = perto && !cobre ? (perto === 'janete' ? 'Falar com a Janete' : perto === 'cao:nega' || perto.startsWith('assento:') ? mundo.current?.verbo(perto) || null : pertoCli ? `Atender ${pertoCli.nome}` : pertoGente ? `Falar com ${pertoGente.nome.split(' ')[0]}` : perto.includes(':') ? null : salaDe(perto as SalaId).acao) : null;
   const titulo = sala ? (sala.id === 'mesa' && visita ? `Sala: ${colegas.find((c) => c.id === visita)?.nome}` : sala.nome) : painel === 'janete' ? 'Janete' : gente?.nome || ''; const legenda = sala ? (sala.rota && !(sala.id === 'mesa' && visita) ? `No CRM: ${sala.aba}` : sala.rende || 'Só existe na Sede') : painel === 'janete' ? 'Gerente da Sede' : 'Colega';
-  const janela = !demo && !!sala?.rota && !!aba && !(sala.id === 'mesa' && visita); const social = sala?.social || sala?.id === 'quiosque' || sala?.id === 'roleta';
+  const janela = !demo && !!sala?.rota && !!aba && !(sala.id === 'mesa' && visita); const social = sala?.social || sala?.id === 'quiosque';
 
   if (semWebgl) return (
     <div className="sd"><style>{CSS_SEDE}</style><div className="sd-entra"><div><p className="sd-titulo d" role="heading" aria-level={1}>A Sede</p><div className="sd-papel"><p>Este aparelho não abre o mundo do jogo. As salas continuam aqui:</p><div className="sd-chips">{SALAS.filter((s) => s.rota && dados.pode.includes(s.id)).map((s) => (demo ? <span key={s.id}>{s.nome}</span> : <a key={s.id} href={s.rota}>{s.nome}</a>))}</div></div></div></div></div>
@@ -327,8 +333,8 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
               <span className="rosto"><Rosto v={visual} t={52} /><b>{nivel.n}</b></span>
               <span><span className="n">{nome || 'Você'} <span>{nivel.titulo}</span></span><span className={`sd-pts${pula ? ' pula' : ''}`}><span className="d">{pontos}</span><small>{posicao ? `${posicao}º na semana` : 'na semana'}</small></span><Barra v={nivel.parte} max={1} /></span>
             </button>
-            <div className="sd-recursos sd-chapa"><span className="energia" title="Energia: contato enche, lead gasta" role="img" aria-label={`Energia ${energia} de ${ENERGIA_MAX}`}>{Array.from({ length: ENERGIA_MAX }, (_, i) => <i key={i} className={i < energia ? 'on' : ''} />)}</span><Moeda n={bolso.moedas} />{bolso.sequencia > 1 && <span className="seq" title="Dias seguidos">{bolso.sequencia} dias</span>}</div>
-            {passeio === null && (naRua.length ? <button className="sd-praca sd-chapa" onClick={irProximo} title="Vai até o cliente mais urgente" aria-label={`${naRua.length} ${naRua.length === 1 ? 'cliente' : 'clientes'} na praça. Ir pro próximo`}><span className="caras" aria-hidden="true">{naRua.slice(0, 4).map((c) => <i key={c.id} style={{ background: fichaDe(c.perfil).cor }} />)}</span><span><b>{naRua.length}</b> na praça</span><em>Próximo</em></button> : <span className="sd-praca limpa sd-chapa">Praça limpa</span>)}
+            <div className="sd-recursos sd-chapa"><span className="energia" title="Energia: contato enche, lead gasta" role="img" aria-label={`Energia ${energia} de ${ENERGIA_MAX}`}>{Array.from({ length: ENERGIA_MAX }, (_, i) => <i key={i} className={i < energia ? 'on' : ''} />)}</span><button type="button" className="sd-moeda-bt" onClick={() => setExtratoAberto(true)} title="De onde vieram as moedas" aria-label={`${bolso.moedas} moedas. Ver de onde vieram`}><Moeda n={bolso.moedas} /></button>{bolso.sequencia > 1 && <span className="seq" title="Dias seguidos">{bolso.sequencia} dias</span>}</div>
+            {passeio === null && (naRua.length ? <button className="sd-praca sd-chapa" onClick={irProximo} title="Vai até o cliente mais urgente" aria-label={`${naRua.length} ${naRua.length === 1 ? 'cliente' : 'clientes'} na praça. Ir pro próximo`}><span className="caras" aria-hidden="true">{naRua.slice(0, 4).map((c) => <i key={c.id} style={{ background: fichaDe(c.perfil).cor }} />)}</span><span><b>{naRua.length}</b><i className="txt"> na praça</i></span><em>Próximo</em></button> : <span className="sd-praca limpa sd-chapa">Praça limpa</span>)}
           </div>
           {passeio === null && !cobre && <div className={`sd-obj sd-chapa${passoInicio ? ' guia' : ''}`} role="status"><RostoJanete t={44} /><p><small>{passoInicio && inicio ? <>Primeiros passos · {inicio.length + 1} de {PASSOS.length}<button type="button" className="pula" onClick={pularInicio}>pular</button></> : 'Janete'}</small>{objetivo}</p>{(alvo || (praca && !passoInicio)) && <button className="sd-bt peq" onClick={irAgora}>{passoInicio === 'sentar' ? 'Sentar' : 'Me leva'}</button>}</div>}
           <div className="sd-ferr">
@@ -344,15 +350,14 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
         {passeio === null && <div className="sd-casa sd-chapa"><p className="tit">Hoje</p><Missoes bolso={bolso} /><p className="tit">A casa</p><ul><li><span>Prédio da temporada<b>{vendas}/{dados.metaVendas}</b></span><Barra v={vendas} max={dados.metaVendas} cor="#e07a63" /></li><li><span>Costela da semana<b>{marcadas}/{META_MARCACOES_SEMANA}</b></span><Barra v={marcadas} max={META_MARCACOES_SEMANA} cor="#f0a24a" /></li></ul></div>}
         <div className="sd-feed" aria-live="polite">{feed.map((f) => <div key={f.id} className={f.q ? 'quente' : ''}>{f.t}</div>)}</div>
         {subiu && <div className="sd-nivel sd-chapa" role="status"><b>Nível {subiu.n}</b><span>{subiu.titulo}</span></div>}
-        {foco !== null && <div className="sd-foco sd-chapa">Foco <b>{Math.floor(resta / 60)}:{String(resta % 60).padStart(2, '0')}</b></div>}
         {!cobre && (<>
           {passeio === null && <div className="sd-baixo">
             {salaVoz && (vozes.length > 0 || voz) && <div className="sd-voz sd-chapa"><span className="on" aria-hidden="true" /><span><b>No áudio</b> {[...vozes.map((v) => v.nome.split(' ')[0]), 'tu'].join(', ')}</span><span className="caras">{vozes.map((v) => { const c = colegas.find((x) => x.id === v.id); return <i key={v.id} className={v.falando ? 'fala' : ''}><Rosto v={c?.visual || visualDe(v.id + v.nome)} t={30} /></i>; })}</span><button className="sd-bt sec peq" aria-pressed={mudo} onClick={() => (voz ? voz.aoMudo() : setMudoDemo(!mudoDemo))}>{mudo ? 'Abrir microfone' : 'Fechar microfone'}</button></div>}
             {salaAqui && !usavel && <div className="sd-lugar sd-chapa"><i style={{ background: COR_TOM[climaDe(salaAqui).tom] }} /><b>{salaDe(salaAqui).nome}</b>{salaDe(salaAqui).rende || climaDe(salaAqui).como}</div>}
             {usavel ? <button className="sd-bt sd-usar" onClick={() => aoUsar.current(perto!)}>{usavel}<kbd>E</kbd></button> : !toque && !salaAqui && <div className="sd-dica sd-chapa">Anda com as setas ou clica no chão. Shift corre</div>}
           </div>}
-          {!toque && <MiniMapa mundo={mundo} aoAbrir={() => setMapa(true)} />}
-          {!celular && passeio === null && <div className="sd-gestos">{([['acena', 'Acenar', IC.oi], ['pula', 'Pular', IC.pula], ['danca', 'Dançar', IC.danca]] as const).map(([g, t, d], i) => <button key={g} className="sd-ic" aria-label={t} title={`${t} (${i + 1})`} onClick={() => { mundo.current?.gesticular(g); som.clique(); }}><Ic d={d} /></button>)}<button className="sd-ic" aria-label="Dar um depoimento pra câmera" title="Depoimento" onClick={() => contar.current(salaAqui === 'quiosque' || (salaAqui && ['academia', 'cozinha', 'coworking', 'reuniao', 'churrasco'].includes(salaAqui)) ? (salaAqui === 'quiosque' ? 'praia' : (salaAqui as Gatilho)) : 'parado', 60, true)}><Ic d={IC.camera} /></button></div>}
+          <MiniMapa mundo={mundo} aoAbrir={() => setMapa(true)} />
+          {!celular && passeio === null && <div className="sd-gestos">{([['acena', 'Acenar', IC.oi], ['pula', 'Pular', IC.pula], ['danca', 'Dançar', IC.danca]] as const).map(([g, t, d], i) => <button key={g} className="sd-ic" aria-label={t} title={`${t} (${i + 1})`} onClick={() => { mundo.current?.gesticular(g); som.clique(); }}><Ic d={d} /></button>)}<button className="sd-ic" aria-label="Dar um depoimento pra câmera" title="Depoimento" onClick={() => contar.current(salaAqui === 'quiosque' ? 'praia' : salaAqui === 'churrasco' ? 'churrasco' : 'parado', 60, true)}><Ic d={IC.camera} /></button></div>}
           {toque && !celular && passeio === null && <Alavanca aoMover={(x, y) => mundo.current?.mover(x, y)} />}
         </>)}
         {celular && !cobre && <Celular eu={eu} msgs={msgs} canal={canal} mudarCanal={setCanal} enviar={(t) => enviar(t)} colegas={colegas} sala={salaFixa} aba={celular} mudarAba={setCelular} aoFechar={() => setCelular(false)} recado={recado} aoIr={(s) => { setCelular(false); levar(s); }} aoAte={(id) => { setCelular(false); setTimeout(() => mundo.current?.irAte(`gente:${id}`), 60); }}
@@ -361,6 +366,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
       </>)}
 
       {mapa && <MapaInteiro mundo={mundo} pode={dados.pode} colegas={colegas} clientes={naRua} regiao={dados.regiao || REGIAO_EXEMPLO} objetivo={alvo} aoIr={levar} aoPasseio={passear} aoCliente={(id) => { setMapa(false); setTimeout(() => mundo.current?.irAte(`cliente:${id}`, true), 60); }} aoPonto={(x, z) => { setMapa(false); setTimeout(() => mundo.current?.pularPara(x, z), 60); }} aoFechar={() => setMapa(false)} />}
+      {extratoAberto && <Extrato bolso={bolso} aoFechar={() => setExtratoAberto(false)} />}
       {ajuda && <ComoJogar bolso={bolso} toque={toque} aoFechar={() => setAjuda(false)} aoRever={() => { guarda.por('inicio', '[]'); inicioAgora.current = []; setInicio([]); setAjuda(false); }} />}
       {carteira && <Carteira bolso={bolso} fotos={fotos} aoFechar={() => setCarteira(false)} />}
 
@@ -378,10 +384,9 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
                 <ol className="sd-passos">{passos.map((p) => <li key={p.id}><div><b>{p.texto}</b><small>{p.porque}</small></div><button className="sd-bt peq" onClick={() => { if (p.id === 'lead' && praca) { fechar(); setTimeout(irAgora, 80); } else if (p.id === 'atraso' && atrasadoNaRua) { fechar(); setTimeout(() => mundo.current?.irAte(`cliente:${atrasadoNaRua.id}`), 80); } else levar(p.sala); }}>Me leva</button></li>)}</ol>
                 <div className="sd-bloco"><p><b>Energia {energia} de {ENERGIA_MAX}.</b> Cada contato enche 1. Cada lead novo gasta {ENERGIA_LEAD}.</p></div>
               </>) : gente ? (
-                <CartaoGente c={gente} aoOi={() => { mundo.current?.gesticular('acena'); fiz('papo'); fechar(); setTimeout(() => { mundo.current?.gestoDe(gente.id, 'acena'); if (demo) { const l = PAPOS[gente.id] || ['Opa!']; mundo.current?.falar(gente.id, l[Math.floor(Math.random() * l.length)]); } }, 500); }} aoPapo={() => abrirPapo(canalDm(gente.id, eu))} aoReuniao={() => { if (demo) { juntar('reuniao', 45000, [gente.id]); mundo.current?.falar(gente.id, 'Bora, te encontro lá!'); } else chat?.enviar(canalDm(gente.id, eu), 'Bora pra Reunião 1? Tô indo pra lá.'); levar('reuniao'); }} aoSala={() => { setVisita(gente.id); fechar(); setTimeout(() => { mundo.current?.irPara('mesa', false); }, 60); }} />
+                <CartaoGente c={gente} aoOi={() => { mundo.current?.gesticular('acena'); fiz('papo'); fechar(); setTimeout(() => { mundo.current?.gestoDe(gente.id, 'acena'); if (demo) { const l = PAPOS[gente.id] || ['Opa!']; mundo.current?.falar(gente.id, l[Math.floor(Math.random() * l.length)]); } }, 500); }} aoPapo={() => abrirPapo(canalDm(gente.id, eu))} aoReuniao={() => { if (demo) { juntar('churrasco', 45000, [gente.id]); mundo.current?.falar(gente.id, 'Bora, te encontro lá!'); } else chat?.enviar(canalDm(gente.id, eu), 'Bora pra churrasqueira? Tô indo pra lá.'); levar('churrasco'); }} aoSala={() => { setVisita(gente.id); fechar(); setTimeout(() => { mundo.current?.irPara('mesa', false); }, 60); }} />
               ) : sala?.id === 'quiosque' ? <Lojinha bolso={bolso} visual={visual} contatosHoje={contatosHoje} leadsHoje={leadsHoje} comLead={trava} aoComprar={comprarProduto} aoUsar={usarProduto} />
-                : sala?.id === 'roleta' ? <RoletaPainel bolso={bolso} aoGirar={(aposta, fatia, fim) => { const g = girar(bolsoAgora.current, aposta, (fatia + 0.5) / 8); if (!g) return; const r = g.bolso; poeBolso({ ...r, moedas: r.moedas - g.ganho }); mundo.current?.rodarRoleta(fatia, () => { poeBolso({ ...bolsoAgora.current, moedas: bolsoAgora.current.moedas + g.ganho }); if (g.vezes > 1) mundo.current?.chuvaDeMoedas(); fim(g.ganho); aposDaRoleta.current = g.vezes === 0 ? 'perdeu' : g.vezes > 1 ? 'ganhou' : null; }); }} />
-                  : social && sala ? <Social id={sala.id} colegas={colegas} foco={foco} aoFoco={(m) => { setFoco(Date.now() + m * 60000); setResta(m * 60); fechar(); }} aoPapo={() => abrirPapo(canalSala(sala.id))} aoVideo={!demo && !voz && sala.voz ? () => window.open('https://meet.google.com/new', '_blank', 'noopener') : undefined} aoBrindar={sala.id === 'churrasco' ? () => { fechar(); if (demo) juntar('churrasco', 30000); depois(400, () => { mundo.current?.comemorar(); mundo.current?.confete(); som.venda(); mundo.current?.aviso('Saúde!', 'info'); conquistar('caneca'); }); } : undefined} />
+                  : social && sala ? <Social id={sala.id} colegas={colegas} aoCerveja={sala.id === 'churrasco' ? () => { fechar(); setTimeout(() => { mundo.current?.segurar('cerveja'); som.clique(); avisar('Cerveja na mão. Saúde!'); }, 80); } : undefined} aoCigarro={sala.id === 'churrasco' ? () => { fechar(); setTimeout(() => mundo.current?.fumar(), 80); } : undefined} aoDeitar={sala.id === 'churrasco' ? () => { fechar(); setTimeout(() => mundo.current?.deitarPerto(sala.x, sala.z), 80); } : undefined} aoPapo={() => abrirPapo(canalSala(sala.id))} aoVideo={!demo && !voz && sala.voz ? () => window.open('https://meet.google.com/new', '_blank', 'noopener') : undefined} aoBrindar={sala.id === 'churrasco' ? () => { fechar(); if (demo) juntar('churrasco', 30000); depois(400, () => { mundo.current?.comemorar(); mundo.current?.confete(); som.venda(); mundo.current?.aviso('Saúde!', 'info'); conquistar('caneca'); }); } : undefined} />
                     : sala?.id === 'mesa' && visita ? <p>Aqui fica o que {colegas.find((c) => c.id === visita)?.nome} já conquistou. Olha a mesa.</p>
                       : demo && sala ? <SalaDemo id={sala.id} j={jogo} /> : <p>{sala ? climaDe(sala.id).como : ''}</p>}
             </div>

@@ -360,7 +360,7 @@ export const CSS_SEDE = `
 .sd-hist li{background:#fff;border:2px solid var(--linha);border-radius:13px;padding:9px 12px;font-size:14px;font-weight:600}
 .sd-hist b{display:block;font-size:12px;color:#8b8199}
 .sd-praca{display:flex;align-items:center;gap:9px;padding:6px 7px 6px 11px!important;border-radius:14px;font-size:14px;font-weight:600;color:#fff!important;background:var(--tinta)!important}
-.sd-praca b{font:700 17px/1 Rajdhani,sans-serif;color:var(--sol)}
+.sd-praca b{font:700 17px/1 Rajdhani,sans-serif;color:var(--sol)}.sd-praca i{font-style:normal}
 .sd-praca .caras{display:flex}
 .sd-praca .caras i{width:14px;height:14px;border-radius:50%;border:2px solid var(--tinta);margin-left:-5px}
 .sd-praca .caras i:first-child{margin-left:0}
@@ -387,4 +387,26 @@ export const CSS_SEDE = `
 @media(max-width:760px){.sd-ajuda{padding:0}.sd-ajuda>section{border-radius:0;border-width:0;height:100%}.sd-ajuda .dentro{grid-template-columns:1fr}.sd-obj.guia small{display:block}.sd-praca{font-size:13px}}
 @media(max-height:620px) and (min-width:761px){.sd-casa,.sd-mini{display:none}}
 @media(prefers-reduced-motion:reduce){.sd *{animation:none!important;transition:none!important}}
+
+.sd-gps{position:absolute!important;left:14px;bottom:20px;width:164px;height:164px;padding:0!important;border-radius:50%!important;background:var(--tinta)!important;box-shadow:0 0 0 4px var(--tinta),0 7px 0 rgba(45,36,64,.3);line-height:0;overflow:visible}
+.sd-gps canvas{width:100%;height:100%;border-radius:50%;display:block;filter:saturate(.85)}
+.sd-gps b{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:var(--sol);color:var(--tinta);font:800 11px/1 Inter,sans-serif;border-radius:7px;padding:3px 5px}
+.sd.toque .sd-gps{left:auto;right:10px;bottom:auto;top:118px;width:112px;height:112px}
+.sd-textos>.sd-selo{font:800 13px/1 Inter,sans-serif;padding:6px 11px;border-radius:999px;background:var(--tinta);color:#fff;box-shadow:0 3px 0 rgba(30,20,50,.35);display:flex;align-items:center;gap:6px}
+.sd-textos>.sd-selo.alerta{background:#e0264a;animation:sd-pulsa 1.6s ease-in-out infinite}
+.sd-textos>.sd-selo.alerta:before{content:'!';display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#fff;color:#e0264a;font-size:12px}
+@keyframes sd-pulsa{50%{box-shadow:0 3px 0 rgba(30,20,50,.35),0 0 0 7px rgba(224,38,74,.25)}}
+.sd-moeda-bt{background:none!important;padding:0!important;color:inherit!important;cursor:pointer;border-radius:8px;font:inherit}
+.sd-moeda-bt:hover{filter:brightness(1.18)}
+.sd-ajuda header .saldo{font-weight:700;font-size:18px}
+.sd-extrato{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.sd-extrato li{display:flex;justify-content:space-between;gap:10px;background:#fff;border:2px solid var(--linha);border-radius:12px;padding:8px 12px;font-size:14px}
+.sd-extrato b{font:700 17px/1 Rajdhani,sans-serif;color:#1f7a4a}
+.sd-tabela{width:100%;border-collapse:collapse;font-size:13.5px}
+.sd-tabela th{text-align:left;font-size:12px;color:#8b8199;padding:4px 6px;border-bottom:2px solid var(--linha)}
+.sd-tabela td{padding:7px 6px;border-bottom:1px solid var(--linha);vertical-align:top}
+.sd-tabela td:nth-child(2){white-space:nowrap}
+@media(max-width:760px){.sd-gps{display:block!important;width:118px;height:118px;left:10px;bottom:14px}.sd-tabela{font-size:12.5px}
+.sd-esq{grid-template-columns:auto auto;align-items:center}.sd-esq .sd-eu-card{grid-column:1/-1}.sd-praca{padding:5px 6px 5px 9px!important}.sd-praca .caras,.sd-praca .txt{display:none}.sd-praca em{padding:4px 8px}}
+@media(max-height:620px) and (min-width:761px){.sd-gps{display:block!important;width:124px;height:124px}}
 `;
