@@ -1,0 +1,56 @@
+/** A RUA e o BOLSO — um caso por regra. Roda com: node src/lib/__tests__/rua.test.mjs */
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import ts from 'typescript';
+const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'caca-'));
+for (const f of ['rua', 'bolso', 'salas', 'regiao']) fs.writeFileSync(path.join(pasta, `${f}.mjs`), ts.transpileModule(fs.readFileSync(path.resolve(`src/lib/sede/${f}.ts`), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText.replace(/from '\.\/(\w+)'/g, "from './$1.mjs'"), 'utf8');
+const abre = (f) => import('file://' + path.join(pasta, `${f}.mjs`).replace(/\\/g, '/')); const C = await abre('rua'); const B = await abre('bolso'); const S = await abre('salas'); const R = await abre('regiao');
+let falhas = 0; const checa = (nome, a, b) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) falhas++; console.log(`${ok ? 'ok  ' : 'FALHOU'} ${nome}${ok ? '' : `\n        esperado ${JSON.stringify(b)}, veio ${JSON.stringify(a)}`}`); };
+
+const agora = new Date(2027, 0, 13, 10, 0).getTime(); const H = 3_600_000;
+const ps = [{ id: 'a', nome: 'A', venceMs: agora + 3 * H }, { id: 'b', nome: 'B', venceMs: agora - 50 * H }, { id: 'c', nome: 'C', venceMs: agora + 5 * H, visita: true }, { id: 'd', nome: 'D', emNegociacao: true }, { id: 'e', nome: 'E', venceMs: agora + 40 * H }, { id: 'f', nome: 'F' }, { id: 'g', nome: 'G', venceMs: agora - 200 * H }];
+const bs = C.clientesNaRua(ps, agora);
+checa('atrasado, visita, retorno e proposta, nessa ordem; o resto fica em casa', bs.map((b) => [b.id, b.perfil]), [['g', 'atrasado'], ['b', 'atrasado'], ['c', 'visita'], ['a', 'retorno'], ['d', 'proposta']]);
+checa('a nota diz o atraso e a hora', bs.map((b) => b.nota).slice(0, 4), ['Atrasado há 8 dias', 'Atrasado há 2 dias', 'Hoje às 15h', 'Hoje às 13h']);
+checa('mesmo cliente, mesmo canto, no mesmo dia', JSON.stringify(C.clientesNaRua(ps, agora + H)) !== '' && C.clientesNaRua(ps, agora).map((b) => b.x), bs.map((b) => b.x));
+checa('ninguém divide canto', new Set(C.espalhar(Array.from({ length: 36 }, (_, i) => ({ id: `x${i}` })), 'd').map((b) => `${b.x},${b.z}`)).size, 36);
+checa('não lota a cidade', C.clientesNaRua(Array.from({ length: 80 }, (_, i) => ({ id: `y${i}`, nome: 'Y', venceMs: agora - H * i - 1 })), agora).length, 12);
+const br = Array.from({ length: 4000 }, (_, i) => C.ehVip(`id-${i}`)).filter(Boolean).length; checa('mais ou menos 1 em 16 é VIP', br > 180 && br < 330, true);
+checa('todo perfil tem o que fazer; quem resolve no CRM começa abrindo a ficha', Object.entries(C.TAREFA).filter(([, t]) => !t.passos.length || (t.crm && !/^Abre/.test(t.passos[0]))).map(([k]) => k), []);
+checa('chama pelo primeiro nome, mas Dona, Seu e Dr. vão junto', ['Dona Célia', 'Seu Osvaldo', 'Dr. Alves', 'Kelly Souza'].map(C.comoChamar), ['Dona Célia', 'Seu Osvaldo', 'Dr. Alves', 'Kelly']);
+checa('nenhum canto fica dentro de sala', C.CANTOS.filter(([x, z]) => S.SALAS.some((s) => Math.abs(x - s.x) < s.w / 2 && Math.abs(z - s.z) < s.d / 2)), []);
+
+const b0 = B.abrirDia(B.bolsoVazio(), '2027-01-13');
+checa('primeiro dia começa a sequência', [b0.sequencia, b0.ultimoDia], [1, '2027-01-13']);
+checa('dia seguinte soma; o mesmo dia não', [B.abrirDia(b0, '2027-01-14').sequencia, B.abrirDia(b0, '2027-01-13').sequencia], [2, 1]);
+checa('sexta → segunda não quebra', B.abrirDia({ ...b0, ultimoDia: '2027-01-15', sequencia: 4 }, '2027-01-18').sequencia, 5);
+checa('faltou um dia útil, volta pro 1', B.abrirDia({ ...b0, ultimoDia: '2027-01-13', sequencia: 9 }, '2027-01-15').sequencia, 1);
+checa('virar o dia zera os contadores e guarda as moedas', (({ hoje, pagas, moedas }) => [hoje, pagas, moedas])(B.abrirDia({ ...b0, hoje: { cliente: 5 }, pagas: ['cliente3'], moedas: 77 }, '2027-01-14')), [{}, [], 77]);
+let ok = true; for (const est of B.ESTILOS) for (let d = 1; d <= 28; d++) { const m = B.missoesDoDia(`2027-02-${String(d).padStart(2, '0')}`, est.id); if (!m.every((x) => x.feito === 'contato')) ok = false; if (new Set(m.map((x) => x.id)).size !== 3 || m[0].id !== 'contato5' || !(m[0].alvo < m[1].alvo && m[1].alvo < m[2].alvo)) ok = false; } checa('todo dia tem 3 missões diferentes, todas de contato e em degraus', ok, true);
+let e = B.fazer(b0, 'contato', 4); checa('missão só paga quando fecha', [e.prontas.length, e.bolso.moedas], [0, 0]); e = B.fazer(e.bolso, 'contato'); checa('fechou, pagou', [e.prontas.map((m) => m.id), e.bolso.moedas], [['contato5'], 25]); checa('não paga de novo', B.fazer(e.bolso, 'contato').bolso.moedas, 25);
+let t = b0; let baus = 0; for (const m of B.missoesDoDia(b0.ultimoDia)) { const r = B.fazer(t, m.feito, m.alvo); t = r.bolso; if (r.bau) baus++; } checa('as três abrem o baú, uma vez', [baus, t.bau, B.fazer(t, 'contato', 9).bau], [1, true, false]);
+const palha = B.LOJA.find((p) => p.id === 'palha').preco; checa('compra desconta e não repete', [B.comprar({ ...b0, moedas: palha + 5 }, 'palha').moedas, B.comprar({ ...b0, moedas: palha - 1 }, 'palha'), B.comprar({ ...b0, moedas: 999, comprados: ['palha'] }, 'palha')], [5, null, null]);
+checa('VIP vale o triplo e tem lugar próprio na carteira', (({ carteira, moedas }) => [carteira, moedas])(B.guardarCliente(B.guardarCliente(b0, 'retorno', false, 6), 'retorno', true, 6)), [{ retorno: 1, 'retorno+': 1 }, 24]);
+checa('do 13º cliente do dia em diante entra na carteira, mas não paga', (({ carteira, moedas }) => [carteira, moedas])(B.guardarCliente({ ...b0, hoje: { cliente: 12 } }, 'retorno', false, 6)), [{ retorno: 1 }, 0]);
+checa('visita marcada paga na hora', B.fazer(b0, 'lenha').bolso.moedas, 50);
+checa('a sorte da Nega só vem depois de 3 contatos, e no máximo 2 vezes', [B.sorteDaNega(b0, 2), B.sorteDaNega(b0, 3)?.moedas, B.sorteDaNega({ ...b0, hoje: { nega: 2 } }, 10)], [null, 5, null]);
+checa('lead pego paga 5, até 6 no dia, e conta mesmo depois', [B.pagarLead(b0).moedas, B.pagarLead({ ...b0, hoje: { lead: 6 } }).moedas, B.pagarLead({ ...b0, hoje: { lead: 6 } }).hoje.lead], [5, 0, 7]);
+{ const b = B.fazer(B.pagarContatos(b0, 9, 10), 'lenha').bolso; checa('cada moeda entra com a fonte: o extrato do dia soma o saldo', [b.moedas, b.ganhos, b.total, B.extrato(b.ganhos).map((m) => m.fonte), B.abrirDia(b, '2027-01-14').ganhos, B.abrirDia(b, '2027-01-14').total.lenha], [67, { contato: 2, faixa: 15, lenha: 50 }, { contato: 2, faixa: 15, lenha: 50 }, ['contato', 'faixa', 'lenha'], {}, 50]); }
+checa('a tabela das moedas cobre toda fonte e não tem moeda de passeio', [B.MOEDAS.map((m) => m.fonte).sort(), B.MOEDAS.some((m) => /andar|passe|chão|foco|roleta/i.test(m.acao))], [['bau', 'cliente', 'contato', 'faixa', 'lead', 'lenha', 'missao', 'nega'], false]);
+checa('lixo do banco não derruba o jogo', [B.bolsoValido(null).moedas, B.bolsoValido({ moedas: 'x', comprados: [1, 'nada', 'palha'], carteira: { retorno: 'z' } })].map((x) => (typeof x === 'object' ? [x.moedas, x.comprados, x.carteira] : x)), [0, [0, ['palha'], {}]]);
+checa('faixa da ligação: paga só quando cruza', [B.faixaDe(9, 10)?.n, B.faixaDe(10, 11), B.faixaDe(19, 21)?.n, B.proximaFaixa(12)?.n, B.proximaFaixa(30)], [10, null, 20, 20, null]);
+checa('contato paga 2 até o 30º, mais a faixa que cruzou (mesmo pulando duas)', [B.moedasDeContato(0, 1), B.moedasDeContato(9, 10), B.moedasDeContato(8, 22), B.moedasDeContato(30, 45), B.moedasDeContato(5, 5)], [2, 17, 78, 0, 0]);
+const t0 = new Date(2027, 0, 13, 10, 0).getTime(); const cs = (n, seg, id = (i) => `c${i}`) => Array.from({ length: n }, (_, i) => ({ cliente: id(i), ms: t0 + i * seg * 1000 }));
+checa('registro falso: tudo de uma vez conta 8; mesmo cliente conta 1; no ritmo de mutirão conta tudo', [cs(40, 5), cs(8, 300, () => 'x'), cs(25, 80)].map((l) => B.contatosQueValem(l).length), [8, 1, 25]);
+checa('energia: lead sem contato prende; falou, soltou', [B.energiaCom(0, 0, 1), B.energiaCom(1, 1, 0), B.energiaCom(12, 3, 1)], [0, 1, 4]);
+const rico = { ...b0, moedas: 500 }; const L = (b, c, l) => { const r = B.comprarLead(b, c, l); return r.motivo || [r.bolso.moedas, r.bolso.hoje.leadsExtra]; };
+checa('lead extra: abre com 10 contatos, custa 60 e para em 2 por dia', [L(rico, 9), L(rico, 4), L(rico, 10), L({ ...rico, hoje: { leadsExtra: 1 } }, 10), L({ ...rico, hoje: { leadsExtra: 2 } }, 30)], ['Falta 1 contato pra abrir o lead extra', 'Faltam 6 contatos pra abrir o lead extra', [440, 1], [440, 2], 'Tu já pegou 2 hoje. Amanhã abre de novo']);
+checa('lead extra: sem moeda ou ainda com energia, não gasta', [L({ ...b0, moedas: 48 }, 12), L(rico, 12, 3), L(rico, 12, 7)], ['Faltam 12 moedas pro lead extra', 'Tu ainda tem energia pra pegar lead. Guarda as moedas', [440, 1]]);
+checa('lead extra: não é enfeite (a compra normal recusa), zera no outro dia e volta do banco', [B.comprar(rico, 'leadextra'), B.abrirDia({ ...rico, hoje: { leadsExtra: 2 } }, '2027-01-14').hoje, B.bolsoValido({ hoje: { leadsExtra: 2, gol: 'x' }, comprados: ['leadextra', 'palha'] })].map((x) => (x && x.comprados ? [x.hoje, x.comprados] : x)), [null, {}, [{ leadsExtra: 2 }, ['palha']]]);
+checa('energia: cada lead extra devolve um lead', [B.energiaDe(10, 6), B.energiaDe(10, 6, 1), B.energiaDe(10, 7, 1), B.energiaCom(10, 6, 0, 2)], [0, 2, 0, 4]);
+checa('energia: começa com um lead, ligação enche, lead gasta', [B.energiaDe(0, 0), B.energiaDe(0, 1), B.energiaDe(2, 1), B.energiaDe(50, 0), B.energiaDe(0, 9)], [2, 0, 2, 6, 0]);
+const reg = { cidade: 'X', placas: [], sede: { lat: -26, lng: -48 }, predios: [{ nome: 'norte perto', vendidas: 1, total: 2, lat: -25.99, lng: -48 }, { nome: 'sul longe', vendidas: 1, total: 2, lat: -26.08, lng: -48.01 }, { nome: 'colado', vendidas: 1, total: 2, lat: -25.991, lng: -48 }] }; const lug = R.lugarDosPredios(reg);
+checa('mapa: quem fica ao norte fica pra cima, e o mais longe fica mais longe', [lug[0][1] < lug[1][1], Math.hypot(lug[1][0] - 46, lug[1][1] - 14) > Math.hypot(lug[0][0] - 46, lug[0][1] - 14)], [true, true]);
+checa('mapa: dois prédios vizinhos não ficam um em cima do outro', Math.hypot(lug[0][0] - lug[2][0], lug[0][1] - lug[2][1]) > 11, true); checa('mapa: sem coordenada usa as vagas prontas', R.lugarDosPredios(R.REGIAO_EXEMPLO).length, 3);
+fs.rmSync(pasta, { recursive: true, force: true }); console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTudo certo.'); process.exit(falhas ? 1 : 0);

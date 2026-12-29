@@ -30,6 +30,8 @@ interface Usuario {
     locacao?: boolean;
     /** quem enxerga o espaço Ayra (pré-lançamento) — quem tem Desenvolvedor já vê */
     ayra?: boolean;
+    /** quem vê A Sede (o modo jogo do CRM) enquanto ela não abre pra equipe toda */
+    sede?: boolean;
   };
 }
 
@@ -103,13 +105,13 @@ export default function DeveloperPage() {
     }
   };
 
-  const handlePermissao = async (user: Usuario, tipo: 'admin' | 'developer' | 'locacao' | 'ayra', valor: boolean) => {
+  const handlePermissao = async (user: Usuario, tipo: 'admin' | 'developer' | 'locacao' | 'ayra' | 'sede', valor: boolean) => {
     setMessage(null);
     try {
       const novasPerms = { ...user.permissoes, [tipo]: valor };
       await updateDoc(doc(db, 'usuarios', user.id), { permissoes: novasPerms });
       setCorretores(corretores => corretores.map(c => c.id === user.id ? { ...c, permissoes: novasPerms } : c));
-      setMessage(`Permissão de ${tipo === 'admin' ? 'Admin' : tipo === 'locacao' ? 'Locação' : tipo === 'ayra' ? 'Ayra' : 'Desenvolvedor'} ${valor ? 'concedida' : 'removida'}!`);
+      setMessage(`Permissão de ${tipo === 'admin' ? 'Admin' : tipo === 'locacao' ? 'Locação' : tipo === 'ayra' ? 'Ayra' : tipo === 'sede' ? 'Sede' : 'Desenvolvedor'} ${valor ? 'concedida' : 'removida'}!`);
     } catch (err) {
       setMessage('Erro ao atualizar permissões');
     }
@@ -289,6 +291,7 @@ export default function DeveloperPage() {
                   <th className="px-4 py-3 text-center">Admin</th>
                   <th className="px-4 py-3 text-center" title="Quem enxerga o Setor de Locação — contratos, CPFs e repasses">Locação</th>
                   <th className="px-4 py-3 text-center" title="Quem enxerga o espaço Ayra — mídias, apresentação e mapa do pré-lançamento. Quem tem Desenvolvedor já vê.">Ayra</th>
+                  <th className="px-4 py-3 text-center" title="Quem vê A Sede, o modo jogo do CRM, enquanto ela não abre pra equipe toda">Sede</th>
                   <th className="px-4 py-3 text-center">Desenvolvedor</th>
                   <th className="px-4 py-3 text-center">Excluir</th>
                 </tr>
@@ -311,6 +314,7 @@ export default function DeveloperPage() {
                         ? <input type="checkbox" className="accent-[#C9A54A] opacity-60 cursor-not-allowed" checked disabled title="Já vê o Ayra pelo acesso de Desenvolvedor" />
                         : <input type="checkbox" className="accent-[#C9A54A]" checked={!!corretor.permissoes?.ayra} onChange={e => handlePermissao(corretor, 'ayra', e.target.checked)} />}
                     </td>
+                    <td className="px-4 py-3 text-center"><input type="checkbox" className="accent-[#7CC4FF]" checked={!!corretor.permissoes?.sede} onChange={e => handlePermissao(corretor, 'sede', e.target.checked)} /></td>
                     <td className="px-4 py-3 text-center"><input type="checkbox" className="accent-[#FF1E56]" checked={!!corretor.permissoes?.developer} onChange={e => handlePermissao(corretor, 'developer', e.target.checked)} /></td>
                     <td className="px-4 py-3 text-center">
                       {corretor.tipoConta !== 'imobiliaria' && (

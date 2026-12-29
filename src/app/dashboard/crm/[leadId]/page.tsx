@@ -19,6 +19,7 @@ import { QUALIFICATION_QUESTIONS } from '@/lib/qualificacao';
 import { getDemoLeadById, getDemoInteractions } from '@/lib/espelho/demoData';
 import { CADENCIAS_PADRAO, carregarCadencias, etapaAposAcao, ETAPA_DESCARTADO, ETAPA_MEET_FEITO, ETAPA_VISITA_FEITA, type CadenciasFunil } from '@/lib/circuito';
 import { showToast } from '@/components/ui/toast';
+import { avisarSede } from '@/lib/sede/ponte';
 import LoadingState from '@/components/ui/LoadingState';
 import {
     leadGuardado, contaNaDisciplina, rotuloDaFase, ehNetworking, CAP_INTERESSE_FUTURO,
@@ -309,6 +310,8 @@ export default function LeadDetailPage() {
         setEstadoForcado(null);
         setFechouNoX(false);
         if (msg) showToast(msg, 'success');
+        // aberta na janela da Sede: o cliente agradece no balcão
+        if (lead) avisarSede({ sede: 'atendido', id: lead.id });
         if (foiDescartado.current) {
             // Descartado sai da visão do corretor → vai pro bolsão da área do admin
             foiDescartado.current = false;
@@ -337,9 +340,12 @@ export default function LeadDetailPage() {
     // ------------------------------------------------------------------
     const executarCircuito = useCallback(async (acao: AcaoCircuito): Promise<boolean> => {
         if (!currentUser || !lead) return false;
+        // aberta na janela da Sede: conta pro jogo (contato e visita marcada viram moeda na demonstração)
+        const sinal = () => avisarSede({ sede: 'acao', id: lead.id, contato: !!acao.contatoEfetivo || acao.circuitoTentativas === 'inc', marcou: acao.novaTarefa?.type === 'Visita' || acao.novaTarefa?.type === 'Meet' });
         if (isEspelhoDemo) {
             // No espelho o fluxo anda visualmente (pra demonstrar), mas nada é salvo.
             showToast('Modo demonstração — as ações do circuito não são salvas.', 'info');
+            sinal();
             return true;
         }
         if (readOnly || executandoCircuito) return false;
@@ -362,11 +368,13 @@ export default function LeadDetailPage() {
         if (acao.novaEtapa === ETAPA_DESCARTADO) {
             foiDescartado.current = true;
         }
+        sinal();
         return true;
     }, [currentUser, lead, isEspelhoDemo, readOnly, executandoCircuito, tasks, tasksLoaded, userData?.imobiliariaId]);
 
     // Registro avulso de tentativa de contato (botões "Liguei"/"Chamei no WhatsApp")
     const registrarContato = useCallback((via: 'Ligação' | 'WhatsApp') => {
+        if (lead && !readOnly) avisarSede({ sede: 'acao', id: lead.id, contato: true });
         if (!currentUser || !lead || isEspelhoDemo || readOnly) return;
         addDoc(collection(db, 'leads', lead.id, 'interactions'), {
             type: via,

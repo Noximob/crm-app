@@ -21,6 +21,7 @@ import { usePipelineStages } from '@/context/PipelineStagesContext';
 import { FUNIL_DEFAULT } from '@/lib/funil/default';
 import type { FunilConfig, FunilNode, FunilPasso } from '@/lib/funil/types';
 import { QUALIFICATION_QUESTIONS } from '@/lib/qualificacao';
+import { avisarSede } from '@/lib/sede/ponte';
 import { showToast } from '@/components/ui/toast';
 import LoadingState from '@/components/ui/LoadingState';
 
@@ -291,6 +292,7 @@ export default function LigacaoAtivaPage() {
   };
 
   const registrarTentativa = (c: Contato) => {
+    avisarSede({ sede: 'acao', id: `fria:${c.id}`, contato: true }); // aberta na janela da Sede: conta pro jogo
     if (isEspelhoDemo) {
       setDemoLocal(t => ({
         ...t,

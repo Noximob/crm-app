@@ -18,6 +18,7 @@ import PlantoesModal from './_components/PlantoesModal';
 import LoadingState from '@/components/ui/LoadingState';
 import TourInicial from '@/components/TourInicial';
 import ConvitesMeetPainel from '@/components/ConvitesMeetPainel';
+import CartaoDaSede from '@/components/sede/CartaoDaSede';
 
 interface MetaPessoalData {
   valorAlmejado: number;
@@ -874,7 +875,7 @@ export default function DashboardPage() {
 
   // Meta pessoal (valor almejado) e contribuições para calcular realizado no período
   useEffect(() => {
-    if (!userData?.imobiliariaId) return;
+    if (isEspelhoDemo || !userData?.imobiliariaId) return;
     const imobiliariaId = userData.imobiliariaId;
 
     const unsubMetaPessoal = currentUser?.uid
@@ -906,11 +907,11 @@ export default function DashboardPage() {
       if (typeof unsubMetaPessoal === 'function') unsubMetaPessoal();
       unsubContrib();
     };
-  }, [userData?.imobiliariaId, currentUser?.uid]);
+  }, [userData?.imobiliariaId, currentUser?.uid, isEspelhoDemo]);
 
   // Corretores da imobiliária para o ranking (1º, 2º, 3º)
   useEffect(() => {
-    if (!userData?.imobiliariaId) return;
+    if (isEspelhoDemo || !userData?.imobiliariaId) return;
     const q = query(
       collection(db, 'usuarios'),
       where('imobiliariaId', '==', userData.imobiliariaId),
@@ -919,8 +920,8 @@ export default function DashboardPage() {
     );
     getDocs(q).then((snap) => {
       setCorretoresRanking(snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || 'Corretor' })));
-    });
-  }, [userData?.imobiliariaId]);
+    }).catch((e) => console.error('Erro ao buscar corretores do ranking:', e));
+  }, [userData?.imobiliariaId, isEspelhoDemo]);
 
   // Períodos de Meets & Visitas — criados na Área do administrador (tempo real)
   const [mvPeriodos, setMvPeriodos] = useState<any[]>([]);
@@ -1076,6 +1077,8 @@ export default function DashboardPage() {
     <div className="min-h-full lg:h-full flex flex-col pb-6 lg:pb-0 lg:overflow-hidden">
       {/* Convites de meet sem resposta — só aparece quando tem algum */}
       <ConvitesMeetPainel modo="inicio" />
+      {/* A Sede (modo jogo): opcional, o modo normal continua sendo o padrão */}
+      <CartaoDaSede />
       {/* ===== WAR ROOM — bento grid que preenche exatamente a altura da tela (sem rolagem no desktop) ===== */}
       <div id="trending-section" className="grid grid-cols-6 lg:grid-cols-12 auto-rows-[minmax(84px,auto)] lg:grid-rows-[repeat(6,minmax(72px,1fr))] gap-3 [grid-auto-flow:dense] mt-1 lg:mt-0 lg:flex-1 lg:min-h-0">
 
