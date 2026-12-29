@@ -23,7 +23,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Boneco, limparGeometrias, type Estado } from './boneco';
+import { Boneco, limparGeometrias, materialDeGente, pelar, type Estado } from './boneco';
 import { Grade, RAIO, type Ponto } from './caminhos';
 import { MORROS, montarCenario, montarIlhas, novoAndar, type Cenario } from './cenario';
 import { placasDaCidade, desenharRelogio, escreverPorta, letreiro, mobiliar, montarCasca, type Vivos } from './moveis';
@@ -93,8 +93,8 @@ const RUA: Ponto[] = [[-28, -7.4], [-21.5, 0], [-15, 11.4], [-8.7, 2], [0, 10.4]
 
 type Luz = { alto: string; baixo: string; nevoa: string; hemi: string; chao: string; hemiF: number; sol: string; solF: number; angulo: [number, number, number]; grama: string; areia: string; mar: string; pedra: string; borda: string; exp: number; bloom: number; sala: number; aceso: number; ambiente: number };
 const LUZ: Record<Hora, Luz> = {
-  dia: { alto: '#3a8ee0', baixo: '#cfe5f4', nevoa: '#d4e6f2', hemi: '#dcebff', chao: '#a89c8a', hemiF: 1.25, sol: '#fff1da', solF: 2.75, angulo: [-15, 25, 17], grama: '#8dbd5f', areia: '#f0ddb4', mar: '#27a2c6', pedra: '#e6e5e2', borda: '#f5f5f2', exp: 1.0, bloom: 0.1, sala: 0, aceso: 0.45, ambiente: 0.4 },
-  tarde: { alto: '#7a90cc', baixo: '#ffd2a6', nevoa: '#f3d3b4', hemi: '#f3ecf2', chao: '#a8917c', hemiF: 1.25, sol: '#ffd2a0', solF: 2.95, angulo: [-22, 17, 17], grama: '#b4c786', areia: '#f1dfc0', mar: '#629eae', pedra: '#ecdcc9', borda: '#fff1e0', exp: 1.02, bloom: 0.18, sala: 7, aceso: 0.75, ambiente: 0.36 },
+  dia: { alto: '#3a8ee0', baixo: '#cfe5f4', nevoa: '#d4e6f2', hemi: '#dcebff', chao: '#a89c8a', hemiF: 0.95, sol: '#fff0d6', solF: 3.0, angulo: [-15, 25, 17], grama: '#8dbd5f', areia: '#f0ddb4', mar: '#27a2c6', pedra: '#e6e5e2', borda: '#f5f5f2', exp: 1.02, bloom: 0.1, sala: 0, aceso: 0.45, ambiente: 0.34 },
+  tarde: { alto: '#7a90cc', baixo: '#ffd2a6', nevoa: '#f3d3b4', hemi: '#f3ecf2', chao: '#a8917c', hemiF: 1.0, sol: '#ffcf9a', solF: 3.15, angulo: [-22, 17, 17], grama: '#b4c786', areia: '#f1dfc0', mar: '#629eae', pedra: '#ecdcc9', borda: '#fff1e0', exp: 1.02, bloom: 0.18, sala: 7, aceso: 0.75, ambiente: 0.36 },
   noite: { alto: '#111a33', baixo: '#43546f', nevoa: '#313e55', hemi: '#b2bdd2', chao: '#5b5c5e', hemiF: 1.3, sol: '#c3d0ff', solF: 1.5, angulo: [14, 25, 12], grama: '#6d8f72', areia: '#b3aaa4', mar: '#35638f', pedra: '#a9adb1', borda: '#cfd2d4', exp: 1.1, bloom: 0.26, sala: 30, aceso: 1.0, ambiente: 0.24 },
 };
 
@@ -134,8 +134,12 @@ export class Mundo {
   private velAgora = 0; private dirAnda = { x: 0, z: 1 };
   /** o "E" que aparece em cima do que dá pra usar */
   private dicaEl!: HTMLButtonElement; private anelPerto!: THREE.Mesh;
+  /** Sombra. No nível 0 tudo projeta sombra a cada quadro. Nos outros, a sombra da cidade parada só é refeita
+   *  quando a pessoa anda uns metros, quando algo grande se mexe (parede, portão, andar novo) ou a cada pouco;
+   *  e cada boneco ganha uma sombrinha embaixo (uma malha só pra todos). Sai quase de graça, até em notebook fraco. */
+  private sombraCentro = new V3(1e9, 0, 0); private sombraT = 0; private sombraSuja = true; private sombrinhas!: THREE.InstancedMesh; private m4 = new THREE.Matrix4();
   private negaEl: HTMLDivElement | null = null; private proxSorte = 25; private veu: HTMLDivElement | null = null; private cortarCamera = false;
-  private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Mesh[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0, corre: false, deita: 0, proxCorrida: 35, lambe: 0, indoLamber: false, tombo: 0, miolo: new THREE.Group(), lingua: null as THREE.Mesh | null, zz: 0 };
+  private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Object3D[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0, corre: false, deita: 0, proxCorrida: 35, lambe: 0, indoLamber: false, tombo: 0, miolo: new THREE.Group(), lingua: null as THREE.Object3D | null, zz: 0 };
   private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = ''; private bolaV = new V3(); private golT = 0;
   private rua = new Map<string, NaRua>(); private fogo: FogoDeChao; private fogoEl: HTMLDivElement; private moedaPos: Ponto[] = []; private moedaMalha!: THREE.InstancedMesh; private moedaFora = new Set<number>();
   private aperto: { id: string; t: number; fim: () => void } | null = null; private seguePet = false; private giro: { t: number; de: number; volta: number; fim: () => void } | null = null; private grupoIlhas = new THREE.Group(); private poste: THREE.Group | null = null; private placasIlha: { el: HTMLDivElement; p: THREE.Vector3 }[] = []; private publicado = { x: 0, z: 0, t: 0, anda: false };
@@ -169,18 +173,19 @@ export class Mundo {
     this.vivos = mobiliar(this.ob, this.cena, SALAS, this.paredes);
     desenharRelogio(this.vivos.relogio);
     this.ob.bloquear(FOGO.x, FOGO.z - 0.3, 3.6, 3.4);
+    this.ob.concluir(); // a cidade parada vira poucas malhas
     this.grade = new Grade(this.ob.blocos, MUNDO); this.assentos = this.ob.assentos;
 
     const pode = new Set(op.pode || SALAS.map((s) => s.id));
     this.alvos = [{ id: 'janete' as PontoId, x: JANETE.ponto[0], z: JANETE.ponto[1], cor: JANETE.cor, giro: Math.PI, pose: 'pe' as Pose, raio: 1.6 }, ...SALAS.filter((s) => pode.has(s.id)).map((s) => ({ id: s.id as PontoId, x: s.ponto[0], z: s.ponto[1], cor: s.cor, giro: s.giro, pose: s.pose || 'pe', raio: 1.55 }))];
     this.placas2D = SALAS.map((s) => { const el = document.createElement('div'); el.className = 'sd-placa'; el.textContent = s.nome; el.style.borderColor = s.cor; el.style.display = 'none'; this.camadaTexto.appendChild(el); return { el, p: new V3(s.id === 'captacao' ? s.x + 2.1 : s.x, s.aberta ? 3.9 : 3.2, s.id === 'captacao' ? s.z + 1.5 : s.z - s.d / 2) }; });
-    this.cena.add(this.grupoIlhas); this.montarSinais(); this.montarCao(); this.montarMoedas();
+    this.cena.add(this.grupoIlhas); this.montarSinais(); this.montarCao(); this.montarMoedas(); this.montarSombrinhas();
     this.fogo = new FogoDeChao(this.ob); this.fogo.raiz.position.set(FOGO.x, 0, FOGO.z); this.cena.add(this.fogo.raiz); this.fogoEl = document.createElement('div'); this.fogoEl.className = 'sd-chefe'; this.fogoEl.innerHTML = '<b></b><span><i></i></span>'; this.camadaTexto.appendChild(this.fogoEl);
 
     this.janete = new Boneco(this.ob, VISUAL_JANETE, 1.04); this.janete.raiz.position.set(JANETE.x, 0.06, JANETE.z); this.cena.add(this.janete.raiz); this.rotular(this.janete, `${JANETE.nome}, gerente`, 'sd-janete');
     this.eu = this.criar(op.visual, op.nome, 'sd-eu'); this.eu.raiz.position.copy(this.pos);
-    if (!leve) { this.montarFiltros(); if (this.ao) this.ao.enabled = this.ritmo.nivel === 0; if (this.ritmo.nivel === 3) this.sol.castShadow = false; }
-    this.ouvir();
+    if (!leve) { this.montarFiltros(); if (this.ao) this.ao.enabled = this.ritmo.nivel === 0; }
+    this.sombraDeGente(); this.ouvir();
     this.obs = new ResizeObserver(() => this.medir()); this.obs.observe(el); this.medir();
     this.hora('dia');
     this.camEntrada(this.camPos, this.camOlhar);
@@ -217,16 +222,19 @@ export class Mundo {
     // cabeça: focinho largo, nariz brilhando, olho caramelo e a boca aberta com a língua de fora
     c.cabeca.position.set(0, 0.21, 0.38); k.add(c.cabeca); m(new THREE.SphereGeometry(0.21, 18, 14), pelo, 0, 0.06, 0, c.cabeca).scale.set(1.05, 0.95, 1);
     m(new THREE.CapsuleGeometry(0.095, 0.1, 4, 10), focinho, 0, -0.005, 0.19, c.cabeca).rotation.x = Math.PI / 2; m(new THREE.SphereGeometry(0.048, 10, 8), '#0c0a0b', 0, 0.035, 0.335, c.cabeca, 0.15);
-    c.lingua = m(new THREE.CapsuleGeometry(0.04, 0.07, 3, 8), '#e9707f', 0, -0.085, 0.27, c.cabeca); c.lingua.rotation.x = 0.35; m(new THREE.BoxGeometry(0.13, 0.02, 0.05), '#140f12', 0, -0.06, 0.25, c.cabeca);
+    // língua e pernas ficam num grupo cada (são ossos): mexer nelas é mexer no grupo
+    c.lingua = new THREE.Group(); c.lingua.position.set(0, -0.085, 0.27); c.lingua.rotation.x = 0.35; c.cabeca.add(c.lingua); m(new THREE.CapsuleGeometry(0.04, 0.07, 3, 8), '#e9707f', 0, 0, 0, c.lingua); m(new THREE.BoxGeometry(0.13, 0.02, 0.05), '#140f12', 0, -0.06, 0.25, c.cabeca);
     for (const s of [-1, 1]) {
       m(new THREE.SphereGeometry(0.036, 10, 8), '#c98a3a', s * 0.09, 0.11, 0.17, c.cabeca); m(new THREE.SphereGeometry(0.018, 8, 6), '#120d0b', s * 0.092, 0.112, 0.2, c.cabeca); m(new THREE.SphereGeometry(0.008, 6, 4), '#ffffff', s * 0.085, 0.124, 0.21, c.cabeca);
       const o = m(new THREE.CapsuleGeometry(0.06, 0.13, 3, 8), '#1a1719', s * 0.19, 0.06, -0.03, c.cabeca); o.rotation.z = s * 0.35; o.rotation.x = 0.25;
-      for (const z of [-0.2, 0.2]) c.pernas.push(m(new THREE.CapsuleGeometry(0.065, 0.15, 3, 8), pelo, s * 0.12, -0.27, z));
+      for (const z of [-0.2, 0.2]) { const p = new THREE.Group(); p.position.set(s * 0.12, -0.27, z); k.add(p); m(new THREE.CapsuleGeometry(0.065, 0.15, 3, 8), pelo, 0, 0, 0, p); c.pernas.push(p); }
     }
     // o rabo: grosso na base (a metade já tá ficando gordinha) e afinando na ponta
     c.rabo.position.set(0, 0.07, -0.36); const r1 = m(new THREE.CapsuleGeometry(0.065, 0.14, 4, 10), pelo, 0, 0.08, -0.04, c.rabo); r1.rotation.x = -0.55; const r2 = m(new THREE.CapsuleGeometry(0.035, 0.14, 3, 8), pelo, 0, 0.2, -0.12, c.rabo); r2.rotation.x = -0.35; k.add(c.rabo);
     // coleira da casa com a plaquinha dourada
     m(new THREE.TorusGeometry(0.17, 0.03, 6, 18), '#ff3f5f', 0, 0.15, 0.27).rotation.x = 0.9; m(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 12), '#f2c14e', 0, 0.03, 0.38, k, 0.3).rotation.x = Math.PI / 2;
+    // a Nega inteira num desenho só (o focinho brilhando e a plaquinha ficam soltos)
+    pelar(c.raiz, [k, c.cabeca, c.rabo, ...c.pernas, c.lingua], materialDeGente(this.ob), (q) => { const mt = q.material as THREE.MeshStandardMaterial; return mt.emissiveIntensity > 0 ? null : mt.color.clone(); }, !this.op.leve, new THREE.Sphere(new THREE.Vector3(0, 0.45, 0), 0.95));
     c.raiz.scale.setScalar(1.3); this.cena.add(c.raiz);
     const nome = document.createElement('div'); nome.className = 'sd-nome sd-nega'; nome.textContent = 'Nega'; this.camadaTexto.appendChild(nome); this.negaEl = nome;
   }
@@ -245,7 +253,9 @@ export class Mundo {
 
   // ── Bonecos ────────────────────────────────────────────────────────────────
   private rotular(b: Boneco, nome: string, classe = '', nivel?: number, estilo?: Estilo) { b.etiqueta = document.createElement('div'); b.etiqueta.className = `sd-nome ${classe}`; if (nivel) { const n = document.createElement('b'); n.textContent = String(nivel); if (estilo) { n.style.background = JEITO[estilo].cor; n.style.color = '#fff'; } b.etiqueta.append(n); } b.etiqueta.append(nome); b.balao = document.createElement('div'); b.balao.className = 'sd-balao'; this.camadaTexto.append(b.etiqueta, b.balao); }
-  private criar(v: Visual, nome: string, classe = '', nivel?: number, estilo?: Estilo): Boneco { const b = new Boneco(this.ob, v); this.rotular(b, nome, classe, nivel, estilo); this.cena.add(b.raiz); return b; }
+  private criar(v: Visual, nome: string, classe = '', nivel?: number, estilo?: Estilo): Boneco { const b = new Boneco(this.ob, v); this.rotular(b, nome, classe, nivel, estilo); this.semSombraSeParada(b.raiz); this.cena.add(b.raiz); return b; }
+  /** Quem se mexe só projeta sombra quando a sombra é ao vivo; senão ficava a sombra congelada no chão */
+  private semSombraSeParada(o: THREE.Object3D) { const v = this.sombraViva(); o.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = v; }); }
 
   // ── Entrada ────────────────────────────────────────────────────────────────
   private ouvir() {
@@ -372,7 +382,7 @@ export class Mundo {
   /** Quem está na rua agora. Quem saiu da lista vai embora; quem está fechando termina o aperto de mão. */
   clientes(lista: Solto[]) {
     const ids = new Set(lista.map((b) => b.id)); this.rua.forEach((v, id) => { if (!ids.has(id) && !v.preso) this.irEmbora(id); });
-    lista.forEach((s) => { if (this.rua.has(s.id)) return; const b = new Cliente3D(this.ob, s.perfil, s.vip, s.id, s.visual); const [x, z] = this.livrePerto(s.x, s.z); b.raiz.position.set(x, 0.05, z); b.raiz.rotation.y = Math.random() * 2 - 1; this.cena.add(b.raiz); const el = document.createElement('div'); el.className = `sd-nome sd-cli${s.vip ? ' vip' : ''}`; el.style.setProperty('--b', fichaDe(s.perfil).cor); el.append(s.nome || fichaDe(s.perfil).nome); this.camadaTexto.appendChild(el); this.rua.set(s.id, { s: { ...s, x, z }, b, pos: new V3(x, 0.05, z), caminho: [], espera: 1 + Math.random() * 5, el, preso: false }); });
+    lista.forEach((s) => { if (this.rua.has(s.id)) return; const b = new Cliente3D(this.ob, s.perfil, s.vip, s.id, s.visual); this.semSombraSeParada(b.raiz); const [x, z] = this.livrePerto(s.x, s.z); b.raiz.position.set(x, 0.05, z); b.raiz.rotation.y = Math.random() * 2 - 1; this.cena.add(b.raiz); const el = document.createElement('div'); el.className = `sd-nome sd-cli${s.vip ? ' vip' : ''}`; el.style.setProperty('--b', fichaDe(s.perfil).cor); el.append(s.nome || fichaDe(s.perfil).nome); this.camadaTexto.appendChild(el); this.rua.set(s.id, { s: { ...s, x, z }, b, pos: new V3(x, 0.05, z), caminho: [], espera: 1 + Math.random() * 5, el, preso: false }); });
   }
   private irEmbora(id: string) { const v = this.rua.get(id); if (!v) return; v.b.soltar(this.cena); v.el.remove(); this.rua.delete(id); }
   private livrePerto(x: number, z: number): Ponto { if (!this.grade.bate(x, z, 0.5)) return [x, z]; for (let r = 0.6; r < 6; r += 0.6) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const p: Ponto = [x + Math.cos(a) * r, z + Math.sin(a) * r]; if (!this.grade.bate(p[0], p[1], 0.5)) return p; } return [x, z]; }
@@ -389,6 +399,7 @@ export class Mundo {
   rodarRoleta(fatia: number, fim: () => void) { const r = this.vivos.roleta; const de = r.rotation.z % (Math.PI * 2); const alvo = (fatia / 8) * Math.PI * 2 + (Math.random() - 0.5) * 0.5; let volta = alvo - de; while (volta < Math.PI * 9) volta += Math.PI * 2; this.giro = { t: 0, de, volta, fim }; }
   /** A região da imobiliária: os prédios que ela vende (uma tábua na ponte por unidade vendida) e as placas da cidade */
   regiao(r: Regiao) {
+    this.sombraSuja = true;
     this.placasIlha.forEach((q) => q.el.remove()); this.placasIlha = []; const onde = lugarDosPredios(r); montarIlhas(this.ob, this.cena, this.grupoIlhas, r.predios, onde);
     onde.forEach(([x, z], i) => { const l = r.predios[i]; const el = document.createElement('div'); el.className = 'sd-placa'; el.textContent = placaDoPredio(l); this.camadaTexto.appendChild(el); this.placasIlha.push({ el, p: new V3(x, 8.2, z) }); });
     if (this.poste) this.cena.remove(this.poste); this.poste = placasDaCidade(this.ob, r); this.poste.position.set(-6.4, 0, 11.4); this.cena.add(this.poste);
@@ -411,6 +422,7 @@ export class Mundo {
     (this.cena.fog as THREE.Fog).near = v ? 900 : 48; (this.cena.fog as THREE.Fog).far = v ? 1000 : 150; this.medir();
   }
   hora(h: Hora) {
+    this.sombraSuja = true;
     const p = LUZ[h]; this.luz = p; this.horaAtual = h; const c = this.cen;
     const u = (c.ceu.material as THREE.ShaderMaterial).uniforms; u.alto.value.set(p.alto); u.baixo.value.set(p.baixo); (this.cena.fog as THREE.Fog).color.set(p.nevoa); this.cena.background = new THREE.Color(p.baixo);
     this.hemi.color.set(p.hemi); this.hemi.groundColor.set(p.chao); this.hemi.intensity = p.hemiF * (this.op.leve ? 1.5 : 1); this.sol.color.set(p.sol); this.sol.intensity = p.solF;
@@ -444,7 +456,7 @@ export class Mundo {
 
   soltarLead() {
     if (this.lead) return; const lugares: Ponto[] = [[4.6, 10.6], [-15, 11.2], [20.8, -6.6], [-9, 21.4], [24, 24.6]]; const [x, z] = lugares[this.lugarLead++ % lugares.length];
-    const g = new THREE.Group(); const cx = (w: number, h: number, d: number, cor: string, b: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.ob.mat(cor, b)); m.castShadow = !this.op.leve; g.add(m); return m; };
+    const g = new THREE.Group(); const cx = (w: number, h: number, d: number, cor: string, b: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.ob.mat(cor, b)); m.castShadow = this.sombraViva(); g.add(m); return m; };
     cx(0.95, 0.85, 0.95, '#ffd04a', 0.45); cx(1.0, 0.9, 0.22, '#ff3f5f', 0.4); cx(0.22, 0.9, 1.0, '#ff3f5f', 0.4); cx(1.06, 0.2, 1.06, '#ffe27a', 0.45).position.y = 0.44; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 16), this.ob.mat('#ff3f5f', 0.4)); l.position.set(s * 0.2, 0.68, 0); l.rotation.z = s * 0.6; g.add(l); }
     const feixe = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.0, 30, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd04a', transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); feixe.position.set(x, 15, z); feixe.renderOrder = 4;
     g.position.set(x, 18, z); this.cena.add(g, feixe); this.lead = { g, feixe, y: 18, x, z };
@@ -496,23 +508,47 @@ export class Mundo {
     const a = this.larg / this.alt; this.camera.aspect = a; this.camera.fov = a < 0.8 ? 50 : 37; this.camera.updateProjectionMatrix();
   }
   /** Modo leve na mão: sem brilho, sem sombra, menos ponto na tela. Pra notebook fraco e bateria. */
-  modoLeve(v: boolean) { if (this.op.leve) return; this.forcaLeve = v; const nivel = v ? 3 : this.palpite(); this.ritmo = { n: 0, soma: 0, nivel }; if (this.ao) this.ao.enabled = nivel === 0; this.sol.castShadow = nivel < 3; this.medir(); }
+  modoLeve(v: boolean) { if (this.op.leve) return; this.forcaLeve = v; const nivel = v ? 3 : this.palpite(); this.ritmo = { n: 0, soma: 0, nivel }; if (this.ao) this.ao.enabled = nivel === 0; this.sombraDeGente(); this.medir(); }
   medidas() { const i = this.render.info; return { desenhos: i.render.calls, triangulos: i.render.triangles, nivel: this.op.leve ? 'celular' : this.ritmo.nivel }; }
   /** Placa de vídeo do próprio processador (quase todo notebook de trabalho) já abre num nível mais leve */
   private palpite(): number { if (this.op.qualidadeFixa) return 0; try { const gl = this.render.getContext(); const x = gl.getExtension('WEBGL_debug_renderer_info'); const nome = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); if (/swiftshader|llvmpipe|basic render|HD Graphics [2-5]\d{2,3}\b|HD Graphics\)/i.test(nome)) return 3; if (/intel|uhd|iris|radeon\(tm\) graphics|vega \d|mali|adreno/i.test(nome)) return 1; } catch { /* sem a informação, começa cheio e mede */ } return 0; }
   /** Se o aparelho não acompanha, tira enfeite em vez de travar */
   private vigiarRitmo(dt: number) {
     if (this.op.qualidadeFixa || this.op.leve || this.forcaLeve || document.hidden || this.tempo < 1 || dt > 0.5) return; const r = this.ritmo; r.n++; r.soma += dt; const cedo = this.tempo < 12; if (r.n < (cedo ? 36 : 110)) return; const fps = r.n / r.soma; r.n = r.soma = 0;
-    if (fps < 38 && r.nivel < 3) { r.nivel = Math.min(3, r.nivel + (fps < 20 ? 2 : 1)); this.op.aoNivel?.(r.nivel); if (this.ao) this.ao.enabled = false; if (r.nivel === 3) this.sol.castShadow = false; this.medir(); }
+    if (fps < 38 && r.nivel < 3) { r.nivel = Math.min(3, r.nivel + (fps < 20 ? 2 : 1)); this.op.aoNivel?.(r.nivel); if (this.ao) this.ao.enabled = false; this.sombraDeGente(); this.medir(); }
   }
   private laco = () => {
     this.raf = requestAnimationFrame(this.laco); const real = this.relogio.getDelta(); if (document.hidden) return; const dt = Math.min(0.05, real); this.tempo += dt; this.vigiarRitmo(real);
-    this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos]); this.passoCamera(dt); this.passoTextos(dt);
+    this.passo(dt);
     // sombra: quadro sim, quadro não, quando a placa é fraca
-    this.quadro++; if (this.sol.castShadow) this.render.shadowMap.needsUpdate = this.ritmo.nivel === 0 || this.quadro % 2 === 0;
+    this.quadro++;
     if (this.plano && !this.depo) { if (this.compPixel && this.retro) this.compPixel.render(); else if (this.compPlano) this.compPlano.render(); else this.render.render(this.cena, this.orto); } else if (this.composer && this.ritmo.nivel < 2) this.composer.render(); else this.render.render(this.cena, this.camera);
   };
 
+  /** Um passo do mundo inteiro, sem desenhar (o laço usa; as fotos de teste também) */
+  passo(dt: number) { this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); if (passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos])) this.sombraSuja = true; this.passoCamera(dt); this.passoSombrinhas(); this.passoTextos(dt); }
+  /** Sombra ao vivo (a cada quadro, com boneco projetando) só no nível mais alto */
+  private sombraViva() { return this.ritmo.nivel === 0 && !this.forcaLeve && !this.op.leve; }
+  /** Boneco só projeta sombra de verdade quando a sombra é ao vivo; senão, fica a sombrinha */
+  private sombraDeGente() {
+    const v = this.sombraViva(); const poe = (o: THREE.Object3D) => o.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = v; });
+    poe(this.eu.raiz); poe(this.janete.raiz); this.npcs.forEach((n) => poe(n.b.raiz)); this.rua.forEach((r) => poe(r.b.raiz)); if (this.cliente) poe(this.cliente.b.raiz); poe(this.cao.raiz);
+    if (this.moedaMalha) this.moedaMalha.castShadow = v; if (this.lead) poe(this.lead.g); this.sombraSuja = true;
+  }
+  private montarSombrinhas() {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(20,16,30,0.62)'); gr.addColorStop(0.55, 'rgba(20,16,30,0.3)'); gr.addColorStop(1, 'rgba(20,16,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    this.sombrinhas = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), 56);
+    this.sombrinhas.frustumCulled = false; this.sombrinhas.count = 0; this.sombrinhas.renderOrder = 1; this.cena.add(this.sombrinhas);
+  }
+  private passoSombrinhas() {
+    const s = this.sombrinhas; if (!s) return; const k = this.sombraViva() ? 0.85 : 1.15; let n = 0;
+    const poe = (x: number, z: number, r: number) => { if (n >= 56) return; this.m4.makeScale(r * k, 1, r * k).setPosition(x, 0.12, z); s.setMatrixAt(n++, this.m4); };
+    if (!this.entrada) poe(this.pos.x, this.pos.z, this.noAssento !== null && this.assentos[this.noAssento].pose === 'dorme' ? 1.6 : 1.2);
+    poe(JANETE.x, JANETE.z, 1.2); this.npcs.forEach((q) => { const p = q.b.raiz.position; poe(p.x, p.z, q.fora ? 1.7 : 1.2); }); this.rua.forEach((v) => poe(v.pos.x, v.pos.z, 1.15)); if (this.cliente) poe(this.cliente.pos.x, this.cliente.pos.z, 1.15);
+    poe(this.cao.pos.x, this.cao.pos.z, this.cao.deita > 0 ? 1.15 : 0.95);
+    s.count = n; s.instanceMatrix.needsUpdate = true; (s.material as THREE.MeshBasicMaterial).opacity = this.sombraViva() ? 0.6 : 1;
+  }
   private andar(p: THREE.Vector3, dx: number, dz: number) { const preso = this.grade.bate(p.x, p.z); if (preso || !this.grade.bate(p.x + dx, p.z)) p.x += dx; if (preso || !this.grade.bate(p.x, p.z + dz)) p.z += dz; }
   private seguir(p: THREE.Vector3, caminho: Ponto[], passo: number): number | null {
     if (!caminho.length) return null; const [ax, az] = caminho[0]; const dx = ax - p.x; const dz = az - p.z; const d = Math.hypot(dx, dz);
@@ -674,7 +710,7 @@ export class Mundo {
       if (v.captado.visible) v.captado.rotation.y += dt * 0.5; if (Math.floor(t / 20) !== Math.floor((t - dt) / 20)) desenharRelogio(v.relogio);
     }
     const si = v.sino; if (si.userData.t > 0) { si.userData.t -= dt; si.rotation.z = Math.sin(si.userData.t * 13) * 0.55 * Math.min(1, si.userData.t); } else si.rotation.z = 0;
-    this.andares.forEach((g) => { if (g.userData.cai > 0) { const q = Math.min(g.userData.cai, dt * 10); g.userData.cai -= q; g.position.y -= q; if (g.userData.cai <= 0) this.cen.guindaste.position.y = Math.max(16, this.andares.length * 1.2 + 9); } });
+    this.andares.forEach((g) => { if (g.userData.cai > 0) { this.sombraSuja = true; const q = Math.min(g.userData.cai, dt * 10); g.userData.cai -= q; g.position.y -= q; if (g.userData.cai <= 0) this.cen.guindaste.position.y = Math.max(16, this.andares.length * 1.2 + 9); } });
     { const id = this.pertoDe; const mk = this.anelPerto.material as THREE.MeshBasicMaterial; const o = id && (id === 'cao:nega' || id.startsWith('assento:')) && !this.travado ? this.ondeFica(id) : null; if (o) { this.anelPerto.position.set(o.x, 0.12, o.z); this.anelPerto.scale.setScalar(1 + Math.sin(t * 5) * 0.08); } mk.opacity += ((o ? 0.85 : 0) - mk.opacity) * Math.min(1, dt * 10); }
     this.aneis.forEach((m, id) => { const alvo = id === this.objetivo; m.scale.setScalar((alvo ? 1.18 : 1) + Math.sin(t * (alvo ? 5 : 2)) * (alvo ? 0.13 : 0.04)); (m.material as THREE.MeshBasicMaterial).opacity = this.entrada ? 0 : id === this.pertoDe ? 1 : alvo ? 0.95 : 0.55; });
     const mk = this.marca.material as THREE.MeshBasicMaterial; mk.opacity = this.caminho.length ? 0.9 : Math.max(0, mk.opacity - dt * 3); this.marca.scale.setScalar(1 + Math.sin(t * 6) * 0.12);
@@ -693,7 +729,7 @@ export class Mundo {
 
   /** Parede que ficaria na frente do boneco abaixa, como numa casa de boneca */
   private passoParedes(dt: number) {
-    for (const s of SALAS) { const g = this.paredes.get(s.id)!; const fundo = s.z - s.d / 2; const tapa = this.pos.z < fundo + 0.4 && this.pos.z > fundo - 11.5 && Math.abs(this.pos.x - s.x) < s.w / 2 + 7 && !this.cinema && !this.entrada; const alvo = tapa ? (s.aberta ? 0.12 : 0.17) : 1; const k0 = this.alturaParede.get(s.id)!; const k = k0 + (alvo - k0) * Math.min(1, dt * 8); if (Math.abs(k - k0) < 1e-4 && k0 === alvo && g.userData.plano === this.plano) continue; g.userData.plano = this.plano; this.alturaParede.set(s.id, Math.abs(k - alvo) < 0.004 ? alvo : k); g.scale.y = k; g.children.forEach((q) => { if (q.userData.some) q.visible = k > 0.62; else if ((q as THREE.Mesh).renderOrder === 2) q.visible = k > 0.62 && !this.plano; }); }
+    for (const s of SALAS) { const g = this.paredes.get(s.id)!; const fundo = s.z - s.d / 2; const tapa = this.pos.z < fundo + 0.4 && this.pos.z > fundo - 11.5 && Math.abs(this.pos.x - s.x) < s.w / 2 + 7 && !this.cinema && !this.entrada; const alvo = tapa ? (s.aberta ? 0.12 : 0.17) : 1; const k0 = this.alturaParede.get(s.id)!; const k = k0 + (alvo - k0) * Math.min(1, dt * 8); if (Math.abs(k - k0) < 1e-4 && k0 === alvo && g.userData.plano === this.plano) continue; this.sombraSuja = true; g.userData.plano = this.plano; this.alturaParede.set(s.id, Math.abs(k - alvo) < 0.004 ? alvo : k); g.scale.y = k; g.children.forEach((q) => { if (q.userData.some) q.visible = k > 0.62; else if ((q as THREE.Mesh).renderOrder === 2) q.visible = k > 0.62 && !this.plano; }); }
   }
 
   private camEntrada(p: THREE.Vector3, o: THREE.Vector3) { const em = this.camera.aspect < 0.95; const x = this.pos.x; const z = this.pos.z; if (em) { p.set(x + 0.5, 2.9, z + 8.6); o.set(x, -0.55, z); } else { const k = Math.min(1.25, this.camera.aspect / 1.78); p.set(x - 0.9 * k, 2.35, z + 7.4); o.set(x - 1.75 * k, 1.5, z); } }
@@ -706,7 +742,8 @@ export class Mundo {
     if (this.cortarCamera) { this.cortarCamera = false; v = 1e4; }
     const f = 1 - Math.exp(-dt * v); this.camPos.lerp(p, f); this.camOlhar.lerp(o, f); this.camera.position.copy(this.camPos); this.camera.lookAt(this.camOlhar);
     if (this.plano) { const h = this.voo ? 40 : (em ? 15 : 11.5) * this.zoom; const w = (h * this.larg) / this.alt; this.orto.left = -w; this.orto.right = w; this.orto.top = h; this.orto.bottom = -h; this.orto.updateProjectionMatrix(); const passo = (2 * h) / (this.alt / Math.max(2, Math.round(this.alt / 300))); const ax = this.voo ? 6 : this.travado && this.emPainel && !em ? this.pos.x + w * 0.3 : this.pos.x; const az = this.voo ? 18 : this.travado && this.emPainel && em ? this.pos.z + h * 0.55 : this.pos.z; this.camOlhar.set(Math.round(ax / passo) * passo, 0, Math.round(az / passo) * passo); this.orto.position.set(this.camOlhar.x, 40, this.camOlhar.z + 34); this.orto.lookAt(this.camOlhar.x, 0, this.camOlhar.z - 0.8); this.orto.updateMatrixWorld(); }
-    const a = this.luz.angulo; const cx = this.cinema ? PREDIO.x : this.pos.x; const cz = this.cinema ? PREDIO.z + 8 : this.pos.z - 4; const g = 50 / 2048; const sx = Math.round(cx / g) * g; const sz = Math.round(cz / g) * g; this.sol.target.position.set(sx, 0, sz); this.sol.position.set(sx + a[0], a[1], sz + a[2]); this.cen.ceu.position.set(this.camPos.x * 0.6, 0, this.camPos.z * 0.6);
+    const a = this.luz.angulo; const cx = this.cinema ? PREDIO.x : this.pos.x; const cz = this.cinema ? PREDIO.z + 8 : this.pos.z - 4; const g = 50 / 2048; const sx = Math.round(cx / g) * g; const sz = Math.round(cz / g) * g; this.sombraT -= dt;
+    if (this.sombraViva() || this.sombraSuja || this.sombraT <= 0 || Math.hypot(sx - this.sombraCentro.x, sz - this.sombraCentro.z) > 4) { this.sombraCentro.set(sx, 0, sz); this.sombraSuja = false; this.sombraT = 2.5; this.sol.target.position.set(sx, 0, sz); this.sol.position.set(sx + a[0], a[1], sz + a[2]); if (this.sol.castShadow) this.render.shadowMap.needsUpdate = true; } this.cen.ceu.position.set(this.camPos.x * 0.6, 0, this.camPos.z * 0.6);
   }
 
   private naTela(p: THREE.Vector3): [number, number, boolean] { const v = this.tmp.copy(p).project(this.plano ? this.orto : this.camera); return [(v.x * 0.5 + 0.5) * this.larg, (-v.y * 0.5 + 0.5) * this.alt, v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15]; }

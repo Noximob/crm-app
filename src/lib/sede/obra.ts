@@ -1,9 +1,9 @@
 /**
- * A SEDE — canteiro de obras. Junta as peças paradas por cor e formato e
- * entrega tudo em InstancedMesh: mil móveis viram poucas dezenas de desenhos.
+ * A SEDE — canteiro de obras. Junta as peças paradas numa malha só por pedaço de chão,
+ * com a cor (e o brilho) gravados no vértice: cinco mil peças viram umas poucas dezenas
+ * de desenhos. É o que deixa o jogo leve em notebook de trabalho, com sombra e tudo.
  */
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Direção de arte num lugar só. Móvel e parede usam cor de material (madeira, tijolo, latão,
@@ -45,6 +45,24 @@ interface Opcoes {
   vidro?: boolean;
 }
 type Forma = 'caixa' | 'macia' | 'cilindro' | 'esfera' | 'cone' | 'folha' | 'fronde';
+/** Uma peça parada, esperando virar parte da malha */
+interface Peca { forma: Forma; cor: string; brilho: number; liso: boolean; m: THREE.Matrix4 }
+/** Tamanho do pedaço de chão de cada malha: o que fica fora da tela nem é desenhado */
+const PEDACO = 16;
+
+/** Caixa de quina chanfrada: a quina pega a luz como na arredondada, com um décimo dos triângulos */
+function chanfro(c = 0.06): THREE.BufferGeometry {
+  const h = 0.5; const i = 0.5 - c; const pos: number[] = []; const nor: number[] = []; const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const tri = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, n: THREE.Vector3) => { if (b.clone().sub(a).cross(d.clone().sub(a)).dot(n) < 0) [b, d] = [d, b]; for (const p of [a, b, d]) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); } };
+  const quad = (q: THREE.Vector3[], n: THREE.Vector3) => { tri(q[0], q[1], q[2], n); tri(q[0], q[2], q[3], n); };
+  const em = (a: number, b: number, t: number, ca: number, cb: number, ct: number) => { const p = [0, 0, 0]; p[a] = ca; p[b] = cb; p[t] = ct; return V(p[0], p[1], p[2]); };
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3; const t = (a + 2) % 3;
+    for (const s of [-1, 1]) quad([em(a, b, t, s * h, -i, -i), em(a, b, t, s * h, i, -i), em(a, b, t, s * h, i, i), em(a, b, t, s * h, -i, i)], em(a, b, t, s, 0, 0));
+    for (const sa of [-1, 1]) for (const sb of [-1, 1]) quad([em(a, b, t, sa * h, sb * i, -i), em(a, b, t, sa * h, sb * i, i), em(a, b, t, sa * i, sb * h, i), em(a, b, t, sa * i, sb * h, -i)], em(a, b, t, sa, sb, 0).normalize());
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) tri(V(sx * h, sy * i, sz * i), V(sx * i, sy * h, sz * i), V(sx * i, sy * i, sz * h), V(sx, sy, sz).normalize());
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
 
 /** Folha de palmeira: um arco de comprimento 1 ao longo de +x, dobrado em V, com as pontas dos folíolos
  *  serrilhadas. Uma geometria só pra todas as palmeiras (vira InstancedMesh, como o resto). */
@@ -73,13 +91,15 @@ export class Obra {
   private mats = new Map<string, THREE.Material>();
   private geos: Record<Forma, THREE.BufferGeometry>;
   private acesos: { mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial; base: number }[] = [];
+  /** a cidade parada, guardada até `concluir`; o quanto as luzes estão acesas (vale pra malha toda) */
+  private cidade: Peca[] = []; private pronto = false; private aceso = { value: LUZ_ACESA };
 
   constructor(private alvo: THREE.Object3D, readonly leve: boolean) {
     this.geos = {
       caixa: new THREE.BoxGeometry(1, 1, 1),
-      macia: leve ? new THREE.BoxGeometry(1, 1, 1) : new RoundedBoxGeometry(1, 1, 1, 2, 0.055),
-      cilindro: new THREE.CylinderGeometry(0.5, 0.5, 1, leve ? 12 : 22),
-      esfera: leve ? new THREE.IcosahedronGeometry(0.5, 1) : new THREE.SphereGeometry(0.5, 18, 14),
+      macia: leve ? new THREE.BoxGeometry(1, 1, 1) : chanfro(),
+      cilindro: new THREE.CylinderGeometry(0.5, 0.5, 1, leve ? 10 : 16),
+      esfera: leve ? new THREE.IcosahedronGeometry(0.5, 1) : new THREE.SphereGeometry(0.5, 14, 10),
       cone: new THREE.ConeGeometry(0.5, 1, leve ? 8 : 14),
       folha: folhagem(leve ? 1 : 2),
       fronde: fronde(leve),
@@ -99,7 +119,7 @@ export class Obra {
     return m;
   }
   /** De dia as luzes apagam um pouco; de noite brilham */
-  acender(f: number) { this.acesos.forEach(({ mat, base }) => { mat.emissiveIntensity = base * f; }); }
+  acender(f: number) { this.aceso.value = f; this.acesos.forEach(({ mat, base }) => { mat.emissiveIntensity = base * f; }); }
 
   private por(forma: Forma, cor: string, m: THREE.Matrix4, o: Opcoes) {
     const k = `${forma}|${cor}|${o.brilho || 0}|${!!o.liso}|${!!o.vidro}`;
@@ -136,15 +156,53 @@ export class Obra {
   /** Entrega o que foi montado. Com `grupo`, a peça vai pra ele (parede que abaixa, por exemplo).
    *  `some`: em vez de abaixar com a parede, a peça some (telhado). */
   fechar(grupo: THREE.Object3D = this.alvo, some = false) {
+    const pecas: Peca[] = [];
     this.lotes.forEach((l) => {
-      const mat = l.vidro ? this.vidro(l.cor) : this.mat(l.cor, l.brilho, l.liso);
-      const malha = new THREE.InstancedMesh(this.geos[l.forma], l.forma === 'folha' || l.forma === 'fronde' ? this.plano(mat, l.cor) : mat, l.m.length);
-      l.m.forEach((m, i) => malha.setMatrixAt(i, m));
-      malha.castShadow = !this.leve && l.brilho < 0.6 && !l.vidro; malha.receiveShadow = !this.leve && !l.vidro; if (l.vidro) malha.renderOrder = 2;
-      malha.computeBoundingSphere(); malha.userData.some = some;
-      grupo.add(malha);
+      if (!l.vidro) { l.m.forEach((m) => pecas.push({ forma: l.forma, cor: l.cor, brilho: l.brilho, liso: l.liso, m })); return; }
+      // vidro é pouco e transparente: continua em InstancedMesh, desenhado por último
+      const malha = new THREE.InstancedMesh(this.geos[l.forma], this.vidro(l.cor), l.m.length); l.m.forEach((m, i) => malha.setMatrixAt(i, m));
+      malha.renderOrder = 2; malha.computeBoundingSphere(); malha.userData.some = some; grupo.add(malha);
     });
     this.lotes.clear();
+    // o chão da cidade espera o fim da obra pra virar malha por pedaço; grupo (parede que abaixa, casa) vira malha na hora
+    if (grupo === this.alvo && !this.pronto) { for (const p of pecas) this.cidade.push(p); return; }
+    this.juntar(pecas, grupo, some, grupo === this.alvo);
+  }
+  /** Fim da obra: a cidade parada vira poucas malhas, uma por pedaço de chão (e outra pras folhas) */
+  concluir() { this.pronto = true; this.juntar(this.cidade, this.alvo, false, true); this.cidade = []; }
+  private juntar(pecas: Peca[], grupo: THREE.Object3D, some: boolean, emPedacos: boolean) {
+    if (!pecas.length) return; const baldes = new Map<string, Peca[]>(); const p = new THREE.Vector3();
+    for (const q of pecas) { let k = q.forma === 'folha' || q.forma === 'fronde' ? 'folha' : 'solida'; if (emPedacos) { p.setFromMatrixPosition(q.m); k += `|${Math.floor(p.x / PEDACO)}|${Math.floor(p.z / PEDACO)}`; } let b = baldes.get(k); if (!b) baldes.set(k, (b = [])); b.push(q); }
+    baldes.forEach((lista, k) => { const malha = new THREE.Mesh(this.geometriaJunta(lista), this.matObra(k.startsWith('folha'))); malha.castShadow = !this.leve; malha.receiveShadow = !this.leve; malha.userData.some = some; grupo.add(malha); });
+  }
+  /** Junta as peças numa geometria só: posição e normal já no lugar, cor no vértice e o brilho/liso num atributo */
+  private geometriaJunta(lista: Peca[]): THREE.BufferGeometry {
+    let nv = 0; let ni = 0; for (const q of lista) { const g = this.geos[q.forma]; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3); const nor = new Float32Array(nv * 3); const cor = new Float32Array(nv * 3); const mat = new Float32Array(nv * 2); const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const c = new THREE.Color(); const nm = new THREE.Matrix3(); const t = new THREE.Vector3(); let v = 0; let i = 0;
+    for (const q of lista) {
+      const g = this.geos[q.forma]; const gp = g.attributes.position as THREE.BufferAttribute; const gn = g.attributes.normal as THREE.BufferAttribute; nm.getNormalMatrix(q.m); c.set(suave(q.cor, q.brilho > 0.5 ? LUZ_ACESA : 1));
+      for (let j = 0; j < gp.count; j++) { const o = (v + j) * 3; t.fromBufferAttribute(gp, j).applyMatrix4(q.m); pos[o] = t.x; pos[o + 1] = t.y; pos[o + 2] = t.z; t.fromBufferAttribute(gn, j).applyMatrix3(nm).normalize(); nor[o] = t.x; nor[o + 1] = t.y; nor[o + 2] = t.z; cor[o] = c.r; cor[o + 1] = c.g; cor[o + 2] = c.b; mat[(v + j) * 2] = q.brilho; mat[(v + j) * 2 + 1] = q.liso ? 1 : 0; }
+      if (g.index) { for (let j = 0; j < g.index.count; j++) idx[i + j] = g.index.getX(j) + v; i += g.index.count; } else { for (let j = 0; j < gp.count; j++) idx[i + j] = v + j; i += gp.count; }
+      v += gp.count;
+    }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(cor, 3)); out.setAttribute('aMat', new THREE.BufferAttribute(mat, 2));
+    out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere(); out.computeBoundingBox(); return out;
+  }
+  /** O material da malha: cor do vértice; o brilho (aMat.x) acende junto com as luzes da cidade e o liso (aMat.y) reflete */
+  private matObra(folha: boolean): THREE.Material {
+    const k = folha ? 'obra|folha' : 'obra|solida'; const ja = this.mats.get(k); if (ja) return ja;
+    const m = this.leve ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: folha }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: folha ? 0.95 : 0.78, metalness: 0 });
+    if (folha) m.side = THREE.DoubleSide; const aceso = this.aceso;
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uAceso = aceso;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMat;\nvarying vec2 vMat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAceso;\nvarying vec2 vMat;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vMat.x * uAceso;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.26, step(0.5, vMat.y));')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.35, step(0.5, vMat.y));');
+    };
+    m.customProgramCacheKey = () => k; this.mats.set(k, m); return m;
   }
   /** Vidro das divisórias: um material só, transparente e com um reflexo frio. Barato: sem refração. */
   private vidro(cor: string) {
@@ -153,14 +211,6 @@ export class Obra {
     if (!v) { v = new THREE.MeshStandardMaterial({ color: cor, transparent: true, opacity: this.leve ? 0.32 : 0.24, roughness: 0.05, metalness: 0.25, depthWrite: false }); this.mats.set(k, v); }
     return v;
   }
-  /** Folhagem: fosca, sem brilho de plástico */
-  private plano(m: THREE.Material, cor: string) {
-    const k = `folha|${cor}`;
-    let f = this.mats.get(k) as THREE.MeshStandardMaterial | undefined;
-    if (!f) { f = (m as THREE.MeshStandardMaterial).clone(); f.roughness = 0.95; f.flatShading = this.leve; f.side = THREE.DoubleSide; this.mats.set(k, f); }
-    return f;
-  }
-
   // ── peças que se repetem ───────────────────────────────────────────────────
   planta(x: number, y: number, z: number, t = 1, vaso = '#ff7ab0') {
     this.cil(vaso, x, y, z, 0.24 * t, 0.36 * t); this.cil('#4a3226', x, y + 0.33 * t, z, 0.2 * t, 0.05 * t);

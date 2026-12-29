@@ -150,12 +150,13 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
 
 /** Um andar do prédio. Cada venda da casa vira um destes. */
 export function novoAndar(ob: Obra, i: number): THREE.Group {
-  const g = new THREE.Group(); const parede = ['#fbf1e4', '#f3e3da', '#ece6ea', '#e9eef0'][Math.floor(i / 3) % 4];
-  const p = (cor: string, x: number, y: number, z: number, w: number, h: number, d: number, b = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ob.mat(cor, b)); m.position.set(x, y, z); m.castShadow = !ob.leve && w > 2; m.receiveShadow = !ob.leve; g.add(m); };
+  ob.fechar(); const g = new THREE.Group(); const parede = ['#fbf1e4', '#f3e3da', '#ece6ea', '#e9eef0'][Math.floor(i / 3) % 4];
+  // cada andar vira uma malha só (obra.ts), em vez de vinte caixas soltas
+  const p = (cor: string, x: number, y: number, z: number, w: number, h: number, d: number, b = 0) => { ob.cx(cor, x, y - h / 2, z, w, h, d, { brilho: b, dura: true }); };
   p('#c9674f', 0, 0.08, 0, 9.4, 0.18, 7.4); p(parede, 0, 0.68, 0, 8.6, 1.04, 6.6);
   for (let j = 0; j < 4; j++) { const acesa = (i * 3 + j * 5) % 4 !== 0; const x = -3.1 + j * 2.07; p(acesa ? '#ffe2a0' : '#7f9fd0', x, 0.68, 3.31, 1.25, 0.66, 0.05, acesa ? 0.9 : 0.05); p('#fffaf0', x, 0.24, 3.62, 1.6, 0.3, 0.07); p('#ffd9e2', x, 0.12, 3.5, 1.6, 0.08, 0.42); if ((i + j) % 3 === 0) p('#4fb866', x + 0.5, 0.44, 3.5, 0.4, 0.2, 0.2); }
   for (const s of [-1, 1]) for (let j = 0; j < 3; j++) p((i + j) % 3 ? '#ffe2a0' : '#7f9fd0', s * 4.31, 0.68, -2 + j * 2, 0.05, 0.6, 1.0, (i + j) % 3 ? 0.9 : 0.05);
-  g.position.y = 0.2 + i * 1.2;
+  ob.fechar(g); g.position.y = 0.2 + i * 1.2;
   return g;
 }
 /** Cada empreendimento é uma ilha. A ponte até ela ganha uma tábua por unidade vendida: cheia = vendeu tudo. */

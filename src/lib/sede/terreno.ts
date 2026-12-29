@@ -50,14 +50,15 @@ export function montarTerreno(ob: Obra, cena: THREE.Object3D): Terreno {
     for (let i = 0; i < 8; i++) ob.cx(ACO, x - 8.8 + i * 1.77, 0.18, fr + 0.03, 0.08, 3.06, 0.1, { dura: true });
     ob.cx(ACO, x - 2.6, 3.2, fr + 0.03, 12.6, 0.1, 0.12, { dura: true }); ob.cx(ACO, x - 2.6, 0.14, fr + 0.03, 12.6, 0.08, 0.12, { dura: true });
     ob.cx('#cfe6ee', x - 2.6, 0.2, fr + 0.07, 1.9, 2.5, 0.04, { dura: true, vidro: true });
-    ob.cx(ACO, x - 2.6, 3.0, fr + 0.8, 5.4, 0.13, 1.6, { dura: true }); for (const s of [-1, 1]) ob.cx(LUZ, x - 2.6 + s * 1.6, 2.97, fr + 1.1, 0.24, 0.03, 0.24, { brilho: 1.6, dura: true });
+    // o que fica no alto some quando o prédio abaixa (abaixado, virava uma placa escura na frente da câmera)
+    ob.fechar(g); ob.cx(ACO, x - 2.6, 3.0, fr + 0.8, 5.4, 0.13, 1.6, { dura: true }); for (const s of [-1, 1]) ob.cx(LUZ, x - 2.6 + s * 1.6, 2.97, fr + 1.1, 0.24, 0.03, 0.24, { brilho: 1.6, dura: true });
+    ob.cx(ACO, x, H + 0.12, z - 0.15, w + 0.12, 0.4, d - 0.2, { dura: true }); ob.fechar(g, true);
     // ripado de madeira no lado direito e a platibanda preta lá em cima
     for (let i = 0; i < 16; i++) ob.cx(MADEIRA, x + 4.4 + i * 0.36, 0.12, fr + 0.05, 0.16, H - 0.1, 0.12, { dura: true });
-    ob.cx(ACO, x, H + 0.12, z - 0.15, w + 0.12, 0.4, d - 0.2, { dura: true });
     // floreiras na calçada da frente
     for (const s of [-1, 1]) { ob.cx(BRANCO, x + s * 8.7, 0.12, fr + 1.2, 1.6, 0.5, 0.9, { solido: true }); for (let k = 0; k < 4; k++) ob.folha(k % 2 ? '#5f9a55' : '#7fb068', x + s * 8.7 - 0.5 + k * 0.33, 0.85, fr + 1.2, 0.45, 0.42, 0.45, { giro: k }); }
     ob.fechar(g);
-    const placa = letreiro('NOX IMÓVEIS', '#ff1e56', 10); placa.scale.setScalar(1.35); placa.position.set(x - 2.6, H + 1.05, fr + 0.12); g.add(placa);
+    const placa = letreiro('NOX IMÓVEIS', '#ff1e56', 10); placa.scale.setScalar(1.35); placa.position.set(x - 2.6, H + 1.05, fr + 0.12); placa.userData.some = true; g.add(placa);
     abaixam.push({ g, x0: x - w / 2, x1: x + w / 2, fundo: z - d / 2, k: 1 });
   }
   // o corredor do lado direito, da calçada até o gramado
@@ -88,8 +89,8 @@ export function montarTerreno(ob: Obra, cena: THREE.Object3D): Terreno {
   ob.cx(CALCADA, meio, 0, MURO_Z - 2.2, T.x1 - T.x0 - 0.5, 0.05, 4.0, { dura: true });
   CASAS.forEach(([hx, hz], i) => {
     const g = new THREE.Group(); cena.add(g); ob.fechar(cena); const w = 8.6; const d = 9; const H = 3.2; const fr = hz + d / 2; ob.bloquear(hx, hz, w, d);
+    ob.cx(MADEIRA, hx, H, hz + 0.25, w + 0.5, 0.2, d + 0.9, { dura: true }); ob.cx(ACO, hx, H + 0.2, hz + 0.25, w + 0.55, 0.06, d + 0.95, { dura: true }); ob.fechar(g, true);
     ob.cx([BRANCO, CINZA_CLARO, '#efe7da'][i % 3], hx, 0, hz, w, H, d, { dura: true });
-    ob.cx(MADEIRA, hx, H, hz + 0.25, w + 0.5, 0.2, d + 0.9, { dura: true }); ob.cx(ACO, hx, H + 0.2, hz + 0.25, w + 0.55, 0.06, d + 0.95, { dura: true });
     ob.cx(VIDRO_ESCURO, hx - 1.4, 0.12, fr + 0.02, 4.0, 2.3, 0.06, { dura: true, liso: true }); ob.cx(ACO, hx - 1.4, 2.42, fr + 0.04, 4.1, 0.07, 0.08, { dura: true }); ob.cx(ACO, hx - 1.4, 0.12, fr + 0.04, 0.06, 2.3, 0.08, { dura: true });
     ob.cx(VIDRO_ESCURO, hx + 2.6, 1.0, fr + 0.02, 1.5, 1.1, 0.06, { dura: true, liso: true }); ob.cx(LUZ, hx + 1.0, 2.3, fr + 0.06, 0.2, 0.2, 0.06, { brilho: 1.3, dura: true });
     ob.cx(CALCADA, hx - 1.4, 0, fr + 0.6, 4.4, 0.06, 1.2, { dura: true }); ob.planta(hx + 3.4, 0, fr + 0.8, 0.8, '#e4e2de');
@@ -97,10 +98,11 @@ export function montarTerreno(ob: Obra, cena: THREE.Object3D): Terreno {
   });
   {
     const g = new THREE.Group(); cena.add(g); ob.fechar(cena); const { x, z, w, d } = KITNET; const H = 5.4; const fr = z + d / 2; ob.bloquear(x, z, w, d);
-    ob.cx(BRANCO, x, 0, z, w, H, d, { dura: true }); ob.cx(ACO, x, H, z, w + 0.1, 0.2, d + 0.1, { dura: true });
+    ob.cx(ACO, x, H, z, w + 0.1, 0.2, d + 0.1, { dura: true }); ob.cx(ACO, x, 2.75, KITNET.z + d / 2 + 0.6, w, 0.08, 1.2, { dura: true }); ob.cx(ACO, x, 3.6, KITNET.z + d / 2 + 1.18, w, 0.05, 0.05, { dura: true }); ob.fechar(g, true);
+    ob.cx(BRANCO, x, 0, z, w, H, d, { dura: true });
     for (let i = 0; i < 12; i++) ob.cx(MADEIRA, x - w / 2 + 0.3 + i * 0.46, 2.8, fr + 0.05, 0.18, 2.5, 0.1, { dura: true });
     ob.cx(VIDRO_ESCURO, x - 1.1, 0.12, fr + 0.02, 1.6, 2.3, 0.06, { dura: true, liso: true }); ob.cx(VIDRO_ESCURO, x + 1.3, 0.9, fr + 0.02, 1.6, 1.2, 0.06, { dura: true, liso: true });
-    ob.cx(ACO, x, 2.75, fr + 0.6, w, 0.08, 1.2, { dura: true }); ob.cx(ACO, x, 3.6, fr + 1.18, w, 0.05, 0.05, { dura: true }); ob.cx(LUZ, x - 1.1, 2.55, fr + 0.06, 0.2, 0.2, 0.06, { brilho: 1.3, dura: true });
+    ob.cx(LUZ, x - 1.1, 2.55, fr + 0.06, 0.2, 0.2, 0.06, { brilho: 1.3, dura: true });
     ob.fechar(g); abaixam.push({ g, x0: x - w / 2, x1: x + w / 2, fundo: z - d / 2, k: 1 });
   }
   ob.cx(CALCADA, KITNET.x, 0, (KITNET.z + KITNET.d / 2 + CASAS[0][1] - 4.5) / 2, 1.6, 0.05, CASAS[0][1] - 4.5 - KITNET.z - KITNET.d / 2, { dura: true });
@@ -109,12 +111,14 @@ export function montarTerreno(ob: Obra, cena: THREE.Object3D): Terreno {
 }
 
 /** Quem tá perto do portão: ele abre sozinho e fecha quando a pessoa passa */
-export function passoTerreno(t: Terreno, px: number, pz: number, dt: number, outros: { x: number; z: number }[] = []) {
+/** Devolve se algo grande mexeu (portão ou casa abaixando): é a deixa pra refazer a sombra */
+export function passoTerreno(t: Terreno, px: number, pz: number, dt: number, outros: { x: number; z: number }[] = []): boolean {
   const perto = [{ x: px, z: pz }, ...outros].some((p) => Math.abs(p.x - PORTAO.x) < 4.6 && Math.abs(p.z - MURO_Z) < 4.6);
-  t.abre += ((perto ? 1 : 0) - t.abre) * Math.min(1, dt * 3.2); t.portao.position.x = PORTAO.x - t.abre * (PORTAO.w + 0.25);
+  const antes = t.abre; t.abre += ((perto ? 1 : 0) - t.abre) * Math.min(1, dt * 3.2); if (Math.abs(t.abre - (perto ? 1 : 0)) < 0.002) t.abre = perto ? 1 : 0; t.portao.position.x = PORTAO.x - t.abre * (PORTAO.w + 0.25); let mexeu = t.abre !== antes;
   // o que fica na frente da câmera abaixa enquanto a pessoa está atrás
   for (const a of t.abaixam) {
     const atras = pz < a.fundo + 0.4 && pz > a.fundo - 12 && px > a.x0 - 3 && px < a.x1 + 3;
-    const alvo = atras ? 0.16 : 1; a.k += (alvo - a.k) * Math.min(1, dt * 8); if (Math.abs(a.k - alvo) < 0.004) a.k = alvo; a.g.scale.y = a.k;
+    const alvo = atras ? 0.16 : 1; a.k += (alvo - a.k) * Math.min(1, dt * 8); if (Math.abs(a.k - alvo) < 0.004) a.k = alvo; if (a.g.scale.y === a.k) continue; a.g.scale.y = a.k; mexeu = true; for (const q of a.g.children) if (q.userData.some) q.visible = a.k > 0.62;
   }
+  return mexeu;
 }

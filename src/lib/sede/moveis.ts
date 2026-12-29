@@ -51,12 +51,15 @@ export function montarCasca(ob: Obra, cena: THREE.Object3D, s: Sala): THREE.Grou
   // Pavilhão moderno: parede do fundo em reboco branco (papel de parede por dentro), marquise fina
   // com friso de aço, divisória de vidro dos lados e pilar de aço fino na frente. A frente fica livre
   // de propósito: uma viga ali passaria na frente da cabeça do boneco, vista da câmera.
-  ob.cx(CREME, x, 0, fundo - 0.1, w + 0.5, H, 0.24, { dura: true, solido: true });
-  ob.cx(s.parede, x, 0.06, fundo + 0.05, w, H - 0.08, 0.1, { dura: true });
-  ob.cx(CREME, x, 0.06, fundo + 0.12, w, 0.16, 0.05, { dura: true });
+  // o que fica lá em cima (marquise, friso, LED e as vigas) some quando a parede abaixa: abaixado, virava uma placa na frente da câmera
   ob.cx(CREME, x, H, fundo + 0.18, w + 0.7, 0.14, 0.86, { dura: true });
   ob.cx(ACO, x, H - 0.01, fundo + 0.62, w + 0.7, 0.17, 0.05, { dura: true });
   ob.cx(s.cor, x, H - 0.05, fundo + 0.56, w - 0.3, 0.04, 0.05, { brilho: 1.5, dura: true });
+  for (const l of [-1, 1]) ob.cx(ACO, x + l * (w / 2 + 0.05), H + 0.03, z + 0.05, 0.09, 0.09, d - 0.1, { dura: true });
+  ob.fechar(g, true);
+  ob.cx(CREME, x, 0, fundo - 0.1, w + 0.5, H, 0.24, { dura: true, solido: true });
+  ob.cx(s.parede, x, 0.06, fundo + 0.05, w, H - 0.08, 0.1, { dura: true });
+  ob.cx(CREME, x, 0.06, fundo + 0.12, w, 0.16, 0.05, { dura: true });
   for (const l of [-1, 1]) {
     const px = x + l * (w / 2 + 0.05);
     ob.bloquear(px + l * 0.06, z, 0.2, d);
@@ -64,13 +67,12 @@ export function montarCasca(ob: Obra, cena: THREE.Object3D, s: Sala): THREE.Grou
     ob.cx(VIDRO, px, 0.12, z, 0.04, 1.02, d - 0.16, { dura: true, vidro: true });
     ob.cx(ACO, px, 1.14, z, 0.09, 0.05, d, { dura: true });
     ob.cx(ACO, px, 0, z + d / 2 - 0.07, 0.12, H + 0.15, 0.12, { dura: true, solido: true });
-    ob.cx(ACO, px, H + 0.03, z + 0.05, 0.09, 0.09, d - 0.1, { dura: true });
     ob.cx('#ffe3b4', px, 0.02, z + d / 2 + 0.16, 0.18, 0.04, 0.18, { brilho: 1.3, dura: true });
   }
   ob.fechar(g);
   const [tp, m] = PAPEL[s.id] || ['reboco', 4]; const tex = textura(tp, w / m, H / m); const corP = suave(s.parede); const papel = new THREE.Mesh(new THREE.PlaneGeometry(w, H - 0.1), ob.leve ? new THREE.MeshLambertMaterial({ color: corP, map: tex, emissive: corP, emissiveIntensity: 0.12 }) : new THREE.MeshStandardMaterial({ color: corP, map: tex, bumpMap: tex, bumpScale: tp === 'reboco' ? 1.2 : 3, roughness: tp === 'azulejo' ? 0.28 : 0.82, emissive: corP, emissiveIntensity: 0.07 }));
   papel.position.set(x, H / 2 + 0.05, fundo + 0.107); papel.receiveShadow = !ob.leve; g.add(papel);
-  placa.position.set(x, H + 0.62, fundo + 0.24); g.add(placa);
+  placa.position.set(x, H + 0.62, fundo + 0.24); placa.userData.some = true; g.add(placa);
   return g;
 }
 

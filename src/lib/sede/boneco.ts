@@ -27,6 +27,31 @@ const materiais = new WeakMap<Obra, THREE.Material>();
 /** Um material só pra toda a gente: a cor de cada peça vai no vértice. Cada parte do corpo vira um desenho. */
 const matGente = (o: Obra) => { let m = materiais.get(o); if (!m) { m = o.leve ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }); materiais.set(o, m); } return m; };
 
+/** O material dos bonecos (e da Nega): a cor vem do vértice */
+export const materialDeGente = (o: Obra) => matGente(o);
+
+/**
+ * Junta as peças numa malha só com ossos rígidos: cada peça segue o osso (o grupo) onde está, sem mistura de peso.
+ * `cor(m)` dá a cor da peça; `null` deixa a peça solta (as que brilham, as molas da antena).
+ * A raiz precisa estar na origem e sem escala (antes de entrar na cena). Devolve a geometria, pra descartar depois.
+ */
+export function pelar(raiz: THREE.Object3D, ossos: THREE.Object3D[], material: THREE.Material, cor: (m: THREE.Mesh) => THREE.Color | null, sombra: boolean, esfera: THREE.Sphere): THREE.BufferGeometry | null {
+  raiz.updateMatrixWorld(true); const partes: THREE.BufferGeometry[] = []; const sai: [THREE.Object3D, THREE.Mesh][] = [];
+  ossos.forEach((g, b) => {
+    for (const o of g.children) {
+      const m = o as THREE.Mesh; if (!m.isMesh) continue; const c = cor(m); if (!c) continue;
+      const q = m.geometry.clone().applyMatrix4(m.matrixWorld); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
+      const n = q.attributes.position.count; const cs = new Float32Array(n * 3); const si = new Uint16Array(n * 4); const sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { c.toArray(cs, i * 3); si[i * 4] = b; sw[i * 4] = 1; }
+      q.setAttribute('color', new THREE.BufferAttribute(cs, 3)); q.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); q.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); partes.push(q); sai.push([g, m]);
+    }
+  });
+  if (!partes.length) return null; const lista = partes.every((q) => q.index) ? partes : partes.map((q) => (q.index ? q.toNonIndexed() : q));
+  const junta = mergeGeometries(lista); partes.forEach((q) => q.dispose()); if (!junta) return null; sai.forEach(([g, m]) => g.remove(m));
+  const pele = new THREE.SkinnedMesh(junta, material); pele.castShadow = sombra; pele.receiveShadow = sombra; pele.boundingSphere = esfera;
+  raiz.add(pele); pele.bind(new THREE.Skeleton(ossos as THREE.Bone[])); return junta;
+}
+
 export class Boneco {
   raiz = new THREE.Group();
   private corpo = new THREE.Group(); private tronco = new THREE.Group(); private cabeca = new THREE.Group();
@@ -43,14 +68,25 @@ export class Boneco {
   constructor(private obra: Obra, public visual: Visual, escala = 1) {
     this.raiz.add(this.corpo); this.corpo.add(this.tronco); this.tronco.add(this.cabeca);
     this.montar(visual);
-    [this.tronco, this.cabeca, this.olhos, this.cracha, this.fone, this.pat, ...this.om, ...this.co, ...this.qu, ...this.jo].forEach((g) => this.fundir(g));
-    this.cabeca.scale.set(...CABECA); this.fone.visible = false; this.raiz.scale.setScalar(1.2 * escala);
+    this.pele([this.tronco, this.cabeca, this.olhos, this.cracha, this.fone, this.pat, ...this.om, ...this.co, ...this.qu, ...this.jo]);
+    this.cabeca.scale.set(...CABECA); this.mostrar(this.fone, false); this.mostrar(this.pat, false, 0.86); this.raiz.scale.setScalar(1.2 * escala);
   }
 
   private p(g: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, pai: THREE.Object3D, o: { brilho?: number; liso?: boolean; sombra?: boolean } = {}) {
     const m = new THREE.Mesh(g, this.obra.mat(cor, o.brilho || 0, o.liso, true)); m.position.set(x, y, z); m.castShadow = !this.obra.leve && o.sombra !== false; m.receiveShadow = !this.obra.leve; m.userData.cor = o.brilho && o.brilho > 0.6 ? null : cor; pai.add(m); return m;
   }
-  /** Junta as peças que se mexem juntas num desenho só, com a cor no vértice */
+  /**
+   * O boneco inteiro num desenho só: cada peça segue o osso dela (o grupo que gira: braço, perna, cabeça),
+   * sem mistura de peso entre ossos. Vinte bonecos custavam trezentos desenhos; agora custam vinte.
+   */
+  private pele(ossos: THREE.Object3D[]) {
+    // a esfera de recorte cobre o boneco em pé, sentado e deitado, sem recalcular a cada quadro
+    const g = pelar(this.raiz, ossos, matGente(this.obra), (m) => (m.userData.cor && !this.molas.includes(m) ? new THREE.Color(suave(m.userData.cor, 0.62)) : null), !this.obra.leve, new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.8));
+    if (g) this.proprias.push(g);
+  }
+  /** Mostra ou esconde uma parte: na pele, esconder é encolher o osso (o fone, o patinete, o crachá) */
+  private mostrar(g: THREE.Object3D, v: boolean, k = 1) { g.scale.setScalar(v ? k : 1e-4); g.visible = v; }
+  /** Junta as peças que se mexem juntas num desenho só, com a cor no vértice (o peso da academia, que nasce depois) */
   private fundir(g: THREE.Group) {
     const ms = g.children.filter((o) => (o as THREE.Mesh).isMesh && o.userData.cor && !this.molas.includes(o as THREE.Mesh)) as THREE.Mesh[]; if (!ms.length) return; const c = new THREE.Color();
     const partes = ms.map((m) => { m.updateMatrix(); const q = m.geometry.clone().applyMatrix4(m.matrix); q.deleteAttribute('uv'); c.set(suave(m.userData.cor, 0.62)); const n = q.attributes.position.count; const v = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(v, i * 3); q.setAttribute('color', new THREE.BufferAttribute(v, 3)); return q; });
@@ -146,7 +182,7 @@ export class Boneco {
     if (v.extra === 'coroa') { this.p(cil(0.3, 0.27, 0.12, L), '#e2b23e', 0, 0.78, -0.02, c); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; this.p(geo('cor', () => new THREE.ConeGeometry(0.07, 0.18, 5)), '#e2b23e', Math.cos(a) * 0.27, 0.91, Math.sin(a) * 0.27 - 0.02, c, { sombra: false }); } }
   }
 
-  semCracha() { this.trabalha = false; this.cracha.visible = false; }
+  semCracha() { this.trabalha = false; this.mostrar(this.cracha, false); }
   /** mão esquerda, mão direita e peito: onde se penduram copo, pasta, gravata */
   maos(): [THREE.Group, THREE.Group, THREE.Group] { return [this.mao[0], this.mao[1], this.peito]; }
   cabecudo(v: boolean) { const k = v ? 2.1 : 1; this.cabeca.scale.set(CABECA[0] * k, CABECA[1] * k, CABECA[2] * k); }
@@ -160,7 +196,7 @@ export class Boneco {
   animar(e: Estado, dt: number, sem = false, vel?: number) {
     const corre = e === 'corre'; const anda = e === 'andando' || corre; const pat = e === 'patinete'; const senta = e === 'senta' || e === 'liga';
     this.fase += anda && vel !== undefined ? (dt * vel * Math.PI * 2) / this.ciclo(corre) : dt * (corre ? 12 : anda ? 9.4 : pat ? 3 : e === 'danca' ? 6.4 : 2.1); const f = this.fase; const s = Math.sin(f); const cs = Math.cos(f);
-    this.mistura += ((senta ? 1 : 0) - this.mistura) * Math.min(1, dt * 7); const m = this.mistura; this.pat.visible = pat; this.fone.visible = e === 'liga' && this.trabalha;
+    this.mistura += ((senta ? 1 : 0) - this.mistura) * Math.min(1, dt * 7); const m = this.mistura; if (this.pat.visible !== pat) this.mostrar(this.pat, pat, 0.86); const fone = e === 'liga' && this.trabalha; if (this.fone.visible !== fone) this.mostrar(this.fone, fone);
     if (e === 'peso' && !this.peso) { const g = new THREE.Group(); const b = this.p(cil(0.018, 0.018, 1.1, this.obra.leve), '#c9ced8', 0, 0, 0, g); b.rotation.z = Math.PI / 2; for (const q of [-0.48, -0.41, 0.41, 0.48]) this.p(cil(0.15, 0.15, 0.05, this.obra.leve), '#30333d', q, 0, 0, g).rotation.z = Math.PI / 2; this.fundir(g); this.peso = g; this.tronco.add(g); }
     const q = (Math.sin(f * 1.1) + 1) / 2; if (this.peso) { this.peso.visible = e === 'peso'; this.peso.position.set(0, 1.42 + q * 0.5, 0.2 - q * 0.12); }
 
