@@ -9,7 +9,7 @@ import { fracaoVendida, type PredioRegiao } from './regiao';
 export interface Cenario {
   matGrama: THREE.MeshLambertMaterial; matPedra: THREE.MeshLambertMaterial; matBorda: THREE.MeshLambertMaterial; matAreia: THREE.MeshLambertMaterial; matMosaico: THREE.MeshLambertMaterial; matMar: THREE.MeshStandardMaterial;
   mar: THREE.Mesh; marBase: Float32Array; espuma: THREE.Mesh[]; ceu: THREE.Mesh; estrelas: THREE.Points; astro: THREE.Mesh; nuvens: THREE.Group[]; morros: THREE.MeshLambertMaterial[];
-  barcos: THREE.Group[]; roda: THREE.Group; balao: THREE.Group; gaivotas: THREE.Group[]; predio: THREE.Group; guindaste: THREE.Group; bola: THREE.Mesh; postes: [number, number][];
+  barcos: THREE.Group[]; roda: THREE.Group; balao: THREE.Group; gaivotas: THREE.Group[]; predio: THREE.Group; guindaste: THREE.Group; /** a tela do placar da casa (o desenho vem do mundo) */ telao: THREE.Mesh; postes: [number, number][];
 }
 const LARG = 190; const FUNDO = 150; const CX = 0; const CZ = 14;
 
@@ -100,12 +100,12 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
     ([[50.2, 25.0, '#e2574c', 0.4], [53.6, 30.3, '#2f8fdc', -0.3], [56.6, 25.4, '#f2c14e', 0.2]] as [number, number, string, number][]).forEach(([x, z, cor, g]) => { ob.cx(cor, x, -0.12, z, 1.3, 0.42, 3.4, { giro: g }); ob.cx('#f3f2ef', x, 0.28, z, 1.36, 0.08, 3.46, { giro: g, dura: true }); ob.cx('#f3f2ef', x - Math.sin(g) * 0.5, 0.3, z - Math.cos(g) * 0.5, 0.8, 0.55, 0.9, { giro: g }); ob.cil('#8a5c3a', x + Math.sin(g) * 1.1, 0.3, z + Math.cos(g) * 1.1, 0.04, 1.6); }); }
   for (let i = 0; i < 7; i++) ob.cx(i % 2 ? '#c98f5a' : '#b98050', 46.6 + i * 1.02, 0.22, 27.6, 0.96, 0.12, 2.6); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) ob.cil('#8a5c3a', 48 + i * 2.6, -1, 27.6 + s * 1.35, 0.13, 2.2);
 
-  // ── campinho ──
-  { const { x, z, w, d } = CAMPINHO; for (let i = 0; i < 8; i++) ob.cx(i % 2 ? '#86b36a' : '#78a55f', x - w / 2 + (i + 0.5) * (w / 8), 0, z, w / 8, 0.06, d, { dura: true }); const l = '#ffffff';
-    for (const s of [-1, 1]) { ob.cx(l, x, 0.06, z + s * (d / 2 - 0.15), w - 0.2, 0.015, 0.1, { dura: true }); ob.cx(l, x + s * (w / 2 - 0.15), 0.06, z, 0.1, 0.015, d - 0.2, { dura: true }); const gx = x + s * (w / 2 - 0.1); for (const q of [-1.4, 1.4]) { ob.cil('#fff', gx, 0.05, z + q, 0.07, 1.6, { solido: true }); ob.cx('#dfe6f2', gx + s * 0.75, 0.05, z + q, 0.06, 0.06, 0.06); } ob.cil('#fff', gx, 1.62, z, 0.07, 2.9, { deitado: 'z' }); for (let k = 0; k < 7; k++) ob.cx('#e9eef8', gx + s * 0.55, 0.05, z - 1.4 + k * 0.466, 0.025, 1.5, 0.025, { dura: true }); for (let k = 0; k < 4; k++) ob.cx('#e9eef8', gx + s * 0.55, 0.2 + k * 0.42, z, 0.025, 0.025, 2.8, { dura: true }); }
-    ob.cx(l, x, 0.06, z, 0.1, 0.015, d - 0.2, { dura: true }); for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; ob.cx(l, x + Math.cos(a) * 1.7, 0.06, z + Math.sin(a) * 1.7, 0.1, 0.015, 0.4, { giro: -a, dura: true }); }
-    const tb = painel(256, 128, (g, W, H) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#2d2440'; for (let i = 0; i < 9; i++) { const px = (i % 3) * 86 + (Math.floor(i / 3) % 2) * 43 + 20; const py = 22 + Math.floor(i / 3) * 42; g.beginPath(); for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; g.lineTo(px + Math.cos(a) * 13, py + Math.sin(a) * 11); } g.fill(); } });
-    c.bola = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 16), new THREE.MeshLambertMaterial({ map: tb })); c.bola.position.set(x, 0.39, z); c.bola.castShadow = !leve; cena.add(c.bola); }
+  // ── a praça do placar da casa: o telão com a meta da temporada, as visitas da semana e o top da semana (como a TV do saguão) ──
+  { const { x, z, w, d } = CAMPINHO; ob.cx('#d9d4cb', x, 0, z, w, 0.06, d, { dura: true }); ob.cx('#c9c3b8', x, 0.06, z, w - 1.2, 0.01, d - 1.2, { dura: true });
+    for (const s of [-1, 1]) ob.cx('#15161d', x + s * 4.55, 0.06, z - 3.1, 0.45, 6.1, 0.45, { solido: true });
+    ob.cx('#15161d', x, 2.05, z - 3.1, 9.6, 4.1, 0.34, { dura: true }); ob.cx('#ff1e56', x, 1.98, z - 2.94, 9.6, 0.07, 0.05, { brilho: 1.6, dura: true }); ob.cx('#ff1e56', x, 6.12, z - 2.94, 9.6, 0.07, 0.05, { brilho: 1.6, dura: true });
+    for (const dx of [-4.2, -1.4, 1.4, 4.2]) banco(x + dx, z + 1.6, Math.PI);
+    const tela = new THREE.Mesh(new THREE.PlaneGeometry(9.1, 3.75), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); tela.position.set(x, 4.1, z - 2.92); cena.add(tela); c.telao = tela; }
 
   // ── o prédio da temporada e o guindaste ──
   c.predio = new THREE.Group(); c.predio.position.set(PREDIO.x, 0, PREDIO.z); cena.add(c.predio);

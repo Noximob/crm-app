@@ -34,7 +34,8 @@ const leads = [
   { id: 'descartado', nome: 'L', etapa: 'Descartado' },
 ];
 const ps = P.pendenciasDosLeads(leads, igual, agora); const de = (id) => ps.find((p) => p.id === id);
-checa('guardado, fechado, descartado e lead sem nada marcado não vão pra rua', ps.map((p) => p.id), ['novo', 'atrasado', 'visitaAgora', 'visitaPassou', 'visitaHoje', 'proposta', 'propostaMarcada']);
+checa('guardado, fechado e descartado não vão pra fila; o lead sem próximo passo vai (os esquecidos do CRM)', ps.map((p) => p.id), ['novo', 'novoVelho', 'novoTentado', 'atrasado', 'visitaAgora', 'visitaPassou', 'visitaHoje', 'proposta', 'propostaMarcada']);
+checa('lead aberto sem nada marcado é o "sumido", com o aviso de que falta o próximo passo', [de('novoVelho').perfil, de('novoTentado').perfil, de('novoTentado').nota], ['sumido', 'sumido', 'Sem próximo passo']);
 checa('lead novo que ninguém tentou vira "novo", com o tempo de espera', [de('novo').perfil, de('novo').nota, de('novo').nome], ['novo', 'Chegou há 20 min', 'Lia Souza']);
 checa('vale a tarefa mais antiga, não a primeira da lista', de('atrasado').venceMs, agora - 30 * H);
 checa('visita acontecendo não é atraso; depois de duas horas é', [de('visitaAgora').perfil, de('visitaPassou').perfil], ['visita', undefined]);
@@ -50,6 +51,7 @@ const d = P.diaDaJanete(leads, igual, agora, 2, true);
 checa('conta cliente atrasado, com folga pra visita', d.atrasadas, 2);
 checa('compromisso de hoje com hora e primeiro nome', d.hoje, [{ nome: 'Gilda', hora: '17h30' }]);
 checa('proposta em aberto é a que está sem data', [d.propostas, d.marquei, d.leadEsperando], [1, 2, true]);
+checa('esquecido é o aberto sem nada marcado, fora a proposta parada', d.esquecidos, 3);
 
 console.log('\n— ENERGIA E PONTO ADIANTADO —');
 const marca = (t, n) => (t === 'Meet' || t === 'Visita') && /marcad/i.test(n) && !/remarcad/i.test(n); const ev = (i) => P.eventosDaInteracao({ timestamp: ts_(agora), ...i }, 'Ana Lima', marca, (id) => (id === 't1' ? 'Visita' : undefined)).map((e) => e.tipo);

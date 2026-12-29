@@ -62,8 +62,9 @@ export function pendenciasDosLeads(leads: LeadDaSede[], normalizar: Normalizar, 
     if (etapa === 'Negociação') return [{ ...base, emNegociacao: true }];
     const c = l.circuito || {}; const criado = emMs(l.createdAt);
     const ninguemFalou = !c.tentativas && !c.contatosFeitos && !c.primeiroContatoEm;
-    return etapa === 'Entrada' && ninguemFalou && criado && agora - criado < NOVO_ATE
-      ? [{ ...base, perfil: 'novo', nota: `Chegou ${faz(agora - criado)}` }] : [];
+    if (etapa === 'Entrada' && ninguemFalou && criado && agora - criado < NOVO_ATE) return [{ ...base, perfil: 'novo', nota: `Chegou ${faz(agora - criado)}` }];
+    // os "leads esquecidos" do Plano de ação do CRM: aberto e sem próximo passo marcado. Vão pro fim da fila.
+    return [{ ...base, perfil: 'sumido', nota: 'Sem próximo passo' }];
   });
 }
 
@@ -87,6 +88,8 @@ export function diaDaJanete(leads: LeadDaSede[], normalizar: Normalizar, agora: 
     leadEsperando, marquei, hoje,
     atrasadas: vivos.filter((l) => tarefas(l).some((t) => venceu(t, agora))).length,
     propostas: vivos.filter((l) => normalizar(l.etapa) === 'Negociação' && !tarefas(l).length).length,
+    // os esquecidos do CRM (sem tarefa), fora a proposta parada, que já conta ali em cima
+    esquecidos: vivos.filter((l) => normalizar(l.etapa) !== 'Negociação' && !tarefas(l).length).length,
   };
 }
 

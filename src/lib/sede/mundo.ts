@@ -69,7 +69,6 @@ export interface OpcoesMundo {
   podeLead?: () => boolean;
   aoNegarLead?: () => void;
   aoPegarLead: (x: number, z: number) => void;
-  aoGol?: () => void;
   aoAgradar?: () => void;
   /** a Nega lambeu o boneco da pessoa: ainda tem sorte hoje? e paga a sorte */
   podeSorteNega?: () => boolean; aoSorteNega?: () => void;
@@ -88,7 +87,7 @@ interface Alvo { id: PontoId; x: number; z: number; cor: string; giro: number; p
 
 const V3 = THREE.Vector3;
 /** Andar e patinete, em metros por segundo. O passo do boneco acompanha a velocidade (boneco.ts), então o pé não escorrega. */
-const ANDA = 4.4; const CORRE = 10;
+const ANDA = 5.2; const CORRE = 12;
 const N_PART = 520;
 /** Quanto dura cada gesto de reação e o que aparece no balãozinho */
 const GESTO_DURA: Record<'joinha' | 'palmas' | 'ri', number> = { joinha: 1.5, palmas: 1.9, ri: 1.6 };
@@ -156,7 +155,7 @@ export class Mundo {
   private bolinha: { m: THREE.Mesh; v: THREE.Vector3; estado: 'guardada' | 'ar' | 'chao' | 'boca' } | null = null;
   /** a pessoa está fazendo alguma coisa com a Nega: fica de frente pra ela */
   private comNega = 0;
-  private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = ''; private bolaV = new V3(); private golT = 0;
+  private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = '';
   private rua = new Map<string, NaRua>(); private fogo: FogoDeChao; private fogoEl: HTMLDivElement;
   private aperto: { id: string; t: number; fim: () => void } | null = null; private seguePet = false; private grupoIlhas = new THREE.Group(); private poste: THREE.Group | null = null; private placasIlha: { el: HTMLDivElement; p: THREE.Vector3 }[] = []; private publicado = { x: 0, z: 0, t: 0, anda: false };
 
@@ -295,7 +294,7 @@ export class Mundo {
       const s = this.assentoPerto(p.x, p.z, 0.62); if (s !== null) { this.sentar(s); return; }
       const a = this.alvos.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.5); if (a) { this.irPara(a.id, true); return; }
       const sala = SALAS.find((q) => q.id !== this.salaAgora && Math.abs(p.x - q.x) < q.w / 2 && Math.abs(p.z - q.z) < q.d / 2 && this.alvos.some((w) => w.id === q.id));
-      if (sala) { this.irPara(sala.id, true, Math.hypot(sala.ponto[0] - this.pos.x, sala.ponto[1] - this.pos.z) > 16); return; }
+      if (sala) { this.irPara(sala.id, true, Math.hypot(sala.ponto[0] - this.pos.x, sala.ponto[1] - this.pos.z) > 12); return; }
       this.ir(p.x, p.z);
     };
     const cancela = (e: PointerEvent) => { dedos.delete(e.pointerId); baixo = null; };
@@ -437,6 +436,26 @@ export class Mundo {
   cumprimentar(id: string, fim: () => void) { const v = this.rua.get(id); if (!v || this.aperto) { fim(); return; } v.preso = true; v.caminho = []; v.b.semSinal(); this.aperto = { id, t: 0, fim }; }
   /** Errou o tempo: o cliente recua um passo */
   recuar(id: string) { const v = this.rua.get(id); if (!v) return; const a = Math.atan2(v.pos.z - this.pos.z, v.pos.x - this.pos.x); for (let k = 0; k < 8; k++) { const g = a + (k % 2 ? -1 : 1) * k * 0.4; const x = v.pos.x + Math.cos(g) * 0.7; const z = v.pos.z + Math.sin(g) * 0.7; if (!this.grade.bate(x, z, 0.4)) { v.caminho = [[x, z]]; return; } } }
+  /** O telão da praça: o placar da casa no jeito do Alumma (a meta da temporada, as visitas da semana, o top da semana) */
+  telao(p: { vendas: number; metaVendas: number; visitas: number; metaVisitas: number; top: { nome: string; pontos: number }[]; eu?: string }) {
+    const tela = this.cen.telao; if (!tela) return; const mt = tela.material as THREE.MeshBasicMaterial;
+    const c = (mt.map?.image as HTMLCanvasElement | undefined) || Object.assign(document.createElement('canvas'), { width: 1456, height: 600 }); const g = c.getContext('2d')!; const W = c.width; const H = c.height; const F = "Rajdhani, 'Arial Narrow', sans-serif";
+    g.fillStyle = '#0b0c11'; g.fillRect(0, 0, W, H); const r1 = g.createRadialGradient(W, 0, 10, W, 0, W * 0.7); r1.addColorStop(0, 'rgba(255,30,86,.22)'); r1.addColorStop(1, 'rgba(255,30,86,0)'); g.fillStyle = r1; g.fillRect(0, 0, W, H);
+    const r2 = g.createRadialGradient(0, H, 10, 0, H, W * 0.6); r2.addColorStop(0, 'rgba(124,58,237,.18)'); r2.addColorStop(1, 'rgba(124,58,237,0)'); g.fillStyle = r2; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 1; for (let x = 0; x < W; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    // a marca: o círculo neon com o N e o nome
+    g.save(); g.shadowColor = '#ff1e56'; g.shadowBlur = 22; g.strokeStyle = '#ff3364'; g.lineWidth = 6; g.beginPath(); g.arc(82, 70, 34, 0, 7); g.stroke(); g.fillStyle = '#ff3364'; g.font = `700 44px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 82, 73); g.restore();
+    g.fillStyle = '#ffffff'; g.font = `700 40px ${F}`; g.textAlign = 'left'; g.textBaseline = 'middle'; const titulo = 'NOX IMÓVEIS · O PLACAR DA CASA'; let x = 140; for (const ch of titulo) { g.fillText(ch, x, 72); x += g.measureText(ch).width + 5; }
+    const linha = g.createLinearGradient(140, 0, 900, 0); linha.addColorStop(0, '#ff1e56'); linha.addColorStop(1, 'rgba(255,30,86,0)'); g.fillStyle = linha; g.fillRect(140, 104, 760, 4);
+    // os três blocos: a meta da temporada, as visitas da semana e o top da semana
+    const bloco = (bx: number, rot: string, cor: string, desenha: (x0: number, y0: number, w: number) => void) => { const by = 150; const bw = 430; const bh = 400; g.fillStyle = 'rgba(255,255,255,.04)'; g.beginPath(); g.moveTo(bx + 18, by); g.lineTo(bx + bw, by); g.lineTo(bx + bw, by + bh - 18); g.lineTo(bx + bw - 18, by + bh); g.lineTo(bx, by + bh); g.lineTo(bx, by + 18); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 2; g.stroke(); g.fillStyle = cor; g.font = `700 26px ${F}`; let lx = bx + 30; for (const ch of rot) { g.fillText(ch, lx, by + 46); lx += g.measureText(ch).width + 4; } desenha(bx + 30, by + 80, bw - 60); };
+    const barra = (x0: number, y0: number, w: number, k: number, a: string, b: string) => { g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect(x0, y0, w, 22, 11); g.fill(); const gr = g.createLinearGradient(x0, 0, x0 + w, 0); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.save(); g.shadowColor = a; g.shadowBlur = 16; g.beginPath(); g.roundRect(x0, y0, Math.max(22, w * Math.min(1, k)), 22, 11); g.fill(); g.restore(); };
+    const numero = (x0: number, y0: number, n: string, de: string) => { g.fillStyle = '#ffffff'; g.font = `700 150px ${F}`; g.textAlign = 'left'; g.fillText(n, x0, y0 + 80); const w = g.measureText(n).width; g.fillStyle = '#9ca3b0'; g.font = `700 52px ${F}`; g.fillText(de, x0 + w + 12, y0 + 98); };
+    bloco(40, 'META DA TEMPORADA', '#ff3364', (x0, y0, w) => { numero(x0, y0, String(p.vendas), `/ ${p.metaVendas}`); g.fillStyle = '#c9ccd4'; g.font = '600 26px Inter, sans-serif'; g.fillText('vendas assinadas na temporada', x0, y0 + 180); barra(x0, y0 + 230, w, p.vendas / Math.max(1, p.metaVendas), '#ff1e56', '#ff5c36'); });
+    bloco(513, 'VISITAS DA SEMANA', '#e8c547', (x0, y0, w) => { numero(x0, y0, String(p.visitas), `/ ${p.metaVisitas}`); g.fillStyle = '#c9ccd4'; g.font = '600 26px Inter, sans-serif'; g.fillText('marcadas pela casa', x0, y0 + 180); barra(x0, y0 + 230, w, p.visitas / Math.max(1, p.metaVisitas), '#e8c547', '#d4a017'); });
+    bloco(986, 'TOP DA SEMANA', '#5eead4', (x0, y0) => { p.top.slice(0, 3).forEach((q, i) => { const y = y0 + 22 + i * 92; const eu = q.nome === p.eu; g.fillStyle = ['#e8c547', '#c9ccd4', '#d08a5a'][i]; g.font = `700 60px ${F}`; g.textAlign = 'left'; g.fillText(`${i + 1}º`, x0, y + 20); g.fillStyle = eu ? '#ff3364' : '#ffffff'; g.font = `700 46px ${F}`; g.fillText(q.nome.split(' ')[0].toUpperCase().slice(0, 12), x0 + 96, y + 18); g.fillStyle = '#9ca3b0'; g.font = '700 32px Inter, sans-serif'; g.textAlign = 'right'; g.fillText(String(q.pontos), x0 + 370, y + 20); g.textAlign = 'left'; }); });
+    if (!mt.map) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mt.map = t; mt.needsUpdate = true; } else mt.map.needsUpdate = true;
+  }
   /** A costela da semana: uma lenha por visita marcada pela casa */
   costela(feitos: number, meta: number) { this.fogo.estado(feitos, meta); this.fogoEl.querySelector('b')!.textContent = feitos >= meta ? 'Costela pronta! Sexta tem churrasco' : `Costela da semana: ${feitos} de ${meta} visitas`; (this.fogoEl.querySelector('i') as HTMLElement).style.width = `${Math.min(100, (feitos / meta) * 100)}%`; }
   lenha(comCamera = false) { this.fogo.lenha(); this.depois(620, () => { const c = new THREE.Color('#ffb347'); for (let i = 0; i < 26; i++) this.solta(new V3(FOGO.x, 0.8, FOGO.z), new V3((Math.random() - 0.5) * 2.4, 3 + Math.random() * 3.4, (Math.random() - 0.5) * 2.4), 1.1, c, 0.09, 2.4); }); if (comCamera && !this.op.semMovimento && !this.plano) this.cinema = { ate: this.tempo + 2.8, olhar: new V3(FOGO.x, 1.3, FOGO.z), de: new V3(FOGO.x - 2.4, 3.6, FOGO.z + 7.4) }; }
@@ -655,7 +674,7 @@ export class Mundo {
   };
 
   /** Um passo do mundo inteiro, sem desenhar (o laço usa; as fotos de teste também) */
-  passo(dt: number) { this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoBolinha(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); if (passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos])) this.sombraSuja = true; this.passoCamera(dt); this.passoSombrinhas(); this.passoTrilha(); this.passoTextos(dt); }
+  passo(dt: number) { this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoBolinha(dt); this.passoRua(dt); this.passoCenario(dt); this.passoParedes(dt); if (passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos])) this.sombraSuja = true; this.passoCamera(dt); this.passoSombrinhas(); this.passoTrilha(); this.passoTextos(dt); }
   /** Sombra ao vivo (a cada quadro, com boneco projetando) só no nível mais alto */
   private sombraViva() { return this.ritmo.nivel === 0 && !this.forcaLeve && !this.op.leve; }
   /** Boneco só projeta sombra de verdade quando a sombra é ao vivo; senão, fica a sombrinha */
@@ -709,7 +728,7 @@ export class Mundo {
       const alvoV = (this.correndo ? CORRE : ANDA) * Math.min(1, m); this.velAgora += (alvoV - this.velAgora) * Math.min(1, dt * (alvoV > this.velAgora ? 8 : 14));
       this.dirAnda.x = vx / m; this.dirAnda.z = vz / m; const k = this.velAgora * dt; this.andar(this.pos, this.dirAnda.x * k, this.dirAnda.z * k); this.rumo = Math.atan2(vx, vz); e = this.correndo ? 'patinete' : 'andando';
     } else if (this.caminho.length) {
-      const longe = this.resto(this.pos, this.caminho); const pat = this.correndo || longe > 13 || (this.eu.raiz.userData.pat && longe > 3); this.eu.raiz.userData.pat = pat;
+      const longe = this.resto(this.pos, this.caminho); const pat = this.correndo || longe > 9 || (this.eu.raiz.userData.pat && longe > 3); this.eu.raiz.userData.pat = pat;
       // embala no começo e diminui no fim, pra chegar parando
       const alvoV = (pat ? CORRE : ANDA) * (this.passeando ? 1.7 : 1) * Math.min(1, 0.35 + longe / 1.6); this.velAgora += (alvoV - this.velAgora) * Math.min(1, dt * 8);
       const x0 = this.pos.x; const z0 = this.pos.z; const r = this.seguir(this.pos, this.caminho, this.velAgora * dt); if (r !== null) this.rumo = r; const dd = Math.hypot(this.pos.x - x0, this.pos.z - z0); if (dd > 1e-4) { this.dirAnda.x = (this.pos.x - x0) / dd; this.dirAnda.z = (this.pos.z - z0) / dd; } e = pat ? 'patinete' : 'andando';
@@ -872,14 +891,7 @@ export class Mundo {
     if (deitada) { c.zz -= dt; if (c.zz <= 0) { c.zz = 1.4; this.solta(c.pos.clone().setY(0.85), new V3(0.15, 0.55, 0), 2.2, new THREE.Color('#dfe6ff'), 0.09, -0.05); } }
   }
 
-  private passoBola(dt: number) {
-    const b = this.cen.bola; const p = b.position; const v = this.bolaV; const { x, z, w, d } = CAMPINHO; const dx = p.x - this.pos.x; const dz = p.z - this.pos.z; const q = Math.hypot(dx, dz);
-    if (q < 0.85 && q > 0.01) { const f = this.correndo ? 13 : 8.5; v.x = (dx / q) * f; v.z = (dz / q) * f; v.y = 2.2; }
-    if (this.golT > 0) { this.golT -= dt; if (this.golT <= 0) { p.set(x, 0.39, z); v.set(0, 0, 0); } }
-    p.addScaledVector(v, dt); v.y -= 13 * dt; if (p.y < 0.39) { p.y = 0.39; v.y = Math.abs(v.y) > 1 ? -v.y * 0.5 : 0; } const at = Math.exp(-dt * 1.1); v.x *= at; v.z *= at; b.rotation.x += v.z * dt * 2.6; b.rotation.z -= v.x * dt * 2.6;
-    if (Math.abs(p.z - z) > d / 2 - 0.3) { p.z = z + Math.sign(p.z - z) * (d / 2 - 0.3); v.z *= -0.7; }
-    if (Math.abs(p.x - x) > w / 2 - 0.35) { if (Math.abs(p.z - z) < 1.35 && p.y < 1.7) { if (this.golT <= 0) { this.golT = 1.6; v.multiplyScalar(0.2); this.confete(p.clone().setY(1.4), 60); this.op.aoGol?.(); } if (Math.abs(p.x - x) > w / 2 + 0.2) v.x = 0; } else { p.x = x + Math.sign(p.x - x) * (w / 2 - 0.35); v.x *= -0.7; } }
-  }
+
 
   private passoCenario(dt: number) {
     const t = this.tempo; const c = this.cen; const v = this.vivos; const parado = !!this.op.semMovimento;

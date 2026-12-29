@@ -6,7 +6,7 @@
  */
 import type { Visual } from './salas';
 
-export type Perfil = 'novo' | 'atrasado' | 'retorno' | 'visita' | 'proposta' | 'dono' | 'duvida' | 'venda';
+export type Perfil = 'novo' | 'atrasado' | 'retorno' | 'visita' | 'proposta' | 'sumido' | 'dono' | 'duvida' | 'venda';
 export type Raridade = 'comum' | 'raro' | 'lendário';
 export interface Ficha { id: Perfil; nome: string; oque: string; historia: string; cor: string; sinal: string; raridade: Raridade; /** moedas ao fechar */ moedas: number }
 
@@ -16,6 +16,7 @@ export const FICHAS: Ficha[] = [
   { id: 'retorno', nome: 'O Combinado', oque: 'Retorno de hoje', historia: 'Marcou hora pra tu ligar. Tá com o telefone na mão.', cor: '#3f8fd8', sinal: 'fone', raridade: 'comum', moedas: 8 },
   { id: 'visita', nome: 'O Visitante', oque: 'Visita de hoje', historia: 'Já saiu de casa pra ver o imóvel. Confirma e recebe bem.', cor: '#f08a3c', sinal: 'casa', raridade: 'raro', moedas: 12 },
   { id: 'proposta', nome: 'O Negociador', oque: 'Proposta aberta', historia: 'Quer comprar, mas quer sentir que fez um bom negócio.', cor: '#8a6fd1', sinal: 'papel', raridade: 'raro', moedas: 12 },
+  { id: 'sumido', nome: 'O Sumido', oque: 'Sem próximo passo', historia: 'Ninguém marcou o próximo passo com ele. Se ninguém chama, ele esfria e compra com outro.', cor: '#34d399', sinal: '?', raridade: 'comum', moedas: 5 },
   { id: 'dono', nome: 'O Proprietário', oque: 'Imóvel pra captar', historia: 'Tenta vender sozinho faz meses. Precisa de alguém que resolva.', cor: '#2fa36f', sinal: 'chave', raridade: 'comum', moedas: 8 },
   { id: 'duvida', nome: 'O Difícil', oque: 'Objeção de treino', historia: 'Tem sempre um "mas". Quem aprende a responder ele, responde qualquer um.', cor: '#4b5a78', sinal: '?', raridade: 'comum', moedas: 6 },
   { id: 'venda', nome: 'O Cliente da Vida', oque: 'Venda assinada', historia: 'Assinou, saiu feliz e já indicou dois amigos.', cor: '#e8b23a', sinal: 'estrela', raridade: 'lendário', moedas: 50 },
@@ -33,6 +34,7 @@ export const TAREFA: Record<Perfil, Tarefa> = {
   retorno: { titulo: 'Tu combinou de ligar hoje', passos: ['Abre a ficha no CRM', 'Liga no horário combinado', 'Registra e marca o próximo passo'], feito: 'Retorno feito', crm: 'ficha' },
   visita: { titulo: 'A visita é hoje', passos: ['Abre a ficha no CRM', 'Confirma e manda a localização', 'Depois da visita, marca como feita'], feito: 'Visita confirmada', crm: 'ficha' },
   proposta: { titulo: 'A negociação parou', passos: ['Abre a ficha no CRM', 'Fala com quem decide', 'Marca o próximo passo da negociação'], feito: 'Próximo passo marcado', crm: 'ficha' },
+  sumido: { titulo: 'Tá sem próximo passo', passos: ['Abre a ficha no CRM', 'Faz o contato', 'Marca o próximo passo'], feito: 'Próximo passo marcado', crm: 'ficha' },
   dono: { titulo: 'Imóvel pra captar', passos: ['Abre Captações', 'Fala com o proprietário', 'Anota o que vocês combinaram'], feito: 'Captação encaminhada', crm: 'captacoes' },
   duvida: { titulo: 'Treino de objeção', passos: ['Escuta o "mas" dele', 'Escolhe a melhor resposta'], feito: 'Objeção respondida', crm: null },
   venda: { titulo: 'Cliente feliz', passos: ['Recebe o cumprimento'], feito: 'Indicação anotada', crm: null },
@@ -40,7 +42,7 @@ export const TAREFA: Record<Perfil, Tarefa> = {
 /** Como chamar o cliente na conversa: o primeiro nome, ou "Dona Célia" quando vem com Dona, Seu ou Dr. */
 export const comoChamar = (nome: string) => { const p = nome.trim().split(/\s+/); return /^(dona|seu|sr\.?|sra\.?|dr\.?|dra\.?)$/i.test(p[0]) && p[1] ? `${p[0]} ${p[1]}` : p[0]; };
 /** Em que etapa do funil a ficha de demonstração mostra cada um */
-export const ETAPA_DO_PERFIL: Record<Perfil, number> = { novo: 0, atrasado: 1, retorno: 1, visita: 2, proposta: 3, dono: 0, duvida: 1, venda: 4 };
+export const ETAPA_DO_PERFIL: Record<Perfil, number> = { novo: 0, atrasado: 1, retorno: 1, visita: 2, proposta: 3, sumido: 1, dono: 0, duvida: 1, venda: 4 };
 
 export interface Solto { id: string; perfil: Perfil; nome: string; nota: string; x: number; z: number; vip: boolean; /** página do cliente (só no CRM de verdade) */ rota?: string; visual?: Visual }
 /** O que o CRM sabe de um cliente meu, já mastigado */
@@ -64,7 +66,8 @@ export function espalhar<T extends { id: string }>(lista: T[], dia: string): (T 
 /** Pendências do CRM → gente na rua, do mais urgente pro menos, sem lotar a cidade */
 export function clientesNaRua(ps: Pendencia[], agoraMs: number, max = 12): Solto[] {
   const d = new Date(agoraMs); const dia = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; const fim = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
-  const peso: Record<string, number> = { novo: 0, atrasado: 1, visita: 2, retorno: 3, proposta: 4, dono: 5 };
+  // a ordem do Plano de ação do CRM: o novo e o atrasado na frente, os de hoje, a proposta parada e, por último, o esquecido (sem próximo passo)
+  const peso: Record<string, number> = { novo: 0, atrasado: 1, visita: 2, retorno: 3, proposta: 4, sumido: 5, dono: 6 };
   const lista = ps.flatMap((p): (Omit<Solto, 'x' | 'z'> & { vence: number })[] => {
     const v = p.venceMs || 0; let perfil: Perfil | null = p.perfil || null; let nota = p.nota || '';
     if (perfil) { /* já veio decidido */ } else if (v && v < agoraMs) { perfil = 'atrasado'; const n = Math.floor((agoraMs - v) / 86_400_000); nota = nota || (n < 1 ? 'Venceu hoje' : n === 1 ? 'Atrasado há 1 dia' : `Atrasado há ${n} dias`); } else if (v && v < fim) { perfil = p.visita ? 'visita' : 'retorno'; const h = new Date(v); nota = nota || `Hoje às ${h.getHours()}h${h.getMinutes() ? String(h.getMinutes()).padStart(2, '0') : ''}`; } else if (p.emNegociacao && !v) { perfil = 'proposta'; nota = nota || 'Proposta sem próximo passo marcado'; }

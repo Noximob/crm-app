@@ -323,7 +323,7 @@ export const CSS_SEDE = `
 @media(max-height:620px) and (min-width:761px){.sd-casa,.sd-mini{display:none}}
 @media(prefers-reduced-motion:reduce){.sd *{animation:none!important;transition:none!important}}
 
-.sd-gps{position:absolute!important;left:14px;bottom:20px;width:164px;height:164px;padding:0!important;border-radius:50%!important;background:var(--tinta)!important;box-shadow:0 0 0 4px var(--tinta),0 7px 0 rgba(45,36,64,.3);line-height:0;overflow:visible}
+.sd-gps{position:absolute!important;left:14px;bottom:20px;width:140px;height:140px;padding:0!important;border-radius:50%!important;background:var(--tinta)!important;box-shadow:0 0 0 4px var(--tinta),0 7px 0 rgba(45,36,64,.3);line-height:0;overflow:visible}
 .sd-gps canvas{width:100%;height:100%;border-radius:50%;display:block;filter:saturate(.85)}
 .sd-gps b{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:var(--sol);color:var(--tinta);font:800 11px/1 Inter,sans-serif;border-radius:7px;padding:3px 5px}
 .sd.toque .sd-gps{left:auto;right:10px;bottom:auto;top:118px;width:112px;height:112px}
@@ -341,7 +341,7 @@ export const CSS_SEDE = `
 .sd-tabela th{text-align:left;font-size:12px;color:#8b8199;padding:4px 6px;border-bottom:2px solid var(--linha)}
 .sd-tabela td{padding:7px 6px;border-bottom:1px solid var(--linha);vertical-align:top}
 .sd-tabela td:nth-child(2){white-space:nowrap}
-@media(max-width:760px){.sd-gps{display:block!important;width:118px;height:118px;left:10px;bottom:14px}.sd-tabela{font-size:12.5px}
+@media(max-width:760px){.sd-gps{display:block!important;width:104px;height:104px;left:10px;bottom:14px}.sd-tabela{font-size:12.5px}
 .sd-esq{grid-template-columns:auto auto;align-items:center}.sd-esq .sd-eu-card{grid-column:1/-1}.sd-praca{padding:5px 6px 5px 9px!important}.sd-praca .caras,.sd-praca .txt{display:none}.sd-praca em{padding:4px 8px}}
 @media(max-height:620px) and (min-width:761px){.sd-gps{display:block!important;width:124px;height:124px}}
 /* ═══ PELE ALUMMA ═══ o mesmo kit GX das telas do CRM (globals.css): vidro escuro, borda fina, rosa neon
@@ -479,7 +479,7 @@ export const CSS_SEDE = `
 .sd.papo .sd-topo,.sd.papo .sd-casa,.sd.papo .sd-feed{opacity:0;pointer-events:none;transition:opacity .2s}}
 /* tela baixa (o painel do app tem uns 350 de altura): o aviso sobe pra direita, o GPS encolhe, os botões de ação ficam livres */
 @media(max-height:520px){.sd-feed{top:62px;right:10px;width:min(250px,42vw);gap:5px}.sd-feed div{padding:6px 10px;font-size:12.5px}.sd-feed div:nth-last-child(n+3){display:none}
-.sd-gps{width:96px!important;height:96px!important}.sd-gestos{left:116px!important}.sd-baixo{bottom:16px!important}}
+.sd-gps{width:88px!important;height:88px!important}.sd-gestos{left:116px!important}.sd-baixo{bottom:16px!important}}
 /* ═══ O MENU DO ALUMMA ═══ a barra do CRM dentro da Sede: fina com ícone, abre o nome quando passa o mouse.
    Tocou, a pessoa já está lá e a tela abre. O placar, o GPS e o resto chegam pro lado. */
 .sd-menu{position:absolute;left:0;top:0;bottom:0;z-index:3;width:60px;display:flex;flex-direction:column;background:rgba(13,13,18,.93);border-right:1px solid rgba(255,255,255,.06);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:width .2s;overflow:hidden;box-shadow:12px 0 32px -18px rgba(0,0,0,.6)}
@@ -506,8 +506,8 @@ export const CSS_SEDE = `
 .sd-menu:hover li em,.sd-menu:focus-within li em{left:auto;right:8px;top:50%;transform:translateY(-50%)}
 .sd-topo{left:74px}.sd-casa{left:74px}.sd-gps{left:74px!important}.sd-alav{left:76px}.sd-passeio{margin-left:30px}
 @media(max-width:760px){.sd-menu{width:52px}.sd-menu .marca{height:48px;padding:0 7px!important}.sd-menu .marca span{width:34px;height:34px}.sd-menu .linha{margin:0 9px}.sd-menu .itens{padding:6px 7px 10px}.sd-menu li button{padding:7px 7px!important}.sd-menu li button.ativo:before{left:-7px}.sd-menu .grupo+.grupo{margin-top:8px}.sd-menu li em{left:21px}
-.sd-topo{left:60px!important}.sd-gps{left:60px!important}.sd-gestos{left:186px!important}.sd-alav{left:64px}}
-@media(max-height:520px){.sd-menu .marca{height:44px}.sd-menu li button{padding:6px 7px!important}.sd-menu .grupo+.grupo{margin-top:5px}.sd-menu .grupo p{height:10px;line-height:10px;margin-bottom:2px}.sd-gestos{left:164px!important}}
+.sd-topo{left:60px!important}.sd-gps{left:60px!important}.sd-gestos{left:174px!important}.sd-alav{left:64px}}
+@media(max-height:520px){.sd-menu .marca{height:44px}.sd-menu li button{padding:6px 7px!important}.sd-menu .grupo+.grupo{margin-top:5px}.sd-menu .grupo p{height:10px;line-height:10px;margin-bottom:2px}.sd-gestos{left:156px!important}}
 .sd.toque .sd-menu{width:50px}
 /* o mapa inteiro: a lista é o menu do Alumma, com o ícone e a cor de cada item */
 .sd-mapa .menu-mapa{display:grid;gap:10px;align-content:start}.sd-mapa .menu-mapa h4{font:800 10px/1 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.3);margin:4px 0 6px 6px}
@@ -522,4 +522,23 @@ export const CSS_SEDE = `
 .sd-dica-menu b{display:block;font:700 15px/1.1 Rajdhani,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#ff3364;margin-bottom:4px}
 .sd-dica-menu button{display:inline-block;margin-top:9px;padding:6px 12px!important;border-radius:9px;background:linear-gradient(135deg,#ff1e56,#c4103f)!important;color:#fff!important;font-weight:700!important;font-size:12.5px}
 @media(max-width:760px){.sd-dica-menu{left:62px;top:205px;width:220px;font-size:12.5px}}@media(max-height:520px){.sd-dica-menu{top:150px}}
+/* ═══ O MAPA INTEIRO ═══ a planta escura com a grade do CRM e o menu em blocos embaixo (no estreito) ou do lado */
+.sd-mapa2{width:min(1240px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.sd-mapa2>header{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 20px}.sd-mapa2 .tit{flex:1;min-width:0}.sd-mapa2 .tit h2{font-size:26px;line-height:1}.sd-mapa2 .tit span{display:block;margin-top:3px;font-size:13px;color:var(--texto2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-mapa2 .dentro{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);grid-auto-rows:max-content;align-content:start;gap:16px;padding:14px 16px 16px;overflow:auto;min-height:0}
+.sd-mapa2 .planta-caixa{border-radius:16px;overflow:clip;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);background:#0d0e14;align-self:start}
+.sd-mapa2 svg.planta{display:block;width:100%;height:100%;max-height:none}
+.sd-mapa2 .lugar{cursor:pointer;outline:none}.sd-mapa2 .lugar:focus-visible rect{stroke-width:.7}
+.sd-mapa2 .pulso{animation:sd-mapa-pulso 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes sd-mapa-pulso{50%{opacity:.35;transform:scale(1.18)}}
+.sd-mapa2 .menu-mapa{display:grid;gap:12px;align-content:start}
+.sd-mapa2 .menu-mapa h4{font:800 10px/1 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.3);margin:2px 0 7px 4px}
+.sd-mapa2 .menu-mapa ul{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sd-mapa2 .menu-mapa li button{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px!important;border-radius:12px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);color:var(--texto);font:600 13px/1.15 Inter,sans-serif;text-align:left;transition:background .15s,box-shadow .15s}
+.sd-mapa2 .menu-mapa li button:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--c),0 0 18px -6px var(--c)}
+.sd-mapa2 .menu-mapa .ic{width:19px;height:19px;flex:none;color:var(--c);filter:drop-shadow(0 0 5px currentColor)}
+.sd-mapa2 .menu-mapa li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-mapa2 .menu-mapa li em{font:800 10.5px/18px Inter,sans-serif;font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#2f313b;color:#fff;text-align:center}.sd-mapa2 .menu-mapa li em.alerta{background:#ff1e56;box-shadow:0 0 10px rgba(255,30,86,.5)}
+@media(max-width:980px){.sd-mapa2 .dentro{grid-template-columns:1fr}.sd-mapa2 .menu-mapa ul{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+@media(max-width:760px){.sd-mapa2>header{padding:10px 10px 10px 14px}.sd-mapa2 .tit h2{font-size:21px}.sd-mapa2 .dentro{padding:10px;gap:12px}.sd-mapa2 .menu-mapa ul{grid-template-columns:1fr 1fr}.sd-mapa2 .menu-mapa li button{min-height:40px;font-size:12.5px}}
+.sd-mapa>.sd-mapa2{border-width:1px}
 `;

@@ -16,6 +16,8 @@ export interface Dia {
   hoje?: { nome: string; hora: string }[];
   /** clientes meus em negociação */
   propostas?: number;
+  /** os "leads esquecidos" do CRM: abertos e sem próximo passo marcado (fora a negociação) */
+  esquecidos?: number;
   /** o que EU marquei nesta semana */
   marquei: number;
   /** fiz o treino da semana? (undefined = não dá pra saber) */
@@ -38,6 +40,7 @@ export function proximosPassos(d: Dia, max = 3): Passo[] {
   const h = d.hoje || [];
   if (h.length) p.push({ id: 'hoje', sala: 'agenda', texto: `Confirma com ${h[0].nome}, hoje às ${h[0].hora}`, porque: h.length > 1 ? `Tu tem ${h.length} compromissos hoje. Confirma um por um.` : 'Uma mensagem agora evita ficar esperando sozinho.' });
   if (d.propostas) p.push({ id: 'aberta', sala: 'war', texto: d.propostas === 1 ? 'Tem 1 proposta em aberto' : `Tem ${d.propostas} propostas em aberto`, porque: 'Combina o próximo passo com data. Proposta parada esfria.' });
+  if (d.esquecidos) p.push({ id: 'esquecidos', sala: 'crm', texto: d.esquecidos === 1 ? 'Acorda 1 cliente esquecido' : `Acorda ${d.esquecidos} clientes esquecidos`, porque: 'Tá sem próximo passo. Se ninguém chama, ele esfria e compra com outro.' });
   if (!d.comigo && d.marquei < PISO_SEMANA) p.push({ id: 'marcar', sala: 'ligacao', texto: 'Marca uma visita', porque: 'Tua semana ainda tá sem visita marcada. É daí que sai a venda.' });
   if (d.treinei === false) p.push({ id: 'treino', sala: 'treino', texto: 'Faz o treino da semana', porque: 'É curto, e a próxima ligação já sai melhor.' });
   if (!d.comigo && d.marquei >= PISO_SEMANA) p.push({ id: 'mais', sala: 'ligacao', texto: 'Marca mais uma visita', porque: 'Tu já pegou o ritmo. Aproveita.' });
