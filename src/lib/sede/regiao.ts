@@ -3,7 +3,11 @@
  * inteiro; cidade, praças e prédios vêm de `sedeConfig/{imobiliariaId}` no banco.
  * Com latitude e longitude, os prédios ficam na ordem e na distância de verdade.
  */
-export interface PredioRegiao { nome: string; vendidas: number; total: number; lat?: number; lng?: number }
+export interface PredioRegiao { nome: string; vendidas: number; total: number; lat?: number; lng?: number; /** só na demonstração: quanto da ponte aparece (0 a 1), sem mostrar número */ progresso?: number }
+/** Quanto do prédio já foi vendido, de 0 a 1 (a demonstração usa o progresso, sem número) */
+export const fracaoVendida = (p: PredioRegiao) => p.progresso ?? Math.min(p.vendidas, p.total) / Math.max(1, p.total);
+/** O que a placa do prédio diz: nome e quanto vendeu; na demonstração, só o nome */
+export const placaDoPredio = (p: PredioRegiao) => (p.progresso !== undefined ? p.nome : `${p.nome}: ${p.vendidas} de ${p.total}`);
 export interface Regiao { cidade: string; placas: string[]; sede?: { lat: number; lng: number }; predios: PredioRegiao[] }
 export const REGIAO_EXEMPLO: Regiao = { cidade: 'Centro', placas: ['Praia', 'Lagoa'], predios: [{ nome: 'Vila das Conchas', vendidas: 14, total: 20 }, { nome: 'Studio Farol', vendidas: 6, total: 24 }, { nome: 'Jardim da Barra', vendidas: 18, total: 18 }] };
 export const MAX_PREDIOS = 6;

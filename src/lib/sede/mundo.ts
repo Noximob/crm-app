@@ -30,11 +30,12 @@ import { placasDaCidade, desenharRelogio, escreverPorta, letreiro, mobiliar, mon
 import { Obra } from './obra';
 import { Cliente3D, FogoDeChao, limparSinais } from './gente3d';
 import { FICHAS, fichaDe, type Solto } from './rua';
-import { lugarDosPredios, type Regiao } from './regiao';
+import { lugarDosPredios, placaDoPredio, type Regiao } from './regiao';
 import type { Estilo } from './bolso';
 import { JEITO } from './jeitos';
 import { CAMPINHO, JANETE, MUNDO, PREDIO, FOGO, REDES, SALAS, VISUAL_JANETE, salaDe, visualDe, type AlvoId, type PontoId, type Pose, type SalaId, type Visual } from './salas';
 import { limparTexturas } from './texturas';
+import { montarTerreno, passoTerreno, type Terreno } from './terreno';
 
 export interface Colega {
   id: string; nome: string; sala: SalaId; visual?: Visual | null; nivel?: number;
@@ -85,7 +86,7 @@ interface Alvo { id: PontoId; x: number; z: number; cor: string; giro: number; p
 const V3 = THREE.Vector3;
 const ANDA = 6.4; const CORRE = 11.5;
 const N_PART = 520;
-const RUA: Ponto[] = [[-28, -7.4], [-21.5, 0], [-15, 11.4], [-8.7, 2], [0, 10.4], [8.7, 1], [15, 11.4], [21, 0], [28, 11], [-23, 16], [-9.7, 18], [4.8, 19], [18.7, 18], [-14, 24], [8, 27], [24, 26], [39, 4], [40, 16], [-3, -6.4], [31, -7]];
+const RUA: Ponto[] = [[-28, -7.4], [-21.5, 0], [-15, 11.4], [-8.7, 2], [0, 10.4], [8.7, 1], [15, 11.4], [21, 0], [28, 11], [-23, 16], [-9.7, 18], [4.8, 19], [18.7, 18], [-14, 24], [8, 27], [24, 26], [39, 4], [40, 16], [-3, -6.4], [31, -7], [-58, 37], [-64, 41], [-50, 40], [-60, 60.6], [-30, 60.6], [-48, 52]];
 
 type Luz = { alto: string; baixo: string; nevoa: string; hemi: string; chao: string; hemiF: number; sol: string; solF: number; angulo: [number, number, number]; grama: string; areia: string; mar: string; pedra: string; borda: string; exp: number; bloom: number; sala: number; aceso: number; ambiente: number };
 const LUZ: Record<Hora, Luz> = {
@@ -123,6 +124,7 @@ export class Mundo {
   private alvos: Alvo[]; private aneis = new Map<PontoId, THREE.Mesh>(); private objetivo: AlvoId | null = null; private seta!: THREE.Mesh; private marca!: THREE.Mesh;
   private rastro: THREE.Vector3[] = []; private cliente: { b: Boneco; pos: THREE.Vector3 } | null = null;
   private npcs = new Map<string, Npc>(); private janete: Boneco;
+  private terreno!: Terreno;
   private negaEl: HTMLDivElement | null = null; private proxSorte = 25; private veu: HTMLDivElement | null = null; private cortarCamera = false;
   private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Mesh[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0, corre: false, deita: 0, proxCorrida: 35, lambe: 0, indoLamber: false, tombo: 0, miolo: new THREE.Group(), lingua: null as THREE.Mesh | null, zz: 0 };
   private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = ''; private bolaV = new V3(); private golT = 0;
@@ -153,6 +155,7 @@ export class Mundo {
     this.ob = new Obra(this.cena, leve);
     this.montarLuz();
     this.cen = montarCenario(this.ob, this.cena);
+    this.terreno = montarTerreno(this.ob, this.cena);
     SALAS.forEach((s) => { this.paredes.set(s.id, montarCasca(this.ob, this.cena, s)); this.alturaParede.set(s.id, 1); });
     this.vivos = mobiliar(this.ob, this.cena, SALAS, this.paredes);
     desenharRelogio(this.vivos.relogio);
@@ -310,6 +313,8 @@ export class Mundo {
     if (pular && d0 > 4) { const [x, z] = m; this.pulo(x, z, () => this.op.aoUsar(id)); return; }
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, m[0], m[1]); this.usarAoChegar = id; this.gesto = 0; this.marcar(m[0], m[1]);
   }
+  /** Vai num pulo pra um ponto do mapa (a Nox, por exemplo) */
+  pularPara(x: number, z: number) { this.pulo(x, z); }
   /** Vai num pulo: a tela escurece, a pessoa troca de lugar e clareia. É o que o mapa usa: ninguém perde tempo atravessando a cidade. */
   private pulo(x: number, z: number, depois?: () => void) {
     if (!this.veu) { this.veu = document.createElement('div'); this.veu.className = 'sd-veu'; this.el.appendChild(this.veu); }
@@ -340,7 +345,7 @@ export class Mundo {
   /** A região da imobiliária: os prédios que ela vende (uma tábua na ponte por unidade vendida) e as placas da cidade */
   regiao(r: Regiao) {
     this.placasIlha.forEach((q) => q.el.remove()); this.placasIlha = []; const onde = lugarDosPredios(r); montarIlhas(this.ob, this.cena, this.grupoIlhas, r.predios, onde);
-    onde.forEach(([x, z], i) => { const l = r.predios[i]; const el = document.createElement('div'); el.className = 'sd-placa'; el.textContent = `${l.nome}: ${l.vendidas} de ${l.total}`; this.camadaTexto.appendChild(el); this.placasIlha.push({ el, p: new V3(x, 8.2, z) }); });
+    onde.forEach(([x, z], i) => { const l = r.predios[i]; const el = document.createElement('div'); el.className = 'sd-placa'; el.textContent = placaDoPredio(l); this.camadaTexto.appendChild(el); this.placasIlha.push({ el, p: new V3(x, 8.2, z) }); });
     if (this.poste) this.cena.remove(this.poste); this.poste = placasDaCidade(this.ob, r); this.poste.position.set(-6.4, 0, 11.4); this.cena.add(this.poste);
   }
   petSegue(v: boolean) { this.seguePet = v; }
@@ -457,7 +462,7 @@ export class Mundo {
   }
   private laco = () => {
     this.raf = requestAnimationFrame(this.laco); const real = this.relogio.getDelta(); if (document.hidden) return; const dt = Math.min(0.05, real); this.tempo += dt; this.vigiarRitmo(real);
-    this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); this.passoCamera(dt); this.passoTextos(dt);
+    this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos]); this.passoCamera(dt); this.passoTextos(dt);
     // sombra: quadro sim, quadro não, quando a placa é fraca
     this.quadro++; if (this.sol.castShadow) this.render.shadowMap.needsUpdate = this.ritmo.nivel === 0 || this.quadro % 2 === 0;
     if (this.plano && !this.depo) { if (this.compPixel && this.retro) this.compPixel.render(); else if (this.compPlano) this.compPlano.render(); else this.render.render(this.cena, this.orto); } else if (this.composer && this.ritmo.nivel < 2) this.composer.render(); else this.render.render(this.cena, this.camera);
@@ -633,7 +638,7 @@ export class Mundo {
   private passoCamera(dt: number) {
     const em = this.camera.aspect < 0.95; const k = this.zoom * (em ? 1.22 : 1); const p = this.tmp.set(this.pos.x, 9.9 * k, this.pos.z + 13.4 * k); const o = new V3(this.pos.x, 1.2, this.pos.z - 1.6); let v = this.op.semMovimento ? 60 : 4.2;
     if (this.entrada) { this.camEntrada(p, o); v = this.op.semMovimento ? 60 : 5; } else if (this.travado && this.emPainel?.startsWith('cliente:') && this.ondeFica(this.emPainel)) { const b = this.ondeFica(this.emPainel)!; const mx = (this.pos.x + b.x) / 2; const mz = (this.pos.z + b.z) / 2; p.set(mx + 0.6, em ? 4.2 : 3.1, mz + (em ? 8.2 : 6.6)); o.set(mx, em ? -0.15 : 0.72, mz); } else if (this.travado && this.emPainel) { const q = 0.62; if (em) { p.set(this.pos.x, 9 * q, this.pos.z + 13.2 * q); o.set(this.pos.x, -1.7, this.pos.z); } else { const dx = Math.min(3, 1.62 * this.camera.aspect); p.set(this.pos.x + dx, 8.2 * q + 0.6, this.pos.z + 13.6 * q); o.set(this.pos.x + dx, 1.5, this.pos.z - 1.4); } }
-    if (this.voo) { const l = Math.max(1, 1.62 / this.camera.aspect); p.set(6, 82 * l, 27 + 74 * l); o.set(6, 0, 27); v = this.op.semMovimento ? 60 : 1.9; }
+    if (this.voo) { const l = Math.max(1, 1.62 / this.camera.aspect); p.set(-14, 92 * l, 24 + 84 * l); o.set(-14, 0, 24); v = this.op.semMovimento ? 60 : 1.9; }
     if (this.depo) { const t = this.op.semMovimento ? 0 : this.tempo; p.set(this.pos.x + 0.62 + Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.9) * 0.012, 1.98 + Math.sin(t * 0.9) * 0.018, this.pos.z + (em ? 3.9 : 2.75)); o.set(this.pos.x - (em ? 0 : 0.3), 1.68, this.pos.z); v = this.op.semMovimento ? 60 : 7; }
     if (this.cinema) { if (this.tempo < this.cinema.ate) { p.copy(this.cinema.de); o.copy(this.cinema.olhar); v = 2.6; } else this.cinema = null; }
     if (this.cortarCamera) { this.cortarCamera = false; v = 1e4; }

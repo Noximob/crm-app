@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { suave, type Obra } from './obra';
 import { ondas, painel, textura } from './texturas';
+import { letreiro } from './moveis';
 import { CAMPINHO, MUNDO, PREDIO, REDES } from './salas';
+import { fracaoVendida, type PredioRegiao } from './regiao';
 
 export interface Cenario {
   matGrama: THREE.MeshLambertMaterial; matPedra: THREE.MeshLambertMaterial; matBorda: THREE.MeshLambertMaterial; matAreia: THREE.MeshLambertMaterial; matMosaico: THREE.MeshLambertMaterial; matMar: THREE.MeshStandardMaterial;
@@ -67,7 +69,7 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
     for (let i = 0; i < w * d * 5; i++) { const px = x + (((i * 0.618) % 1) - 0.5) * (w - 0.5); const pz = z + (((i * 0.381) % 1) - 0.5) * (d - 0.5); if (i % 3) ob.folha(i % 2 ? '#5f9a55' : '#7fb068', px, 0.5, pz, 0.36, 0.34, 0.36, { giro: i }); else ob.bola(cf[i % 5], px, 0.72, pz, 0.21); }
   };
   canteiro(-15, 9.3, 3.4, 1.2); canteiro(15, 9.3, 3.4, 1.2); canteiro(-29.5, 9.4, 3.4, 1.2); canteiro(28.6, 9.4, 3.4, 1.2); canteiro(-28, -7.6, 3.0, 1.1); canteiro(4.5, -7.6, 3.2, 1.1); canteiro(-15, -7.6, 3.2, 1.1); canteiro(17.5, -7.6, 3.2, 1.1); canteiro(-15.5, 25.3, 3.4, 1.1); canteiro(10.5, 25.3, 3.4, 1.1); canteiro(-31, 25.3, 3, 1.1); canteiro(-20.5, 42.6, 3.6, 1.2); canteiro(-3.5, 42.6, 3.6, 1.2); canteiro(9.6, 42.6, 3, 1.2); canteiro(21.5, 42.6, 3.6, 1.2);
-  for (let i = 0; i < 110; i++) { const x = -60 + ((i * 47.3) % 98); const z = -44 + ((i * 31.7) % 118); const dentro = x > -38.5 && z > -21 && z < 57.5; if (dentro) continue; if (Math.hypot(x - PREDIO.x, z - PREDIO.z) < 11 || (z < -20 && x > -14 && x < 9)) continue; ob.arvore(x, z, 1.1 + ((i * 7) % 5) * 0.16, ['#6fa05a', '#7aa862', '#93ad5e', '#5f9462'][i % 4]); }
+  for (let i = 0; i < 110; i++) { const x = -60 + ((i * 47.3) % 98); const z = -44 + ((i * 31.7) % 118); const dentro = (x > -38.5 && z > -21 && z < 57.5) || (x > -81 && x < -40 && z > -1 && z < 57.5) || (z > 56 && z < 66.5 && x < 38); if (dentro) continue; /* a cidade, o terreno da Nox e a rua da frente */ if (Math.hypot(x - PREDIO.x, z - PREDIO.z) < 11 || (z < -20 && x > -14 && x < 9)) continue; ob.arvore(x, z, 1.1 + ((i * 7) % 5) * 0.16, ['#6fa05a', '#7aa862', '#93ad5e', '#5f9462'][i % 4]); }
   for (let i = 0; i < 44; i++) ob.folha(i % 3 ? '#84ab66' : '#6b9857', [-23, -4, 13.5, 29.6][i % 4] + ((i * 0.37) % 1.2) - 0.6, 0.03, -19.8 + ((i * 7.3) % 9), 0.3, 0.38, 0.3, { giro: i });
 
   // ── postes de luz ──
@@ -85,6 +87,9 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
   ([[42.6, 7.4, '#ff4d6d', '#fffaf0'], [43.4, 32.2, '#4fb4ff', '#fffaf0'], [42.2, 38.6, '#ffd04a', '#ff8a3d'], [43.4, 55.2, '#b48cff', '#fffaf0']] as [number, number, string, string][]).forEach(([x, z, a, b]) => { guarda(x, z, a, b, 0); ob.cx(a, x + 1.1, 0.2, z + 0.7, 0.75, 0.12, 1.7, { giro: 0.25 }); ob.cx(a, x + 0.92, 0.3, z - 0.18, 0.72, 0.1, 0.75, { giro: 0.25, incl: -0.75 }); ob.bola(b === '#fffaf0' ? '#ffd04a' : '#fffaf0', x - 1.0, 0.24, z + 0.9, 0.46); });
   ob.cx('#ff4d6d', 40.4, 0.04, 18.6, 1.2, 0.03, 2.1, { giro: 0.3, dura: true }); ob.cx('#fffaf0', 40.4, 0.06, 18.6, 0.4, 0.03, 2.1, { giro: 0.3, dura: true });
   // pier (a ponte das ilhas continua daqui)
+  // o píer da Armação: placa e os barcos de pesca coloridos amarrados (Penha é vila de pescador)
+  { const placa = letreiro('Píer da Armação', '#2fa3c4', 4.2); placa.scale.setScalar(0.62); placa.position.set(46.2, 2.25, 26.0); cena.add(placa); ob.cx('#2b2f36', 46.2, 0, 26.05, 0.08, 2.0, 0.08, { dura: true });
+    ([[50.2, 25.0, '#e2574c', 0.4], [53.6, 30.3, '#2f8fdc', -0.3], [56.6, 25.4, '#f2c14e', 0.2]] as [number, number, string, number][]).forEach(([x, z, cor, g]) => { ob.cx(cor, x, -0.12, z, 1.3, 0.42, 3.4, { giro: g }); ob.cx('#f3f2ef', x, 0.28, z, 1.36, 0.08, 3.46, { giro: g, dura: true }); ob.cx('#f3f2ef', x - Math.sin(g) * 0.5, 0.3, z - Math.cos(g) * 0.5, 0.8, 0.55, 0.9, { giro: g }); ob.cil('#8a5c3a', x + Math.sin(g) * 1.1, 0.3, z + Math.cos(g) * 1.1, 0.04, 1.6); }); }
   for (let i = 0; i < 7; i++) ob.cx(i % 2 ? '#c98f5a' : '#b98050', 46.6 + i * 1.02, 0.22, 27.6, 0.96, 0.12, 2.6); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) ob.cil('#8a5c3a', 48 + i * 2.6, -1, 27.6 + s * 1.35, 0.13, 2.2);
 
   // ── campinho ──
@@ -104,7 +109,7 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
 
   // ── cidade, morros, roda-gigante e balão ao longe ──
   c.morros = MORROS.map((cor) => new THREE.MeshLambertMaterial({ color: cor }));
-  ([[-60, -52, 62, 26, 0], [-20, -66, 74, 32, 1], [34, -70, 58, 24, 2], [-86, -20, 46, 24, 1], [-82, 26, 44, 18, 0], [66, -88, 40, 16, 1]] as number[][]).forEach(([x, z, w, h, i]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 18), c.morros[i]); m.scale.set(w, h, w * 0.7); m.position.set(x, -1, z); cena.add(m); });
+  ([[-60, -52, 62, 26, 0], [-20, -66, 74, 32, 1], [34, -70, 58, 24, 2], [-124, -24, 46, 24, 1], [-122, 30, 44, 18, 0], [66, -88, 40, 16, 1]] as number[][]).forEach(([x, z, w, h, i]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 18), c.morros[i]); m.scale.set(w, h, w * 0.7); m.position.set(x, -1, z); cena.add(m); });
   // A cidade do fundo, moderna: torre de praia branca com sacada corrida, quarteirão de Barcelona
   // (fachada clara, janela alta e sacadinha de ferro) e prédio de vidro com aleta branca.
   const FACHADA = ['#efe6d6', '#e6d5b8', '#f2ece2']; const VIDRO_ESCURO = '#4f6e8c'; const ACESA = '#ffe2a6';
@@ -154,13 +159,13 @@ export function novoAndar(ob: Obra, i: number): THREE.Group {
   return g;
 }
 /** Cada empreendimento é uma ilha. A ponte até ela ganha uma tábua por unidade vendida: cheia = vendeu tudo. */
-export function montarIlhas(ob: Obra, cena: THREE.Object3D, g: THREE.Group, lista: { nome: string; vendidas: number; total: number }[], onde: [number, number][]) {
+export function montarIlhas(ob: Obra, cena: THREE.Object3D, g: THREE.Group, lista: PredioRegiao[], onde: [number, number][]) {
   g.children.slice().forEach((o) => { g.remove(o); }); ob.fechar(cena);
   lista.slice(0, onde.length).forEach((l, i) => {
     const [x, z] = onde[i]; const parede = ['#efe3d2', '#e3e8ea', '#ecdcd6'][i % 3]; const andares = 6 + (i % 3) * 2;
     ob.cil('#ecd9b4', x, -0.7, z, 5.4, 0.95); ob.cil('#9bb878', x, 0.1, z, 4.3, 0.34); for (let a = 0; a < andares; a++) { ob.cx(parede, x, 0.44 + a * 0.86, z, 3.4, 0.7, 2.7); ob.cx('#ffe6b0', x, 0.58 + a * 0.86, z + 1.36, 2.9, 0.4, 0.05, { brilho: 0.55 }); ob.cx('#c9674f', x, 1.12 + a * 0.86, z, 3.7, 0.12, 3.0); }
     ob.arvore(x - 3.0, z + 1.6, 0.8); ob.coqueiro(x + 2.9, z + 1.8, 0.8);
-    const de = 48.6; const n = 26; const cheias = Math.round((n * Math.min(l.vendidas, l.total)) / Math.max(1, l.total)); for (let k = 0; k < n; k++) { const px = de + ((x - 5 - de) * k) / (n - 1); if (k < cheias) ob.cx(k % 2 ? '#c79a6b' : '#b98a5c', px, 0.16, z, ((x - 5 - de) / n) * 0.9, 0.11, 1.9); if (k % 5 === 0) for (const s of [-1, 1]) ob.cil('#8a6a4c', px, -1.1, z + s * 0.95, 0.1, k < cheias ? 2.05 : 1.35); }
+    const de = 48.6; const n = 26; const cheias = Math.round(n * fracaoVendida(l)); for (let k = 0; k < n; k++) { const px = de + ((x - 5 - de) * k) / (n - 1); if (k < cheias) ob.cx(k % 2 ? '#c79a6b' : '#b98a5c', px, 0.16, z, ((x - 5 - de) / n) * 0.9, 0.11, 1.9); if (k % 5 === 0) for (const s of [-1, 1]) ob.cil('#8a6a4c', px, -1.1, z + s * 0.95, 0.1, k < cheias ? 2.05 : 1.35); }
     if (cheias < n) ob.bola('#ff7a5c', de + ((x - 5 - de) * cheias) / (n - 1), 0.4, z, 0.42, 0.42, 0.42, { brilho: 0.9 });
   });
   ob.fechar(g);

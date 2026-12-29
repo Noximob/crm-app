@@ -144,7 +144,19 @@ export const ONDE_TO: { t: string; sala: SalaId }[] = [{ t: 'No computador', sal
 export const JANETE = { nome: 'Janete', x: 0, z: -0.35, ponto: [0, 2.75] as [number, number], cor: '#ff7ab0' };
 
 /** Limites de onde dá pra andar */
-export const MUNDO = { x0: -37.5, x1: 46, z0: -20.5, z1: 57 };
+export const MUNDO = { x0: -80, x1: 46, z0: -20.5, z1: 64.6 };
+/** O terreno da Nox, como é de verdade: 32 m de frente por 54 de fundo, de frente pra rua (sul), à esquerda da cidade.
+ *  Na frente a imobiliária, depois o gramadão, o muro cinza com o portão automático, as três casas e a kitnet no fundo. */
+export const TERRENO = { x0: -76, x1: -44, z0: 3, z1: 57 };
+export const ESCRITORIO = { x: -62, z: 50.5, w: 20, d: 11 };
+export const MURO_Z = 30; export const PORTAO = { x: -60, w: 4.4 };
+export const CASAS: [number, number][] = [[-70.2, 21], [-60, 21], [-49.8, 21]];
+export const KITNET = { x: -68, z: 8, w: 5.6, d: 7 };
+export const CASINHA_NEGA = { x: -50.5, z: 38.5 };
+/** A rua da frente da Nox, que segue até a praia */
+export const RUA_DA_FRENTE = { x0: -80, x1: 37, z0: 58.2, z1: 63.6 };
+/** Onde a pessoa aparece quando vai pra Nox pelo mapa: na calçada, de frente pra porta */
+export const PORTA_DA_NOX: [number, number] = [-64.6, 57.6];
 export const PREDIO = { x: -4, z: -27 };
 export const CAMPINHO = { x: 21.4, z: 33.5, w: 16.6, d: 9.5 };
 /** O fogo de chão da meta da semana */
