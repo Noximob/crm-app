@@ -178,15 +178,15 @@ export function aTurma(o: { sinais: SinalDePresenca[]; pessoas: Record<string, P
 }
 
 // ── Quem pode o quê ─────────────────────────────────────────────────────────
-export interface QuemSou { tipoConta?: string; permissoes?: { admin?: boolean; developer?: boolean; locacao?: boolean; ayra?: boolean } | null }
+export interface QuemSou { tipoConta?: string; permissoes?: { admin?: boolean; developer?: boolean; locacao?: boolean; ayra?: boolean; sede?: boolean } | null }
 /** A mesma régua do menu do CRM (dashboard/layout.tsx) */
 export function permissoesDe(u: QuemSou | null | undefined): Record<Permissao, boolean> {
   const dono = u?.tipoConta === 'imobiliaria'; const p = u?.permissoes || {};
   return { admin: dono || !!p.admin, dev: dono || !!p.developer, locacao: dono || !!p.locacao, ayra: dono || !!p.developer || !!p.ayra };
 }
 export const salasQuePode = (u: QuemSou | null | undefined): SalaId[] => { const p = permissoesDe(u); return SALAS.filter((s) => !s.so || p[s.so]).map((s) => s.id); };
-/** Desligada (ou sem configuração), só o administrador vê a Sede */
-export const podeAbrirSede = (ligada: unknown, u: QuemSou | null | undefined): boolean => ligada === true || permissoesDe(u).admin;
+/** Quem vê a Sede: quem tem a tag "Sede" na área do desenvolvedor. Ligada pra equipe nos Ajustes da Sede, todo mundo vê. */
+export const podeAbrirSede = (ligada: unknown, u: QuemSou | null | undefined): boolean => ligada === true || !!u?.permissoes?.sede;
 
 // ── Conversa ────────────────────────────────────────────────────────────────
 export const MAX_TEXTO = 240;

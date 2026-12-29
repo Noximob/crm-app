@@ -63,7 +63,7 @@ function SedeReal() {
   if (!s.pronto || !s.dados) return <Abrindo />;
   if (!podeAbrirSede(s.config?.ligada, userData as QuemSou)) return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-[#0d0b12] p-6 text-center">
-      <div><p className="text-white text-[17px] font-bold">A Sede ainda não abriu pra equipe.</p><Link href="/dashboard" className="inline-block mt-4 text-[14px] font-bold text-[#FF7A97]">Voltar pro CRM</Link></div>
+      <div><p className="text-white text-[17px] font-bold">A Sede ainda não abriu pra equipe.</p><p className="mt-2 text-[13px] text-white/60">Quem libera é a área do desenvolvedor, na coluna Sede.</p><Link href="/dashboard" className="inline-block mt-4 text-[14px] font-bold text-[#FF7A97]">Voltar pro CRM</Link></div>
     </div>
   );
   return (

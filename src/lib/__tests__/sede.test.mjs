@@ -84,7 +84,7 @@ checa('corretor não vê gestão, máquinas, locação nem lançamento', abre_({
 checa('admin não ganha locação de brinde', abre_({ permissoes: { admin: true } }), ['gerencia']);
 checa('desenvolvedor também vê o lançamento', abre_({ permissoes: { developer: true } }), ['stand', 'maquinas']);
 checa('dono da casa vê tudo', abre_({ tipoConta: 'imobiliaria' }).length, fechadas.length);
-checa('desligada ou sem configuração, só o admin abre', [P.podeAbrirSede(undefined, {}), P.podeAbrirSede(false, { permissoes: { admin: true } }), P.podeAbrirSede(true, {}), P.podeAbrirSede('sim', {})], [false, true, true, false]);
+checa('desligada ou sem configuração, só quem tem a tag Sede abre (admin sem a tag não)', [P.podeAbrirSede(undefined, {}), P.podeAbrirSede(false, { permissoes: { admin: true } }), P.podeAbrirSede(false, { permissoes: { sede: true } }), P.podeAbrirSede(true, {}), P.podeAbrirSede('sim', {})], [false, false, true, true, false]);
 
 console.log('\n— CONVERSA E REGIÃO —');
 checa('texto vira uma linha, sem caractere invisível, no tamanho certo', [P.limparTexto('  oi\n\ttudo\u200b bem? '), P.limparTexto('a'.repeat(500)).length, P.limparTexto(null)], ['oi tudo bem?', 240, '']);
