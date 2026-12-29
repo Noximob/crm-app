@@ -10,8 +10,8 @@ export type SalaId =
   | 'trofeus' | 'mesa' | 'cofre' | 'churrasco' | 'stand' | 'locacao' | 'gerencia' | 'maquinas' | 'cozinha' | 'academia' | 'coworking' | 'reuniao' | 'reuniao2' | 'quiosque' | 'roleta';
 /** Onde dá pra apertar o botão: uma sala ou a gerente */
 export type PontoId = SalaId | 'janete';
-/** Tudo com que dá pra interagir: sala, gerente, cliente na rua ou colega */
-export type AlvoId = PontoId | `cliente:${string}` | `gente:${string}`;
+/** Tudo com que dá pra interagir: sala, gerente, cliente na rua, colega, um lugar pra sentar (ou deitar) e a Nega */
+export type AlvoId = PontoId | `cliente:${string}` | `gente:${string}` | `assento:${number}` | 'cao:nega';
 
 export type Piso = 'madeira' | 'carpete' | 'ladrilho' | 'pedra' | 'cimento' | 'metal';
 export type Pose = 'pe' | 'senta' | 'liga' | 'danca' | 'corre' | 'peso' | 'dorme';

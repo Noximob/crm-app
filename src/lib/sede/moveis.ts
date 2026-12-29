@@ -197,7 +197,7 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     for (const s of [-1, 1]) { ob.cx('#fff3e4', x + s * 5.2, 0, fundo + 0.2, 0.5, 3.7, 0.5, { solido: true }); ob.cx('#ff4d8d', x + s * 5.2, 0, fundo + 0.2, 0.66, 0.35, 0.66); }
     ob.cx('#fff3e4', x, 3.15, fundo + 0.1, 10.9, 0.4, 0.42); ob.fechar(paredes.get('recepcao')!);
     // sofás
-    ob.cx('#8f6be0', x - 5.4, 0.1, z + 1.7, 1.1, 0.45, 3.0, { solido: true }); ob.cx('#7a55cf', x - 5.85, 0.1, z + 1.7, 0.35, 1.0, 3.0); for (const dz of [-0.75, 0.75]) ob.cx('#a88bf0', x - 5.3, 0.52, z + 1.7 + dz, 0.95, 0.16, 1.35);
+    ob.cx('#8f6be0', x - 5.4, 0.1, z + 1.7, 1.1, 0.45, 3.0, { solido: true }); ob.cx('#7a55cf', x - 5.85, 0.1, z + 1.7, 0.35, 1.0, 3.0); for (const dz of [-0.75, 0.75]) { ob.cx('#a88bf0', x - 5.3, 0.52, z + 1.7 + dz, 0.95, 0.16, 1.35); ob.sentavel(x - 5.2, z + 1.7 + dz, Math.PI / 2); }
     ob.cil('#f7e3c8', x - 3.75, 0.1, z + 2.4, 0.48, 0.42, { solido: true }); ob.planta(x - 5.5, 0.08, z - 0.6, 1.1, '#ff4d8d');
     // totem "meu dia"
     ob.cx(ESCURO, x + 3.3, 0.08, z + 1.05, 0.9, 0.2, 0.6); ob.bloquear(x + 3.3, z + 1.05, 1.1, 0.6); ob.cx(ESCURO, x + 3.3, 0.2, z + 1.0, 1.25, 1.9, 0.16, { incl: -0.12 });
@@ -223,7 +223,7 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     v.captado = new THREE.Group(); const casa = (w: number, h: number, d: number, y: number, c: string, b = 0) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ob.mat(c, b)); q.position.y = y; q.castShadow = !ob.leve; v.captado.add(q); return q; };
     casa(0.95, 0.5, 0.75, 0.25, '#fff6ea'); casa(0.2, 0.32, 0.03, 0.16, '#ff6b4a').position.z = 0.38; casa(0.22, 0.2, 0.03, 0.3, '#fff0b8', 1).position.set(0.3, 0.3, 0.38); const te = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.45, 4), ob.mat('#ff6b4a')); te.position.y = 0.72; te.rotation.y = N / 4; te.scale.z = 0.85; v.captado.add(te); v.captado.position.set(x + 4.6, 1.01, z - 2.1); v.captado.visible = false; cena.add(v.captado);
     // sofá e mesinha
-    ob.cx('#ffb020', x - 4.4, 0.1, z + 2.9, 2.6, 0.45, 1.0, { solido: true }); ob.cx('#e8950a', x - 4.4, 0.1, z + 3.35, 2.6, 0.95, 0.3); ob.cil('#fffaf0', x - 4.4, 0.1, z + 1.75, 0.55, 0.4); ob.cil('#4fb4ff', x - 4.4, 0.5, z + 1.75, 0.6, 0.05);
+    ob.cx('#ffb020', x - 4.4, 0.1, z + 2.9, 2.6, 0.45, 1.0, { solido: true }); ob.cx('#e8950a', x - 4.4, 0.1, z + 3.35, 2.6, 0.95, 0.3); for (const dx of [-0.65, 0.65]) ob.sentavel(x - 4.4 + dx, z + 2.8, Math.PI); ob.cil('#fffaf0', x - 4.4, 0.1, z + 1.75, 0.55, 0.4); ob.cil('#4fb4ff', x - 4.4, 0.5, z + 1.75, 0.6, 0.05);
     ob.planta(x + 5.7, 0.08, z + 3.4, 1.35, '#ffb020');
     const foto = (dx: number, i: number) => moldura('vitrine', 2.3, 1.05, painel(460, 210, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, ['#6ec8ff', '#ffb27a', '#7ad7ff'][i]); gr.addColorStop(1, ['#e3f6ff', '#ffe9c2', '#fff'][i]); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#2fa8dc'; g.fillRect(0, h * 0.72, w, h); g.fillStyle = '#f6dfae'; g.fillRect(0, h * 0.88, w, h); g.fillStyle = ['#fff', '#ff8fab', '#ffd98a'][i]; for (let k = 0; k < 4; k++) g.fillRect(70 + k * 92, 40 + ((k * 37 + i * 20) % 60), 62, 130); g.fillStyle = 'rgba(40,60,120,.35)'; for (let k = 0; k < 4; k++) for (let y = 0; y < 5; y++) g.fillRect(80 + k * 92, 104 + y * 14 + ((k * 7) % 10), 42, 6); }), dx, 2.12, '#fffaf0');
     foto(-4.1, 0); foto(0, 1); foto(4.1, 2);

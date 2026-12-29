@@ -22,6 +22,26 @@ export const FICHAS: Ficha[] = [
 ];
 export const fichaDe = (e: Perfil): Ficha => FICHAS.find((f) => f.id === e)!;
 
+/**
+ * O QUE FAZER com cada um, em passos curtos. É o trabalho do CRM: a cidade só mostra quem precisa.
+ * `crm`: a ficha onde se resolve (a do cliente ou Captações). `feito`: o que a pessoa vê quando resolve.
+ */
+export interface Tarefa { titulo: string; passos: string[]; feito: string; crm: 'ficha' | 'captacoes' | null }
+export const TAREFA: Record<Perfil, Tarefa> = {
+  novo: { titulo: 'Responde antes dos outros', passos: ['Abre a ficha no CRM', 'Liga ou chama no WhatsApp', 'Registra o contato'], feito: 'Contato registrado', crm: 'ficha' },
+  atrasado: { titulo: 'Tá esperando tua resposta', passos: ['Abre a ficha no CRM', 'Faz o contato', 'Conclui ou remarca a tarefa que venceu'], feito: 'Atraso resolvido', crm: 'ficha' },
+  retorno: { titulo: 'Tu combinou de ligar hoje', passos: ['Abre a ficha no CRM', 'Liga no horário combinado', 'Registra e marca o próximo passo'], feito: 'Retorno feito', crm: 'ficha' },
+  visita: { titulo: 'A visita é hoje', passos: ['Abre a ficha no CRM', 'Confirma e manda a localização', 'Depois da visita, marca como feita'], feito: 'Visita confirmada', crm: 'ficha' },
+  proposta: { titulo: 'A negociação parou', passos: ['Abre a ficha no CRM', 'Fala com quem decide', 'Marca o próximo passo da negociação'], feito: 'Próximo passo marcado', crm: 'ficha' },
+  dono: { titulo: 'Imóvel pra captar', passos: ['Abre Captações', 'Fala com o proprietário', 'Anota o que vocês combinaram'], feito: 'Captação encaminhada', crm: 'captacoes' },
+  duvida: { titulo: 'Treino de objeção', passos: ['Escuta o "mas" dele', 'Escolhe a melhor resposta'], feito: 'Objeção respondida', crm: null },
+  venda: { titulo: 'Cliente feliz', passos: ['Recebe o cumprimento'], feito: 'Indicação anotada', crm: null },
+};
+/** Como chamar o cliente na conversa: o primeiro nome, ou "Dona Célia" quando vem com Dona, Seu ou Dr. */
+export const comoChamar = (nome: string) => { const p = nome.trim().split(/\s+/); return /^(dona|seu|sr\.?|sra\.?|dr\.?|dra\.?)$/i.test(p[0]) && p[1] ? `${p[0]} ${p[1]}` : p[0]; };
+/** Em que etapa do funil a ficha de demonstração mostra cada um */
+export const ETAPA_DO_PERFIL: Record<Perfil, number> = { novo: 0, atrasado: 1, retorno: 1, visita: 2, proposta: 3, dono: 0, duvida: 1, venda: 4 };
+
 export interface Solto { id: string; perfil: Perfil; nome: string; nota: string; x: number; z: number; vip: boolean; /** página do cliente (só no CRM de verdade) */ rota?: string; visual?: Visual }
 /** O que o CRM sabe de um cliente meu, já mastigado */
 export interface Pendencia { id: string; nome: string; nota?: string; rota?: string; venceMs?: number | null; visita?: boolean; emNegociacao?: boolean; /** quando o CRM já sabe quem é, a rua não adivinha pelo prazo */ perfil?: Perfil }

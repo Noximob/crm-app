@@ -72,7 +72,7 @@ export function montarTerreno(ob: Obra, cena: THREE.Object3D): Terreno {
     const placa = letreiro('NEGA', '#f2c14e', 1.1); placa.scale.setScalar(0.55); placa.position.set(x, 1.35, z + 0.78); cena.add(placa);
   }
   for (let i = 0; i < 9; i++) { const k = i / 8; ob.cil('#bdb8ae', ESCRITORIO.x + ESCRITORIO.w / 2 + 3 - k * (ESCRITORIO.x + ESCRITORIO.w / 2 + 3 - PORTAO.x), 0, ESCRITORIO.z - ESCRITORIO.d / 2 - 0.8 - k * (ESCRITORIO.z - ESCRITORIO.d / 2 - 1.5 - MURO_Z), 0.38, 0.05); }
-  ob.cx(MADEIRA, meio - 9, 0.42, MURO_Z + 4.5, 2.2, 0.1, 0.6); ob.cx(MADEIRA, meio - 9, 0.62, MURO_Z + 4.22, 2.2, 0.45, 0.08); for (const s of [-1, 1]) ob.cx(ACO, meio - 9 + s * 0.95, 0, MURO_Z + 4.5, 0.08, 0.44, 0.5);
+  ob.cx(MADEIRA, meio - 9, 0.42, MURO_Z + 4.5, 2.2, 0.1, 0.6); ob.cx(MADEIRA, meio - 9, 0.62, MURO_Z + 4.22, 2.2, 0.45, 0.08); for (const s of [-1, 1]) { ob.cx(ACO, meio - 9 + s * 0.95, 0, MURO_Z + 4.5, 0.08, 0.44, 0.5); ob.sentavel(meio - 9 + s * 0.5, MURO_Z + 4.58, 0); }
   ob.coqueiro(T.x0 + 2.4, MURO_Z + 2.6, 0.85); ob.coqueiro(T.x1 - 2.2, MURO_Z + 3.4, 0.8); ob.arvore(T.x0 + 3, ESCRITORIO.z - ESCRITORIO.d / 2 - 3, 0.85, '#6fa05a');
 
   // ── o muro do meio, cinza, com o portão automático ──

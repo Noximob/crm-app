@@ -30,6 +30,8 @@ export function suave(cor: string, forca = 1): string {
 }
 
 export interface Bloco { x0: number; x1: number; z0: number; z1: number }
+/** Onde dá pra sentar (ou deitar): o meio do assento e pra onde a pessoa fica virada (0 = de frente pra câmera) */
+export interface Assento { x: number; z: number; giro: number; pose: 'senta' | 'dorme' }
 interface Opcoes {
   giro?: number; incl?: number; tomba?: number;
   /** quanto a peça acende (0 = nada) */
@@ -65,6 +67,8 @@ function folhagem(det: number): THREE.BufferGeometry {
 
 export class Obra {
   blocos: Bloco[] = [];
+  /** cadeira, banco, sofá e rede: tudo que é de sentar entra aqui e vira lugar que o boneco usa */
+  assentos: Assento[] = [];
   private lotes = new Map<string, { forma: Forma; cor: string; brilho: number; liso: boolean; vidro: boolean; m: THREE.Matrix4[] }>();
   private mats = new Map<string, THREE.Material>();
   private geos: Record<Forma, THREE.BufferGeometry>;
@@ -107,6 +111,8 @@ export class Obra {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.incl || 0, o.giro || 0, o.tomba || 0, 'YXZ'));
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, d));
   }
+  /** Marca um lugar de sentar (ou de deitar, na rede) */
+  sentavel(x: number, z: number, giro: number, pose: Assento['pose'] = 'senta') { this.assentos.push({ x, z, giro, pose }); }
   bloquear(x: number, z: number, w: number, d: number) { this.blocos.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
 
   /** Caixa. `y` é a BASE da peça. */
@@ -179,6 +185,7 @@ export class Obra {
     const s = Math.sin(giro); const c = Math.cos(giro);
     this.cx(cor, x, 0.4, z, 0.62, 0.14, 0.6, { giro }); this.cx(cor, x - s * 0.3, 0.5, z - c * 0.3, 0.6, 0.66, 0.12, { giro });
     this.cil('#3b3350', x, 0.12, z, 0.06, 0.3); this.cil('#3b3350', x, 0.06, z, 0.26, 0.07);
+    this.sentavel(x, z, giro);
   }
   /** Monitor em pé, tela virada pra quem está ao sul (+z) */
   monitor(x: number, y: number, z: number, w: number, h: number, tela: string, brilho = 0.9) {

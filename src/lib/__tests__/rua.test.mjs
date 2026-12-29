@@ -17,6 +17,8 @@ checa('mesmo cliente, mesmo canto, no mesmo dia', JSON.stringify(C.clientesNaRua
 checa('ninguém divide canto', new Set(C.espalhar(Array.from({ length: 36 }, (_, i) => ({ id: `x${i}` })), 'd').map((b) => `${b.x},${b.z}`)).size, 36);
 checa('não lota a cidade', C.clientesNaRua(Array.from({ length: 80 }, (_, i) => ({ id: `y${i}`, nome: 'Y', venceMs: agora - H * i - 1 })), agora).length, 12);
 const br = Array.from({ length: 4000 }, (_, i) => C.ehVip(`id-${i}`)).filter(Boolean).length; checa('mais ou menos 1 em 16 é VIP', br > 180 && br < 330, true);
+checa('todo perfil tem o que fazer; quem resolve no CRM começa abrindo a ficha', Object.entries(C.TAREFA).filter(([, t]) => !t.passos.length || (t.crm && !/^Abre/.test(t.passos[0]))).map(([k]) => k), []);
+checa('chama pelo primeiro nome, mas Dona, Seu e Dr. vão junto', ['Dona Célia', 'Seu Osvaldo', 'Dr. Alves', 'Kelly Souza'].map(C.comoChamar), ['Dona Célia', 'Seu Osvaldo', 'Dr. Alves', 'Kelly']);
 checa('nenhum canto fica dentro de sala', C.CANTOS.filter(([x, z]) => S.SALAS.some((s) => Math.abs(x - s.x) < s.w / 2 && Math.abs(z - s.z) < s.d / 2)), []);
 
 const b0 = B.abrirDia(B.bolsoVazio(), '2027-01-13');

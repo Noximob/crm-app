@@ -27,7 +27,7 @@ import { Boneco, limparGeometrias, type Estado } from './boneco';
 import { Grade, RAIO, type Ponto } from './caminhos';
 import { MORROS, montarCenario, montarIlhas, novoAndar, type Cenario } from './cenario';
 import { placasDaCidade, desenharRelogio, escreverPorta, letreiro, mobiliar, montarCasca, type Vivos } from './moveis';
-import { Obra } from './obra';
+import { Obra, type Assento } from './obra';
 import { Cliente3D, FogoDeChao, limparSinais } from './gente3d';
 import { FICHAS, fichaDe, type Solto } from './rua';
 import { lugarDosPredios, placaDoPredio, type Regiao } from './regiao';
@@ -77,6 +77,8 @@ export interface OpcoesMundo {
   aoMoeda?: (i: number) => void;
   /** começou a andar pra (x, z), ou parou lá: é o que os outros precisam saber */
   aoAndar?: (x: number, z: number) => void;
+  /** sentou (ou deitou na rede) num lugar; null = levantou */
+  aoSentar?: (a: Assento | null) => void;
 }
 interface Npc extends Colega { b: Boneco; caminho: Ponto[]; lugar: { x: number; z: number; giro: number; pose: Pose } | null; espera: number }
 interface Particula { p: THREE.Vector3; v: THREE.Vector3; vida: number; total: number; cor: THREE.Color; tam: number; gira: number; peso: number }
@@ -84,7 +86,8 @@ interface NaRua { s: Solto; b: Cliente3D; pos: THREE.Vector3; caminho: Ponto[]; 
 interface Alvo { id: PontoId; x: number; z: number; cor: string; giro: number; pose: Pose; raio: number }
 
 const V3 = THREE.Vector3;
-const ANDA = 6.4; const CORRE = 11.5;
+/** Andar e patinete, em metros por segundo. O passo do boneco acompanha a velocidade (boneco.ts), então o pé não escorrega. */
+const ANDA = 4.4; const CORRE = 10;
 const N_PART = 520;
 const RUA: Ponto[] = [[-28, -7.4], [-21.5, 0], [-15, 11.4], [-8.7, 2], [0, 10.4], [8.7, 1], [15, 11.4], [21, 0], [28, 11], [-23, 16], [-9.7, 18], [4.8, 19], [18.7, 18], [-14, 24], [8, 27], [24, 26], [39, 4], [40, 16], [-3, -6.4], [31, -7], [-58, 37], [-64, 41], [-50, 40], [-60, 60.6], [-30, 60.6], [-48, 52]];
 
@@ -125,6 +128,12 @@ export class Mundo {
   private rastro: THREE.Vector3[] = []; private cliente: { b: Boneco; pos: THREE.Vector3 } | null = null;
   private npcs = new Map<string, Npc>(); private janete: Boneco;
   private terreno!: Terreno;
+  /** lugares de sentar (obra.ts) e onde a pessoa está sentada agora */
+  private assentos: Assento[] = []; private noAssento: number | null = null; private indoSentar: number | null = null;
+  /** velocidade de agora: arranca e freia macio */
+  private velAgora = 0; private dirAnda = { x: 0, z: 1 };
+  /** o "E" que aparece em cima do que dá pra usar */
+  private dicaEl!: HTMLButtonElement; private anelPerto!: THREE.Mesh;
   private negaEl: HTMLDivElement | null = null; private proxSorte = 25; private veu: HTMLDivElement | null = null; private cortarCamera = false;
   private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Mesh[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0, corre: false, deita: 0, proxCorrida: 35, lambe: 0, indoLamber: false, tombo: 0, miolo: new THREE.Group(), lingua: null as THREE.Mesh | null, zz: 0 };
   private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = ''; private bolaV = new V3(); private golT = 0;
@@ -160,7 +169,7 @@ export class Mundo {
     this.vivos = mobiliar(this.ob, this.cena, SALAS, this.paredes);
     desenharRelogio(this.vivos.relogio);
     this.ob.bloquear(FOGO.x, FOGO.z - 0.3, 3.6, 3.4);
-    this.grade = new Grade(this.ob.blocos, MUNDO);
+    this.grade = new Grade(this.ob.blocos, MUNDO); this.assentos = this.ob.assentos;
 
     const pode = new Set(op.pode || SALAS.map((s) => s.id));
     this.alvos = [{ id: 'janete' as PontoId, x: JANETE.ponto[0], z: JANETE.ponto[1], cor: JANETE.cor, giro: Math.PI, pose: 'pe' as Pose, raio: 1.6 }, ...SALAS.filter((s) => pode.has(s.id)).map((s) => ({ id: s.id as PontoId, x: s.ponto[0], z: s.ponto[1], cor: s.cor, giro: s.giro, pose: s.pose || 'pe', raio: 1.55 }))];
@@ -191,6 +200,10 @@ export class Mundo {
     const g = new THREE.ExtrudeGeometry(f, { depth: 0.1, bevelEnabled: false }); g.rotateX(Math.PI / 2); this.seta = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffd04a', toneMapped: false })); this.seta.visible = false;
     this.malhaPart = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), N_PART); this.malhaPart.frustumCulled = false; this.malhaPart.count = 0; this.malhaPart.setColorAt(0, new THREE.Color());
     this.cena.add(this.marca, this.seta, this.malhaPart);
+    // brilho embaixo da cadeira (ou da Nega) quando dá pra usar, e o "E" flutuando em cima
+    this.anelPerto = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 36), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); this.anelPerto.rotation.x = -Math.PI / 2; this.anelPerto.renderOrder = 1; this.cena.add(this.anelPerto);
+    const d = document.createElement('button'); d.type = 'button'; d.tabIndex = -1; d.className = 'sd-dica3d'; d.innerHTML = '<kbd>E</kbd><span></span>'; d.style.display = 'none';
+    d.addEventListener('click', (ev) => { ev.stopPropagation(); if (this.pertoDe && !this.travado) this.op.aoUsar(this.pertoDe); }); this.camadaTexto.appendChild(d); this.dicaEl = d;
   }
   /** A Nega, a cachorra da Nox: preta, de olho caramelo, gordinha e de rabo grosso. Sorri, abana o rabo pra todo mundo,
    *  de vez em quando dá uma corridinha e depois deita pra descansar um tempão. Gosta de carinho. */
@@ -242,7 +255,7 @@ export class Mundo {
       if (digitando(e) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase();
       if (k === 'shift') this.correndo = true;
       if (this.travado) return;
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.teclas.add(k); this.caminho = []; this.usarAoChegar = null; this.gesto = 0; e.preventDefault(); }
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) { this.teclas.add(k); this.caminho = []; this.usarAoChegar = null; this.indoSentar = null; this.gesto = 0; e.preventDefault(); }
       if (k === '1') this.gesticular('acena'); if (k === '2') this.gesticular('pula'); if (k === '3') this.gesticular('danca');
       const solto = !document.activeElement || document.activeElement === document.body;
       if ((k === 'e' || (k === 'enter' && solto)) && !e.repeat) { if (this.pertoDe) { e.preventDefault(); this.op.aoUsar(this.pertoDe); } else this.agradar(); }
@@ -256,9 +269,10 @@ export class Mundo {
       dedos.delete(e.pointerId); if (!baixo || Math.hypot(e.clientX - baixo.x, e.clientY - baixo.y) > 12 || this.travado) return; baixo = null;
       const r = tela.getBoundingClientRect(); const raio = new THREE.Raycaster(); raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.plano ? this.orto : this.camera);
       const p = raio.ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), 0), new V3()); if (!p) return;
-      if (Math.hypot(p.x - this.cao.pos.x, p.z - this.cao.pos.z) < 0.9) { this.ir(this.cao.pos.x, this.cao.pos.z + 0.8); this.agradar(); return; }
+      if (Math.hypot(p.x - this.cao.pos.x, p.z - this.cao.pos.z) < 0.9) { this.irAte('cao:nega'); return; }
       const bi = Array.from(this.rua.values()).find((q) => Math.hypot(p.x - q.pos.x, p.z - q.pos.z) < 1.1); if (bi) { this.irAte(`cliente:${bi.s.id}`); return; }
       const ge = Array.from(this.npcs.values()).find((q) => Math.hypot(p.x - q.b.raiz.position.x, p.z - q.b.raiz.position.z) < 0.9); if (ge) { this.irAte(`gente:${ge.id}`); return; }
+      const s = this.assentoPerto(p.x, p.z, 0.62); if (s !== null) { this.sentar(s); return; }
       const a = this.alvos.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.5); if (a) this.irPara(a.id, true); else this.ir(p.x, p.z);
     };
     const cancela = (e: PointerEvent) => { dedos.delete(e.pointerId); baixo = null; };
@@ -267,7 +281,7 @@ export class Mundo {
     this.desligar.push(() => { tela.removeEventListener('pointerdown', desce); tela.removeEventListener('pointermove', move); tela.removeEventListener('pointerup', sobe); tela.removeEventListener('pointercancel', cancela); tela.removeEventListener('wheel', roda); });
   }
   private aproximar(d: number) { this.zoom = Math.max(0.6, Math.min(1.9, this.zoom + d)); }
-  private ir(x: number, z: number) { this.caminho = this.grade.rota(this.pos.x, this.pos.z, x, z); this.usarAoChegar = null; this.gesto = 0; const f = this.caminho[this.caminho.length - 1]; if (f) this.marcar(f[0], f[1]); }
+  private ir(x: number, z: number) { this.levantar(); this.caminho = this.grade.rota(this.pos.x, this.pos.z, x, z); this.usarAoChegar = null; this.gesto = 0; const f = this.caminho[this.caminho.length - 1]; if (f) this.marcar(f[0], f[1]); }
   private marcar(x: number, z: number) { this.marca.position.set(x, 0.13, z); (this.marca.material as THREE.MeshBasicMaterial).opacity = 1; }
 
   /** Frase curta embaixo do nome */
@@ -279,18 +293,18 @@ export class Mundo {
   mover(x: number, y: number) { this.alav.set(x, y); if (x || y) { this.caminho = []; this.usarAoChegar = null; this.gesto = 0; } }
   correr(v: boolean) { this.correndo = v; }
   /** Boneco parado e teclado com quem abriu o painel */
-  travar(v: boolean, painel: AlvoId | null = null) { this.travado = v; this.emPainel = painel; if (v) { this.teclas.clear(); this.alav.set(0, 0); this.caminho = []; this.gesto = 0; } }
+  travar(v: boolean, painel: AlvoId | null = null) { this.travado = v; this.emPainel = painel; if (v) { this.teclas.clear(); this.alav.set(0, 0); this.caminho = []; this.gesto = 0; this.velAgora = 0; this.indoSentar = null; } }
   /** Tela de entrada: câmera de perto, boneco de frente */
   naEntrada(v: boolean) { if (this.entrada && !v) this.eu.acenar(1.2); this.entrada = v; }
   irPara(id: PontoId, usar = false, pular = false) {
-    const a = this.alvos.find((q) => q.id === id); if (!a) return;
+    const a = this.alvos.find((q) => q.id === id); if (!a) return; this.levantar();
     if (pular && Math.hypot(a.x - this.pos.x, a.z - this.pos.z) > 4) { this.pulo(a.x, a.z, () => { if (usar) this.op.aoUsar(id); }); return; }
     if (Math.hypot(a.x - this.pos.x, a.z - this.pos.z) < 0.6) { if (usar) this.op.aoUsar(id); return; }
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, a.x, a.z); this.usarAoChegar = usar ? id : null; this.gesto = 0; this.marcar(a.x, a.z);
   }
   /** Passeio guiado: vai de patinete até o lugar, mais rápido que o normal, e avisa quando chega */
   passear(alvo: AlvoId | { x: number; z: number }, fim: () => void) {
-    const o = typeof alvo === 'string' ? this.ondeFica(alvo) : alvo; this.passeando = true; this.fica = null; if (!o) { fim(); return; }
+    const o = typeof alvo === 'string' ? this.ondeFica(alvo) : alvo; this.levantar(); this.passeando = true; this.fica = null; if (!o) { fim(); return; }
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, o.x, o.z); this.usarAoChegar = null; this.gesto = 0; const chegou = () => { if (typeof alvo === 'string' && !alvo.includes(':') && alvo !== 'janete') this.fica = alvo as PontoId; fim(); };
     if (this.caminho.length) this.aoParar = chegou; else chegou();
   }
@@ -301,24 +315,55 @@ export class Mundo {
   depor(v: boolean) { this.depo = v; if (v) { this.caminho = []; this.fica = null; } }
   apontar(id: AlvoId | null) { this.objetivo = id; }
   private ondeFica(id: AlvoId): { x: number; z: number } | null {
+    if (id === 'cao:nega') return { x: this.cao.pos.x, z: this.cao.pos.z };
+    if (id.startsWith('assento:')) { const a = this.assentos[Number(id.slice(8))]; return a ? { x: a.x, z: a.z } : null; }
     if (id.startsWith('cliente:')) { const b = this.rua.get(id.slice(8)); return b ? { x: b.pos.x, z: b.pos.z } : null; }
     if (id.startsWith('gente:')) { const n = this.npcs.get(id.slice(6)); return n ? { x: n.b.raiz.position.x, z: n.b.raiz.position.z } : null; }
     return this.alvos.find((a) => a.id === id) || null;
   }
   /** Vai até um bichinho ou um colega (que podem estar andando) e usa quando chegar */
   irAte(id: AlvoId, pular = false) {
-    const o = this.ondeFica(id); if (!o) return; if (id.startsWith('cliente:')) { const b = this.rua.get(id.slice(8))!; b.caminho = []; b.espera = 14; }
+    const o = this.ondeFica(id); if (!o) return; this.levantar(); if (id.startsWith('cliente:')) { const b = this.rua.get(id.slice(8))!; b.caminho = []; b.espera = 14; }
     if (Math.hypot(o.x - this.pos.x, o.z - this.pos.z) < 1.9) { this.op.aoUsar(id); return; }
     let m: Ponto | null = null; let d0 = Infinity; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const x = o.x + Math.cos(a) * 1.35; const z = o.z + Math.sin(a) * 1.35; const d = Math.hypot(x - this.pos.x, z - this.pos.z); if (!this.grade.bate(x, z) && d < d0) { d0 = d; m = [x, z]; } } if (!m) return;
     if (pular && d0 > 4) { const [x, z] = m; this.pulo(x, z, () => this.op.aoUsar(id)); return; }
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, m[0], m[1]); this.usarAoChegar = id; this.gesto = 0; this.marcar(m[0], m[1]);
+  }
+  // ── sentar ──
+  /** Lugar de sentar livre (sem colega em cima) mais perto de (x, z) */
+  private assentoPerto(x: number, z: number, raio: number): number | null { let melhor: number | null = null; let d0 = raio; this.assentos.forEach((a, i) => { const d = Math.hypot(a.x - x, a.z - z); if (d < d0 && this.assentoLivre(i)) { d0 = d; melhor = i; } }); return melhor; }
+  private assentoLivre(i: number) { const a = this.assentos[i]; for (const n of Array.from(this.npcs.values())) { const p = n.b.raiz.position; if (Math.hypot(p.x - a.x, p.z - a.z) < 0.55) return false; } return true; }
+  /** Vai até a cadeira (chegando pela frente) e senta. Na rede, deita. Andar levanta. */
+  sentar(i: number) {
+    if (!this.assentos[i] || this.travado) return; if (!this.assentoLivre(i)) { const o = this.assentos[i]; const j = this.assentoPerto(o.x, o.z, 4); if (j === null) return; i = j; } // tem colega ali: pega o lugar livre do lado
+    const a = this.assentos[i]; this.levantar(); this.fica = null; this.gesto = 0;
+    if (Math.hypot(a.x - this.pos.x, a.z - this.pos.z) < 1.7) { this.sentarJa(i); return; }
+    // na cadeira, chega pela frente; na rede, pelo lado da câmera
+    const fx = a.pose === 'dorme' ? a.x : a.x + Math.sin(a.giro) * 0.9; const fz = a.pose === 'dorme' ? a.z + 1 : a.z + Math.cos(a.giro) * 0.9; const [x, z] = this.grade.bate(fx, fz) ? this.livrePerto(fx, fz) : [fx, fz];
+    this.caminho = this.grade.rota(this.pos.x, this.pos.z, x, z); this.usarAoChegar = null;
+    if (this.caminho.length) { this.indoSentar = i; this.marcar(a.x, a.z); } else if (Math.hypot(a.x - this.pos.x, a.z - this.pos.z) < 4) this.sentarJa(i);
+  }
+  /** O lugar livre de sentar mais perto da pessoa (pros primeiros passos) */
+  assentoProximo(): number | null { return this.assentoPerto(this.pos.x, this.pos.z, 80); }
+  private sentarJa(i: number) { this.caminho = []; this.usarAoChegar = null; this.velAgora = 0; this.noAssento = i; this.op.aoSentar?.(this.assentos[i]); }
+  private levantar() { if (this.noAssento !== null) { this.noAssento = null; this.op.aoSentar?.(null); } this.indoSentar = null; }
+  /** O verbo do que dá pra fazer com o alvo, curto, pro "E" em cima dele */
+  verbo(id: AlvoId): string { if (id === 'cao:nega') return 'Carinho na Nega'; if (id.startsWith('assento:')) return this.assentos[Number(id.slice(8))]?.pose === 'dorme' ? 'Deitar na rede' : 'Sentar'; if (id.startsWith('cliente:')) { const v = this.rua.get(id.slice(8)); return v ? `Atender ${v.s.nome}` : 'Atender'; } if (id.startsWith('gente:')) { const n = this.npcs.get(id.slice(6)); return n ? `Falar com ${n.nome.split(' ')[0]}` : 'Falar'; } if (id === 'janete') return 'Falar com a Janete'; return salaDe(id as SalaId).acao; }
+  /** O "E" fica em cima do próprio boneco, dizendo o que dá pra fazer ali (a cadeira e a Nega ganham um brilho embaixo).
+   *  Em cima da cabeça dele nunca fica escondido atrás do placar, nem no celular em pé. */
+  private passoDica(p: THREE.Vector3) {
+    const d = this.dicaEl; const id = this.pertoDe; const ok = !!id && !this.travado && !this.entrada && !this.cinema && !this.voo && !this.depo && !this.aperto;
+    if (ok) { p.copy(this.pos); p.y += this.eu.alto + 0.62; }
+    const [x, y, dentro] = ok ? this.naTela(p) : [0, 0, false];
+    if (!dentro || !id) { d.style.display = 'none'; return; }
+    const txt = this.verbo(id); const s = d.lastChild as HTMLElement; if (s.textContent !== txt) s.textContent = txt; d.style.display = ''; d.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   }
   /** Vai num pulo pra um ponto do mapa (a Nox, por exemplo) */
   pularPara(x: number, z: number) { this.pulo(x, z); }
   /** Vai num pulo: a tela escurece, a pessoa troca de lugar e clareia. É o que o mapa usa: ninguém perde tempo atravessando a cidade. */
   private pulo(x: number, z: number, depois?: () => void) {
     if (!this.veu) { this.veu = document.createElement('div'); this.veu.className = 'sd-veu'; this.el.appendChild(this.veu); }
-    const veu = this.veu; const troca = () => { this.caminho = []; this.usarAoChegar = null; this.pos.set(x, 0.05, z); this.eu.raiz.position.copy(this.pos); this.cortarCamera = true; this.op.aoAndar?.(x, z); };
+    const veu = this.veu; const troca = () => { this.levantar(); this.velAgora = 0; this.caminho = []; this.usarAoChegar = null; this.pos.set(x, 0.05, z); this.eu.raiz.position.copy(this.pos); this.cortarCamera = true; this.op.aoAndar?.(x, z); };
     if (this.op.semMovimento) { troca(); depois?.(); return; }
     veu.classList.add('on'); this.depois(200, () => { troca(); this.depois(80, () => veu.classList.remove('on')); this.depois(300, () => depois?.()); });
   }
@@ -481,18 +526,34 @@ export class Mundo {
     if (t.has('arrowleft') || t.has('a')) vx -= 1; if (t.has('arrowright') || t.has('d')) vx += 1; if (t.has('arrowup') || t.has('w')) vz -= 1; if (t.has('arrowdown') || t.has('s')) vz += 1;
     const m = Math.hypot(vx, vz); let e: Estado = 'parado'; const sentado = this.travado && this.emPainel ? this.alvos.find((a) => a.id === this.emPainel) : null; const encara = this.travado && this.emPainel && !sentado ? this.ondeFica(this.emPainel) : null;
     if (m > 0.12 || this.caminho.length) this.fica = null;
-    if (m > 0.12) { const vel = this.correndo ? CORRE : ANDA; const k = (Math.min(1, m) / m) * vel * dt; this.andar(this.pos, vx * k, vz * k); this.rumo = Math.atan2(vx, vz); e = this.correndo ? 'patinete' : 'andando'; } else if (this.caminho.length) {
-      const longe = this.resto(this.pos, this.caminho); const pat = this.correndo || longe > 13 || (this.eu.raiz.userData.pat && longe > 3); this.eu.raiz.userData.pat = pat; const r = this.seguir(this.pos, this.caminho, (pat ? CORRE : ANDA) * (this.passeando ? 1.7 : 1) * dt); if (r !== null) this.rumo = r; e = pat ? 'patinete' : 'andando';
-      if (!this.caminho.length) { this.eu.raiz.userData.pat = false; if (this.aoParar) { const f = this.aoParar; this.aoParar = null; f(); } if (this.usarAoChegar) { const u = this.usarAoChegar; this.usarAoChegar = null; const o = this.ondeFica(u); if (o && Math.hypot(o.x - this.pos.x, o.z - this.pos.z) > 2.6) this.irAte(u); else if (o) this.op.aoUsar(u); } }
+    if (m > 0.12 && this.noAssento !== null) this.levantar();
+    if (m > 0.12) {
+      // arranca macio (sem dar o tranco) e vira pra onde aponta
+      const alvoV = (this.correndo ? CORRE : ANDA) * Math.min(1, m); this.velAgora += (alvoV - this.velAgora) * Math.min(1, dt * (alvoV > this.velAgora ? 8 : 14));
+      this.dirAnda.x = vx / m; this.dirAnda.z = vz / m; const k = this.velAgora * dt; this.andar(this.pos, this.dirAnda.x * k, this.dirAnda.z * k); this.rumo = Math.atan2(vx, vz); e = this.correndo ? 'patinete' : 'andando';
+    } else if (this.caminho.length) {
+      const longe = this.resto(this.pos, this.caminho); const pat = this.correndo || longe > 13 || (this.eu.raiz.userData.pat && longe > 3); this.eu.raiz.userData.pat = pat;
+      // embala no começo e diminui no fim, pra chegar parando
+      const alvoV = (pat ? CORRE : ANDA) * (this.passeando ? 1.7 : 1) * Math.min(1, 0.35 + longe / 1.6); this.velAgora += (alvoV - this.velAgora) * Math.min(1, dt * 8);
+      const x0 = this.pos.x; const z0 = this.pos.z; const r = this.seguir(this.pos, this.caminho, this.velAgora * dt); if (r !== null) this.rumo = r; const dd = Math.hypot(this.pos.x - x0, this.pos.z - z0); if (dd > 1e-4) { this.dirAnda.x = (this.pos.x - x0) / dd; this.dirAnda.z = (this.pos.z - z0) / dd; } e = pat ? 'patinete' : 'andando';
+      if (!this.caminho.length) { this.velAgora = 0; this.eu.raiz.userData.pat = false; if (this.indoSentar !== null) { const i = this.indoSentar; this.indoSentar = null; this.sentarJa(i); } if (this.aoParar) { const f = this.aoParar; this.aoParar = null; f(); } if (this.usarAoChegar) { const u = this.usarAoChegar; this.usarAoChegar = null; const o = this.ondeFica(u); if (o && Math.hypot(o.x - this.pos.x, o.z - this.pos.z) > 2.6) this.irAte(u); else if (o) this.op.aoUsar(u); } }
+    } else if (this.velAgora > 0.05 && !this.travado && this.noAssento === null) {
+      // soltou a tecla: freia em meio passo, em vez de parar seco
+      this.velAgora = Math.max(0, this.velAgora - dt * 26); const k = this.velAgora * dt; this.andar(this.pos, this.dirAnda.x * k, this.dirAnda.z * k); if (this.velAgora > 0.7) e = 'andando';
+    } else if (this.noAssento !== null) {
+      const a = this.assentos[this.noAssento]; const q = Math.min(1, dt * 7); this.pos.x += (a.x - this.pos.x) * q; this.pos.z += (a.z - this.pos.z) * q; this.rumo = a.giro; e = a.pose;
     } else if (sentado && Math.hypot(sentado.x - this.pos.x, sentado.z - this.pos.z) < 1.6) { this.pos.x += (sentado.x - this.pos.x) * Math.min(1, dt * 6); this.pos.z += (sentado.z - this.pos.z) * Math.min(1, dt * 6); this.rumo = sentado.giro; e = sentado.pose; } else if (encara || this.aperto) { const o = encara || this.ondeFica(`cliente:${this.aperto!.id}`); if (o) this.rumo = Math.atan2(o.x - this.pos.x, o.z - this.pos.z); if (this.aperto && this.aperto.t < 1.25) e = 'aperto'; } else if (this.fica && (!this.travado || this.passeando)) { const a = this.alvos.find((q) => q.id === this.fica); if (a && Math.hypot(a.x - this.pos.x, a.z - this.pos.z) < 0.7) { e = a.pose; this.rumo = a.giro; } else this.fica = null; } else if (this.gesto > 0) { this.gesto -= dt; e = 'danca'; }
     if (this.entrada) { this.rumo = Math.sin(this.tempo * 0.5) * 0.35; if (Math.floor(this.tempo) % 9 === 3) this.eu.acenar(0.8); }
     if (this.depo) { this.rumo = 0; e = 'parado'; }
     if (this.festa > 0 && e === 'parado' && !this.depo) e = 'danca';
     if (e === 'patinete' && this.eu.visual.rastro && Math.random() < dt * 26) this.solta(new V3(this.pos.x - Math.sin(this.rumo) * 0.7, 0.35, this.pos.z - Math.cos(this.rumo) * 0.7), new V3((Math.random() - 0.5) * 0.8, 0.9 + Math.random(), (Math.random() - 0.5) * 0.8), 0.9, new THREE.Color(this.eu.visual.rastro), 0.17, 0.4);
-    this.eu.raiz.position.copy(this.pos); this.virar(this.eu.raiz, this.rumo, dt); this.eu.animar(e, dt, this.op.semMovimento);
+    this.eu.raiz.position.copy(this.pos); this.virar(this.eu.raiz, this.rumo, dt); this.eu.animar(e, dt, this.op.semMovimento, this.velAgora);
 
     let perto: AlvoId | null = null; let d0 = 9; for (const a of this.alvos) { const d = Math.hypot(this.pos.x - a.x, this.pos.z - a.z); if (d < a.raio && d < d0) { d0 = d; perto = a.id; } }
     { let q: AlvoId | null = null; let m = 2; this.rua.forEach((v, id) => { const d = Math.hypot(this.pos.x - v.pos.x, this.pos.z - v.pos.z); if (!v.preso && d < m) { m = d; q = `cliente:${id}`; } }); if (q) perto = q; else if (!perto) { m = 1.7; this.npcs.forEach((n, id) => { const o = n.b.raiz.position; const d = Math.hypot(this.pos.x - o.x, this.pos.z - o.z); if (d < m) { m = d; q = `gente:${id}`; } }); if (q) perto = q; } }
+    // a Nega e os lugares de sentar entram quando não tem cliente, colega nem sala mais perto
+    if (!perto && !this.travado && Math.hypot(this.pos.x - this.cao.pos.x, this.pos.z - this.cao.pos.z) < 2.1) perto = 'cao:nega';
+    if (this.noAssento === null && !this.travado && (!perto || (!perto.includes(':') && d0 > 0.9))) { const s = this.assentoPerto(this.pos.x, this.pos.z, 1.25); if (s !== null) perto = `assento:${s}`; }
     if (perto !== this.pertoDe) { this.pertoDe = perto; this.op.aoChegarPerto(perto); }
     { let dentro: SalaId | null = null; for (const s of SALAS) if (Math.abs(this.pos.x - s.x) < s.w / 2 + 0.2 && Math.abs(this.pos.z - s.z) < s.d / 2 + 0.3) dentro = s.id; if (dentro !== this.salaAgora) { this.salaAgora = dentro; this.op.aoSala?.(dentro); } }
     this.publicar(m > 0.12 || this.caminho.length > 0);
@@ -614,6 +675,7 @@ export class Mundo {
     }
     const si = v.sino; if (si.userData.t > 0) { si.userData.t -= dt; si.rotation.z = Math.sin(si.userData.t * 13) * 0.55 * Math.min(1, si.userData.t); } else si.rotation.z = 0;
     this.andares.forEach((g) => { if (g.userData.cai > 0) { const q = Math.min(g.userData.cai, dt * 10); g.userData.cai -= q; g.position.y -= q; if (g.userData.cai <= 0) this.cen.guindaste.position.y = Math.max(16, this.andares.length * 1.2 + 9); } });
+    { const id = this.pertoDe; const mk = this.anelPerto.material as THREE.MeshBasicMaterial; const o = id && (id === 'cao:nega' || id.startsWith('assento:')) && !this.travado ? this.ondeFica(id) : null; if (o) { this.anelPerto.position.set(o.x, 0.12, o.z); this.anelPerto.scale.setScalar(1 + Math.sin(t * 5) * 0.08); } mk.opacity += ((o ? 0.85 : 0) - mk.opacity) * Math.min(1, dt * 10); }
     this.aneis.forEach((m, id) => { const alvo = id === this.objetivo; m.scale.setScalar((alvo ? 1.18 : 1) + Math.sin(t * (alvo ? 5 : 2)) * (alvo ? 0.13 : 0.04)); (m.material as THREE.MeshBasicMaterial).opacity = this.entrada ? 0 : id === this.pertoDe ? 1 : alvo ? 0.95 : 0.55; });
     const mk = this.marca.material as THREE.MeshBasicMaterial; mk.opacity = this.caminho.length ? 0.9 : Math.max(0, mk.opacity - dt * 3); this.marca.scale.setScalar(1 + Math.sin(t * 6) * 0.12);
     const o = this.objetivo ? this.ondeFica(this.objetivo) : null; const l = this.lead; const [ox, oz] = l && l.y < 2 ? [l.x, l.z] : o ? [o.x, o.z] : [0, 0]; const longe = Math.hypot(ox - this.pos.x, oz - this.pos.z);
@@ -636,7 +698,7 @@ export class Mundo {
 
   private camEntrada(p: THREE.Vector3, o: THREE.Vector3) { const em = this.camera.aspect < 0.95; const x = this.pos.x; const z = this.pos.z; if (em) { p.set(x + 0.5, 2.9, z + 8.6); o.set(x, -0.55, z); } else { const k = Math.min(1.25, this.camera.aspect / 1.78); p.set(x - 0.9 * k, 2.35, z + 7.4); o.set(x - 1.75 * k, 1.5, z); } }
   private passoCamera(dt: number) {
-    const em = this.camera.aspect < 0.95; const k = this.zoom * (em ? 1.22 : 1); const p = this.tmp.set(this.pos.x, 9.9 * k, this.pos.z + 13.4 * k); const o = new V3(this.pos.x, 1.2, this.pos.z - 1.6); let v = this.op.semMovimento ? 60 : 4.2;
+    const em = this.camera.aspect < 0.95; const k = this.zoom * (em ? 1.22 : 1); const p = this.tmp.set(this.pos.x, 9.9 * k, this.pos.z + 13.4 * k); const o = new V3(this.pos.x, 1.2, this.pos.z - 1.6); let v = this.op.semMovimento ? 60 : 6;
     if (this.entrada) { this.camEntrada(p, o); v = this.op.semMovimento ? 60 : 5; } else if (this.travado && this.emPainel?.startsWith('cliente:') && this.ondeFica(this.emPainel)) { const b = this.ondeFica(this.emPainel)!; const mx = (this.pos.x + b.x) / 2; const mz = (this.pos.z + b.z) / 2; p.set(mx + 0.6, em ? 4.2 : 3.1, mz + (em ? 8.2 : 6.6)); o.set(mx, em ? -0.15 : 0.72, mz); } else if (this.travado && this.emPainel) { const q = 0.62; if (em) { p.set(this.pos.x, 9 * q, this.pos.z + 13.2 * q); o.set(this.pos.x, -1.7, this.pos.z); } else { const dx = Math.min(3, 1.62 * this.camera.aspect); p.set(this.pos.x + dx, 8.2 * q + 0.6, this.pos.z + 13.6 * q); o.set(this.pos.x + dx, 1.5, this.pos.z - 1.4); } }
     if (this.voo) { const l = Math.max(1, 1.62 / this.camera.aspect); p.set(-14, 92 * l, 24 + 84 * l); o.set(-14, 0, 24); v = this.op.semMovimento ? 60 : 1.9; }
     if (this.depo) { const t = this.op.semMovimento ? 0 : this.tempo; p.set(this.pos.x + 0.62 + Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.9) * 0.012, 1.98 + Math.sin(t * 0.9) * 0.018, this.pos.z + (em ? 3.9 : 2.75)); o.set(this.pos.x - (em ? 0 : 0.3), 1.68, this.pos.z); v = this.op.semMovimento ? 60 : 7; }
@@ -655,6 +717,7 @@ export class Mundo {
     this.rua.forEach((v) => { p.copy(v.pos); p.y = 2.32; const [x, y, ok] = this.naTela(p); const d = Math.hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z); const ver = ok && !this.cinema && !this.entrada && !v.preso && d < 7; v.el.style.display = ver ? '' : 'none'; if (ver) v.el.style.transform = `translate(-50%,0) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
     if (this.negaEl) { const c = this.cao; p.copy(c.pos); p.y = c.deita > 0 ? 0.95 : 1.3; const [x, y, ok] = this.naTela(p); const ver = ok && !this.cinema && !this.entrada && !this.depo && !this.voo && c.pos.distanceTo(this.pos) < 9; this.negaEl.style.display = ver ? '' : 'none'; if (ver) { this.negaEl.textContent = c.deita > 0 ? 'Nega 💤' : 'Nega'; this.negaEl.style.transform = 'translate(-50%,-100%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; } }
     { p.set(FOGO.x, 3.9, FOGO.z); const [x, y, ok] = this.naTela(p); const ver = ok && !this.entrada && Math.hypot(FOGO.x - this.pos.x, FOGO.z - this.pos.z) < 24; this.fogoEl.style.display = ver ? '' : 'none'; if (ver) this.fogoEl.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+    this.passoDica(p);
     poe(this.eu); poe(this.janete); this.npcs.forEach((n) => poe(n.b)); if (this.cliente) poe(this.cliente.b);
     this.avisos = this.avisos.filter((a) => { a.t += dt; a.p.y += dt * 0.75; const [x, y] = this.naTela(a.p); a.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; a.el.style.opacity = String(Math.min(1, (2.3 - a.t) * 1.6)); if (a.t > 2.3) { a.el.remove(); return false; } return true; });
   }

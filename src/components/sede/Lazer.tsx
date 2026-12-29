@@ -1,7 +1,7 @@
 'use client';
 /** O lado jogo: o atendimento na rua, a carteira, a lojinha, a roleta e os lugares de convivência. */
 import React, { useEffect, useRef, useState } from 'react';
-import { FICHAS, fichaDe, type Solto } from '@/lib/sede/rua';
+import { ETAPA_DO_PERFIL, FICHAS, TAREFA, comoChamar, fichaDe, type Solto } from '@/lib/sede/rua';
 import { APOSTAS, FATIAS, GIROS_DIA, LOJA, PREMIO_BAU, comprarLead, girar, missoesDoDia, type Bolso, type Produto } from '@/lib/sede/bolso';
 import { COR_TOM, climaDe, visualDe, type SalaId, type Visual } from '@/lib/sede/salas';
 import { som } from '@/lib/sede/som';
@@ -13,26 +13,61 @@ import type { Opcao } from './roteiro';
 
 export const Moeda = ({ n }: { n: number }) => <span className="sd-moeda"><i aria-hidden="true" />{n}<span className="so-leitor"> moedas</span></span>;
 
-/** Acerta o tempo: o ponteiro vai e volta, tu estende a mão na faixa clara */
-function Mira({ facil, aoSoltar }: { facil: number; aoSoltar: (r: 'errou' | 'pegou' | 'perfeito') => void }) {
-  const pos = useRef(0); const el = useRef<HTMLElement>(null); const [parado, setParado] = useState(false); const solta = useRef(() => undefined as void);
-  useEffect(() => { let r = 0; const t0 = performance.now(); const vel = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.55 : 1; const laco = (t: number) => { if (!parado) { pos.current = (Math.sin(((t - t0) / 1000) * 2.7 * vel - Math.PI / 2) + 1) / 2; if (el.current) el.current.style.left = `${pos.current * 100}%`; } r = requestAnimationFrame(laco); }; r = requestAnimationFrame(laco); return () => cancelAnimationFrame(r); }, [parado]);
-  solta.current = () => { if (parado) return; setParado(true); const d = Math.abs(pos.current - 0.5); const res = d < 0.045 ? 'perfeito' : d < facil / 2 ? 'pegou' : 'errou'; if (res === 'errou') { som.erro(); setTimeout(() => setParado(false), 650); } aoSoltar(res); };
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === ' ' || e.key.toLowerCase() === 'e') { e.preventDefault(); solta.current(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
-  return <><div className="sd-mira" aria-hidden="true"><s style={{ left: `${50 - facil * 50}%`, width: `${facil * 100}%` }} /><u /><i ref={el as React.RefObject<HTMLElement>} /></div><div className="sd-acoes"><button className="sd-bt" onClick={() => solta.current()}>Apertar a mão</button></div></>;
+/** Os passos do atendimento, com o que já foi feito marcado */
+function PassosCliente({ passos, feitos }: { passos: string[]; feitos: number }) {
+  return <ol className="sd-passos-cli">{passos.map((p, i) => <li key={p} className={i < feitos ? 'ok' : i === feitos ? 'agora' : ''}><i aria-hidden="true" />{p}{i < feitos && <span className="so-leitor"> (feito)</span>}</li>)}</ol>;
 }
+const ETAPAS = ['Entrada', 'Em contato', 'Visita', 'Proposta', 'Venda'];
 
-export function Encontro({ b, visual, fala, opcoes, aoErrar, aoPegar, aoFechar, aoAtender }: { b: Solto; visual?: Visual; fala?: string; opcoes?: Opcao[]; aoErrar: () => void; aoPegar: (perfeito: boolean) => void; aoFechar: () => void; aoAtender?: () => void }) {
-  const f = fichaDe(b.perfil); const [esc, setEsc] = useState<number | null>(null); const [mira, setMira] = useState(!opcoes && !aoAtender); const [quase, setQuase] = useState(false); const certa = esc !== null && !!opcoes?.[esc].certa;
+/**
+ * O atendimento na rua. O cartão diz o que o cliente precisa e o que fazer, e o botão abre a ficha dele no CRM.
+ * No CRM de verdade (`aoAtender`), a ficha é a página do cliente, numa janela por cima da cidade: resolveu lá, ele te cumprimenta aqui.
+ * Na demonstração, a ficha é de mentira, mas o caminho é o mesmo: escolhe o que fazer, registra no CRM e conclui.
+ */
+export function Encontro({ b, visual, fala, opcoes, jaAbriu, aoErrar, aoConcluir, aoFechar, aoAtender }: { b: Solto; visual?: Visual; fala?: string; opcoes?: Opcao[]; /** já abriu a ficha (CRM de verdade) e o cliente continua esperando */ jaAbriu?: boolean; aoErrar: () => void; aoConcluir: () => void; aoFechar: () => void; aoAtender?: () => void }) {
+  const f = fichaDe(b.perfil); const tarefa = TAREFA[b.perfil]; const primeiro = comoChamar(b.nome);
+  const [ficha, setFicha] = useState(false); const [esc, setEsc] = useState<number | null>(null); const [registrado, setRegistrado] = useState(false);
+  const ops = opcoes || []; const certa = esc !== null && !!ops[esc]?.certa;
+  // acertou ou registrou: o próximo botão aparece embaixo; rola até ele (no celular ele ficava escondido)
+  const proximo = useRef<HTMLDivElement>(null); useEffect(() => { if (certa || registrado) proximo.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [certa, registrado]);
+  // passos feitos: abriu a ficha, escolheu o que fazer, registrou
+  const feitos = registrado ? tarefa.passos.length : certa ? Math.min(2, tarefa.passos.length - 1) : ficha || jaAbriu ? 1 : 0;
+  const escolha = (<>
+    <div className="sd-ops">{ops.map((o, i) => <button key={o.t} disabled={certa} className={esc === i ? (o.certa ? 'certa' : 'errada') : ''} onClick={() => { setEsc(i); if (o.certa) som.ponto(); else { som.erro(); aoErrar(); } }}>{o.t}{esc === i && <small>{o.porque}</small>}</button>)}</div>
+    {esc !== null && !certa && <p className="leve">Tenta outra.</p>}
+  </>);
   return (
     <section className="sd-encontro sd-papel" role="dialog" aria-label={`Atender ${b.nome}`} style={{ ['--cor' as string]: f.cor }}>
       <button className="sd-fecha" aria-label="Deixar pra depois" onClick={aoFechar}>✕</button>
       <div className="quem"><Rosto v={visual || visualCliente(b.perfil, b.id)} t={84} /><div><p className="tipo">{f.oque}{b.vip ? ', VIP' : ''}</p><h2>{b.nome}</h2><p>{b.nota}</p></div></div>
-      {!mira && fala && <div className="sd-fala">{fala}</div>}
-      {!mira && opcoes && <div className="sd-ops">{opcoes.map((o, i) => <button key={o.t} disabled={certa} className={esc === i ? (o.certa ? 'certa' : 'errada') : ''} onClick={() => { setEsc(i); if (o.certa) som.ponto(); else { som.erro(); aoErrar(); } }}>{o.t}{esc === i && <small>{o.porque}</small>}</button>)}</div>}
-      {!mira && certa && <div className="sd-acoes"><button className="sd-bt" onClick={() => setMira(true)}>Fechar o atendimento</button></div>}
-      {!mira && aoAtender && <><p className="leve">{f.historia}</p><div className="sd-acoes"><button className="sd-bt" onClick={aoAtender}>Atender agora</button><button className="sd-bt sec" onClick={aoFechar}>Depois</button></div></>}
-      {mira && <><p>{quase ? 'Quase! Espera o ponteiro chegar no meio.' : 'Aperto de mão tem hora certa: aperta quando o ponteiro passar na faixa clara.'}</p><Mira facil={f.raridade === 'comum' ? 0.36 : f.raridade === 'raro' ? 0.28 : 0.22} aoSoltar={(r) => { if (r === 'errou') { setQuase(true); aoErrar(); } else aoPegar(r === 'perfeito'); }} /></>}
+      {!ficha ? (<>
+        {fala && <div className="sd-fala">{fala}</div>}
+        <div className="sd-oque"><h3>{jaAbriu ? 'Ainda falta' : tarefa.titulo}</h3><PassosCliente passos={tarefa.passos} feitos={feitos} /></div>
+        {/* treino de objeção: responde aqui mesmo, sem ficha */}
+        {!aoAtender && !tarefa.crm && ops.length > 0 && escolha}
+        <div className="sd-acoes" ref={!ficha && !aoAtender && !tarefa.crm ? proximo : undefined}>
+          {aoAtender ? <button className="sd-bt" onClick={aoAtender}>{tarefa.crm === 'captacoes' ? 'Abrir Captações' : jaAbriu ? 'Voltar pra ficha no CRM' : 'Abrir a ficha no CRM'}</button>
+            : tarefa.crm && ops.length ? <button className="sd-bt" onClick={() => { setFicha(true); som.clique(); }}>Abrir a ficha no CRM</button>
+              : <button className="sd-bt" disabled={ops.length > 0 && !certa} onClick={aoConcluir}>{ops.length ? 'Concluir' : 'Agradecer'}</button>}
+          <button className="sd-bt sec" onClick={aoFechar}>Depois</button>
+        </div>
+        <p className="leve">{aoAtender ? 'Resolveu no CRM, o cliente te cumprimenta aqui na praça' : 'Resolveu, o cliente te cumprimenta'} e entra na tua carteira: +{f.moedas} moedas.</p>
+      </>) : (
+        <div className="sd-ficha">
+          <div className="topo"><button type="button" className="volta" aria-label="Voltar pro cartão" onClick={() => setFicha(false)}>←</button><span>CRM · ficha de {primeiro}</span><small>demonstração</small></div>
+          <ol className="sd-etapas" aria-label="Etapa no funil">{ETAPAS.map((t, i) => <li key={t} className={i < ETAPA_DO_PERFIL[b.perfil] ? 'feita' : i === ETAPA_DO_PERFIL[b.perfil] ? 'agora' : ''}>{t}</li>)}</ol>
+          <PassosCliente passos={tarefa.passos} feitos={feitos} />
+          {!registrado ? (<>
+            {fala && <div className="sd-fala"><b>{primeiro}:</b> {fala}</div>}
+            <p className="pergunta">O que tu faz com {primeiro}?</p>
+            {escolha}
+            {certa && <div className="sd-acoes" ref={proximo}><button className="sd-bt" onClick={() => { setRegistrado(true); som.clique(); }}>Registrar no CRM</button></div>}
+          </>) : (<>
+            <ul className="sd-hist"><li><b>Agora</b>{tarefa.feito}</li><li><b>Combinado</b>{esc !== null ? ops[esc].t : ''}</li></ul>
+            <div className="sd-acoes" ref={proximo}><button className="sd-bt" onClick={aoConcluir}>Concluir o atendimento</button></div>
+          </>)}
+        </div>
+      )}
     </section>
   );
 }
@@ -86,9 +121,37 @@ export function RoletaPainel({ bolso, aoGirar }: { bolso: Bolso; aoGirar: (apost
     <p className="leve">A roleta só mexe com moeda. Ponto, prêmio e o teu lugar no rodízio de leads ninguém tira.</p></>);
 }
 
-export function Missoes({ bolso }: { bolso: Bolso }) {
+export function Missoes({ bolso, claro }: { bolso: Bolso; /** no papel claro (a ajuda), em vez da chapa escura */ claro?: boolean }) {
   const ms = missoesDoDia(bolso.ultimoDia || '2027-01-01', bolso.estilo);
-  return <ul className="sd-missoes">{ms.map((m) => { const n = Math.min(m.alvo, bolso.hoje[m.feito] || 0); const ok = bolso.pagas.includes(m.id); return <li key={m.id} className={ok ? 'ok' : ''}><i aria-hidden="true" /><span>{m.texto}</span><b>{ok ? `+${m.premio}` : m.alvo > 1 ? `${n}/${m.alvo}` : ''}</b></li>; })}<li className={bolso.bau ? 'ok bau' : 'bau'}><i aria-hidden="true" /><span>{bolso.bau ? 'Baú aberto' : 'As três abrem o baú'}</span><b>+{PREMIO_BAU}</b></li></ul>;
+  return <ul className={`sd-missoes${claro ? ' claro' : ''}`}>{ms.map((m) => { const n = Math.min(m.alvo, bolso.hoje[m.feito] || 0); const ok = bolso.pagas.includes(m.id); return <li key={m.id} className={ok ? 'ok' : ''}><i aria-hidden="true" /><span>{m.texto}</span><b>{ok ? `+${m.premio}` : m.alvo > 1 ? `${n}/${m.alvo}` : ''}</b></li>; })}<li className={bolso.bau ? 'ok bau' : 'bau'}><i aria-hidden="true" /><span>{bolso.bau ? 'Baú aberto' : 'As três abrem o baú'}</span><b>+{PREMIO_BAU}</b></li></ul>;
+}
+
+/** Como jogar: as missões de hoje, o que a pessoa faz na cidade e as teclas. Abre no "?" e em qualquer tamanho de tela. */
+export function ComoJogar({ bolso, toque, aoFechar, aoRever }: { bolso: Bolso; toque: boolean; aoFechar: () => void; aoRever: () => void }) {
+  const teclas: [string[], string][] = toque
+    ? [[['Alavanca'], 'Anda (no canto de baixo)'], [['Botão amarelo'], 'Usa o que tá perto: senta, atende, fala, abre a sala'], [['Mapa'], 'Toca num lugar e tu já tá lá']]
+    : [[['↑', '↓', '←', '→'], 'Anda (ou W A S D, ou clica no chão)'], [['E'], 'Usa o que tá perto: senta, atende, fala, abre a sala'], [['Shift'], 'Patinete'], [['M'], 'Mapa: toca num lugar e tu já tá lá'], [['T'], 'Celular e conversa'], [['1', '2', '3'], 'Acena, pula, dança'], [['Esc'], 'Fecha a janela aberta']];
+  return (
+    <div className="sd-ajuda" onClick={(e) => { if (e.target === e.currentTarget) aoFechar(); }}>
+      <section className="sd-papel" role="dialog" aria-modal="true" aria-label="Como jogar">
+        <header><h2>Como jogar</h2><button className="sd-fecha" aria-label="Fechar" autoFocus onClick={aoFechar}>✕</button></header>
+        <div className="dentro">
+          <div>
+            <h3>O que tu faz aqui</h3>
+            <ol className="sd-loop">
+              <li><span><b>Os clientes da praça são os teus leads</b> que precisam de alguma coisa hoje. O sinal em cima da cabeça diz o quê.</span></li>
+              <li><span><b>Chega perto e atende.</b> O cartão diz o que fazer e abre a ficha no CRM.</span></li>
+              <li><span><b>Resolveu no CRM, o cliente te cumprimenta,</b> entra na tua carteira e paga moedas.</span></li>
+              <li><span><b>Moeda compra roupa e enfeite no Quiosque.</b> No outro lado da loja tem o lead extra, que abre depois de 10 contatos no dia.</span></li>
+            </ol>
+          </div>
+          <div><h3>Hoje</h3><Missoes bolso={bolso} claro /></div>
+          <div className="largo"><h3>{toque ? 'No celular' : 'Teclas'}</h3><dl className="sd-teclas">{teclas.map(([ks, o]) => <React.Fragment key={o}><dt>{ks.map((k) => <kbd key={k}>{k}</kbd>)}</dt><dd>{o}</dd></React.Fragment>)}</dl></div>
+          <div className="largo rodape"><button className="sd-bt sec peq" onClick={aoRever}>Ver os primeiros passos de novo</button></div>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 /** Cozinha, academia, coworking, reunião e churrasco: quem tá aqui e o que cabe aqui */

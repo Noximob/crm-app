@@ -53,6 +53,10 @@ A cidade em 3D onde cada aba do CRM é um lugar. Página `/dashboard/sede`, moto
 - **A loja tem dois lados:** Visual (roupas, chapéu, patinete, rastro, petisco da Nega) e Leads (o diamante é o lead extra, com a mesma regra de sempre). As roupas (`ROUPAS` em `sede/salas.ts`) são desenhadas no próprio boneco, sem desenho a mais.
 - **O terreno da Nox** (`sede/terreno.ts`, medidas em `salas.ts`): 32 m de frente por 54 de fundo, imobiliária na frente, gramadão com a casinha da Nega, muro cinza com portão automático, três casas e a kitnet no fundo. O que fica na frente da câmera abaixa quando a pessoa passa atrás.
 - **Os prédios da casa** na demonstração aparecem só com o nome (Ayra, Feel Beach and Park, Lavitta e Breeze). Número de venda e o ponto no mapa ficam no banco, pelos Ajustes da Sede.
+- **Os clientes da praça são os leads** que precisam de algo hoje. O cartão do atendimento diz o que fazer (`TAREFA` em `sede/rua.ts`) e o botão abre a ficha do cliente no CRM, numa janela por cima da cidade. Resolveu lá, o cliente cumprimenta na praça e paga moeda. Fechou a janela sem resolver, o jogo avisa o que falta. Na demonstração, a ficha é de mentira (escolhe o que fazer, registra e conclui). O chip "na praça" conta quem espera e leva ao mais urgente.
+- **Primeiros passos:** na primeira vez, o objetivo ensina fazendo (andar, falar com a Janete, atender, resolver no CRM, sentar). Fica no navegador (`sede_inicio`), dá pra pular e rever no "?", que também mostra as missões e as teclas em qualquer tamanho de tela.
+- **Sentar e deitar:** toda cadeira, banco, sofá e rede é lugar (`sentavel` em `sede/obra.ts`). Chega perto e aperta E, ou clica na cadeira. Andar levanta. O "E" aparece em cima do boneco dizendo o que dá pra fazer ali.
+- **O andar:** 4,4 m/s a pé e 10 de patinete, com arrancada e freada macias. A perna acompanha a velocidade (`ciclo` em `sede/boneco.ts`), então o pé não escorrega. Mudou a velocidade, o passo se ajusta sozinho.
 - **Testes:** `rua`, `gerente`, `equilibrio` e `sede`, em `src/lib/__tests__/`. O `equilibrio` falha se o jogo passar a pagar mais pra quem passeia do que pra quem liga.
 
 ## Antes de publicar

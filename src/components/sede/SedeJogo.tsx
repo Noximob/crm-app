@@ -14,14 +14,14 @@ import { ENERGIA_LEAD, ENERGIA_MAX, ESTILOS, SORTE_NEGA, abrirDia, bolsoValido, 
 import { proximosPassos, saudacao, type Dia } from '@/lib/sede/gerente';
 import { INTERVALO, frase, type Gatilho } from '@/lib/sede/humor';
 import { REGIAO_EXEMPLO, type Regiao } from '@/lib/sede/regiao';
-import { clientesNaRua, ehVip, fichaDe, type Pendencia, type Solto } from '@/lib/sede/rua';
+import { TAREFA, clientesNaRua, comoChamar, ehVip, fichaDe, type Pendencia, type Solto } from '@/lib/sede/rua';
 import { ABAS_ADMIN, COR_TOM, JANETE, SALAS, VISUAL_PADRAO, climaDe, salaDe, visualDe, type AlvoId, type PontoId, type SalaId, type Visual } from '@/lib/sede/salas';
 import { ligarSom, musica, prepararSom, som } from '@/lib/sede/som';
 import type { Colega, Hora, Mundo } from '@/lib/sede/mundo';
 import { CSS_SEDE } from './estilo';
 import { lembrarNoNavegador, querAbrirDireto } from '@/lib/sede/padrao';
 import { Celular, canalDm, canalSala, type Msg } from './Celular';
-import { Carteira, CartaoGente, Encontro, Lojinha, Missoes, Moeda, RoletaPainel, Social } from './Lazer';
+import { Carteira, CartaoGente, ComoJogar, Encontro, Lojinha, Missoes, Moeda, RoletaPainel, Social } from './Lazer';
 import { MapaInteiro, MiniMapa } from './Mapa';
 import { Alavanca, Aparencia, Barra, IC, Ic, Rosto, RostoJanete } from './Pecas';
 import { ATRASOS, CHAT_INICIAL, LEADS_NOVOS, NA_RUA, PAPOS, PASSEIO, RESPOSTAS, TREINO, type Contato, type NaRua } from './roteiro';
@@ -70,6 +70,8 @@ interface Props {
   aoSair?: () => void;
 }
 const PTS = Object.fromEntries(JOGADAS.map((j) => [j.id, j.pontos])) as Record<string, number>;
+/** Os primeiros passos: na primeira vez, a Janete ensina fazendo. Cada um é marcado quando a pessoa faz de verdade. */
+const PASSOS = ['andar', 'janete', 'cliente', 'crm', 'sentar'] as const; type Passo = typeof PASSOS[number];
 const horaDoDia = (): Hora => { const h = new Date().getHours(); return h >= 6 && h < 16 ? 'dia' : h >= 16 && h < 19 ? 'tarde' : 'noite'; };
 const guarda = { ler: (k: string) => { try { return localStorage.getItem(`sede_${k}`); } catch { return null; } }, por: (k: string, v: string) => { try { localStorage.setItem(`sede_${k}`, v); } catch { /* sem espaço: segue */ } } };
 
@@ -88,6 +90,11 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const [colegas, setColegas] = useState<Colega[]>(dados.colegas); const [msgsDemo, setMsgsDemo] = useState<Msg[]>(() => (demo ? CHAT_INICIAL.map((m, i) => ({ ...m, id: `i${i}`, em: i })) : [])); const [mudoDemo, setMudoDemo] = useState(false); const [falando, setFalando] = useState<string | null>(null);
   const [passeio, setPasseio] = useState<number | null>(null); const [chegou, setChegou] = useState(false); const [depo, setDepo] = useState<string | null>(null); const [humor, setHumor] = useState(true); const [retro, setRetro] = useState(false);
   const nFeed = useRef(0); const temporiza = useRef<ReturnType<typeof setTimeout>[]>([]); const depois = useCallback((ms: number, f: () => void) => { temporiza.current.push(setTimeout(f, ms)); }, []); useEffect(() => () => temporiza.current.forEach(clearTimeout), []);
+  /** primeiros passos feitos (null = acabou ou pulou) e quem marca cada um */
+  const [inicio, setInicio] = useState<Passo[] | null>(null); const inicioAgora = useRef<Passo[] | null>(null); const cumprir = useRef<(p: Passo) => void>(() => undefined);
+  /** a praça de agora (pra conferir depois de fechar o CRM), o último cliente atendido e de quem é a ficha aberta */
+  const naRuaAgora = useRef<Solto[]>([]); const ultimoCli = useRef<string | null>(null); const voltaDe = useRef<Solto | null>(null);
+  const [ajuda, setAjuda] = useState(false); const [assentoGuia, setAssentoGuia] = useState<number | null>(null); const partida = useRef<{ x: number; z: number } | null>(null);
   const avisar = useCallback((t: string, q = false) => { const id = ++nFeed.current; setFeed((f) => [...f.slice(-2), { id, t, q }]); depois(5200, () => setFeed((f) => f.filter((x) => x.id !== id))); }, [depois]);
 
   // ── o bolso: moeda, carteira, missões. Nada disto mexe em ponto. ──
@@ -99,7 +106,9 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const conquistar = useCallback((k: string) => setE((s) => (s.itens.includes(k) ? s : { ...s, itens: [...s.itens, k] })), []); const itensVistos = useRef(0);
   useEffect(() => { if (e.itens.length > itensVistos.current) avisar('Objeto novo na tua sala'); itensVistos.current = e.itens.length; }, [e.itens, avisar]);
   useEffect(() => { if (!pronto) return; const c = visita ? colegas.find((x) => x.id === visita) : null; mundo.current?.salaDeQuem(c ? c.nome : nome || 'Você', c ? ['planta', 'foguete', 'predinho', 'caneca', 'chave'].filter((_, i) => (c.nome.charCodeAt(0) + i) % 2 === 0) : e.itens); }, [pronto, visita, colegas, nome, e.itens]);
-  const muda = useCallback((p: Partial<EstadoDemo>) => setE((s) => ({ ...s, ...p })), []); const aposDaRoleta = useRef<Gatilho | null>(null); const fechar = useCallback(() => { setPainel((p) => { if (p === 'roleta' && aposDaRoleta.current) { contar.current(aposDaRoleta.current, 600); aposDaRoleta.current = null; } else if (p && (['academia', 'cozinha', 'coworking', 'reuniao', 'churrasco'] as string[]).includes(p)) contar.current(p as Gatilho, 1500); if (p && !p.includes(':') && p !== 'janete') { const s = salaDe(p as SalaId); if (s.social && !s.id.startsWith('churrasco')) mundo.current?.ficar(s.id); } return null; }); setAba(null); }, []);
+  const muda = useCallback((p: Partial<EstadoDemo>) => setE((s) => ({ ...s, ...p })), []); const aposDaRoleta = useRef<Gatilho | null>(null); const fechar = useCallback(() => { setPainel((p) => { if (p === 'roleta' && aposDaRoleta.current) { contar.current(aposDaRoleta.current, 600); aposDaRoleta.current = null; } else if (p && (['academia', 'cozinha', 'coworking', 'reuniao', 'churrasco'] as string[]).includes(p)) contar.current(p as Gatilho, 1500); if (p && !p.includes(':') && p !== 'janete') { const s = salaDe(p as SalaId); if (s.social && !s.id.startsWith('churrasco')) mundo.current?.ficar(s.id); } return null; }); setAba(null);
+    const v = voltaDe.current; if (v) { voltaDe.current = null; const t = TAREFA[v.perfil]; temporiza.current.push(setTimeout(() => { if (naRuaAgora.current.some((c) => c.id === v.id)) { const id = ++nFeed.current; setFeed((f) => [...f.slice(-2), { id, t: `${comoChamar(v.nome)} ainda tá esperando. Falta: ${t.passos[t.passos.length - 1].toLowerCase()}`, q: true }]); temporiza.current.push(setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 6500)); } }, 2600)); }
+  }, []);
   const eAgora = useRef(e); eAgora.current = e;
   /** Depoimento pra câmera: espera a hora boa (nada aberto, ninguém andando no passeio) e respeita o intervalo */
   const contar = useRef<(g: Gatilho, ms?: number, ja?: boolean) => void>(() => undefined); const ultimoDepo = useRef(-1e9); const ocupada = useRef(false);
@@ -119,8 +128,8 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   // ── quem está na rua ──
   const pegos = e.resolvidos; const abertos = useRef(new Set<string>());
   const naRua: Solto[] = useMemo(() => (demo ? [...NA_RUA, ...extras].filter((c) => !pegos.includes(c.id)).map((c) => ({ id: c.id, perfil: c.perfil, nome: c.nome, nota: c.nota, x: c.x, z: c.z, vip: c.vip ?? ehVip(c.id), visual: c.visual })) : clientesNaRua(dados.pendencias || [], Date.now())), [demo, extras, pegos, dados.pendencias]);
-  const errou = useRef(false);
-  const ganhou = useCallback((b: Solto, perfeito: boolean) => { const antes = bolsoAgora.current.moedas; poeBolso(guardarCliente(bolsoAgora.current, b.perfil, b.vip, fichaDe(b.perfil).moedas + (perfeito ? 5 : 0))); const veio = bolsoAgora.current.moedas - antes; mundo.current?.aviso(veio ? `+${veio} moedas` : 'Na carteira', 'info'); som.lead(); fiz('cliente'); }, [poeBolso, fiz]);
+  naRuaAgora.current = naRua; const errou = useRef(false);
+  const ganhou = useCallback((b: Solto, perfeito: boolean) => { cumprir.current('crm'); avisar(`${TAREFA[b.perfil].feito}: ${b.nome}`, true); const antes = bolsoAgora.current.moedas; poeBolso(guardarCliente(bolsoAgora.current, b.perfil, b.vip, fichaDe(b.perfil).moedas + (perfeito ? 5 : 0))); const veio = bolsoAgora.current.moedas - antes; mundo.current?.aviso(veio ? `+${veio} moedas` : 'Na carteira', 'info'); som.lead(); fiz('cliente'); }, [poeBolso, fiz, avisar]);
   const vistos = useRef<Solto[]>([]);
   useEffect(() => {
     if (!pronto) return; const ids = new Set(naRua.map((b) => b.id));
@@ -137,7 +146,10 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
 
   // ── o mundo avisa, a tela responde ──
   const aoUsar = useRef<(p: AlvoId) => void>(() => undefined); const aoChegar = useRef<(p: AlvoId | null) => void>(() => undefined); const aoLead = useRef<(x: number, z: number) => void>(() => undefined); const aoMoeda = useRef<(i: number) => void>(() => undefined); const aoSala = useRef<(s: SalaId | null) => void>(() => undefined); const presenca = useRef(aoPresenca); presenca.current = aoPresenca; const seguidas = useRef({ n: 0, t: 0 });
-  aoUsar.current = (p) => { som.clique(); setMapa(false); setPainel(p); if (p === 'janete') { setFalou(true); return; } if (p.startsWith('cliente:')) return; if (p.startsWith('gente:')) return; const s = salaDe(p as SalaId); if (s.id !== 'mesa') setVisita(null); if (!visitadas.has(p)) { setVisitadas((v) => new Set(v).add(p)); fiz('sala'); } setAba(s.rota || null); presenca.current?.({ sala: s.id, ocupado: true }); };
+  aoUsar.current = (p) => {
+    // sentar e carinho na Nega não abrem janela nenhuma
+    if (p.startsWith('assento:')) { mundo.current?.sentar(Number(p.slice(8))); return; } if (p === 'cao:nega') { mundo.current?.agradar(); return; }
+    som.clique(); setMapa(false); setPainel(p); if (p === 'janete') { setFalou(true); cumprir.current('janete'); return; } if (p.startsWith('cliente:')) { ultimoCli.current = p.slice(8); cumprir.current('cliente'); return; } if (p.startsWith('gente:')) return; const s = salaDe(p as SalaId); if (s.id !== 'mesa') setVisita(null); if (!visitadas.has(p)) { setVisitadas((v) => new Set(v).add(p)); fiz('sala'); } setAba(s.rota || null); presenca.current?.({ sala: s.id, ocupado: true }); };
   aoChegar.current = setPerto;
   aoSala.current = (s) => { setSalaAqui(s); if (s) setSalaFixa(s); presenca.current?.({ sala: s || 'recepcao' }); };
   aoMoeda.current = (i) => { const a = seguidas.current; const agora = performance.now(); a.n = agora - a.t < 1300 ? a.n + 1 : 0; a.t = agora; som.moeda(a.n); poeBolso({ ...bolsoAgora.current, chao: [...bolsoAgora.current.chao, i] }); fiz('moeda'); };
@@ -154,7 +166,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
       if (!vivo || !caixa.current) return;
       try {
         m = new M(caixa.current, { nome: nome || 'Você', visual, pode: dados.pode, nivel: Number.isInteger(nv) ? nv : undefined, aoNivel: (n) => guarda.por('nivel', String(n)), leve: tocavel || (navigator.hardwareConcurrency || 8) <= 2, qualidadeFixa: process.env.NODE_ENV !== 'production' && navigator.webdriver, semMovimento: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          aoChegarPerto: (p) => aoChegar.current(p), aoUsar: (p) => aoUsar.current(p), aoSala: (s) => aoSala.current(s), aoMoeda: (i) => aoMoeda.current(i), aoAndar: (x, z) => presenca.current?.({ x, z, ocupado: false }),
+          aoChegarPerto: (p) => aoChegar.current(p), aoUsar: (p) => aoUsar.current(p), aoSala: (s) => aoSala.current(s), aoMoeda: (i) => aoMoeda.current(i), aoAndar: (x, z) => { presenca.current?.({ x, z, ocupado: false }); const p = partida.current; if (p && Math.hypot(x - p.x, z - p.z) > 3) cumprir.current('andar'); }, aoSentar: (a) => { if (a) cumprir.current('sentar'); },
           podeLead: () => !travaAgora.current || energiaAgora.current >= ENERGIA_LEAD, aoNegarLead: () => { som.erro(); avisar(`Falta energia. Faz ${ENERGIA_LEAD - energiaAgora.current} ${ENERGIA_LEAD - energiaAgora.current === 1 ? 'contato' : 'contatos'} e volta aqui`, true); }, aoPegarLead: (x, z) => aoLead.current(x, z),
           aoGol: () => { som.gol(); avisar('Goool!', true); fiz('gol'); }, aoAgradar: () => { som.cao(); fiz('carinho'); },
           podeSorteNega: () => sorteDaNega(bolsoAgora.current) !== null, aoSorteNega: () => { const b = sorteDaNega(bolsoAgora.current); if (!b) return; poeBolso(b); som.cao(); avisar(`A Nega te deu sorte: +${SORTE_NEGA.moedas} moedas`, true); } });
@@ -168,7 +180,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const estadoPainel = painel; const cobre = !!painel || mapa || carteira || depo !== null; ocupada.current = cobre || passeio !== null || !dentro || foco !== null || salaAqui === 'ligacao';
+  const estadoPainel = painel; const cobre = !!painel || mapa || carteira || ajuda || depo !== null; ocupada.current = cobre || passeio !== null || !dentro || foco !== null || salaAqui === 'ligacao';
   useEffect(() => { if (!demo) setColegas(dados.colegas); }, [demo, dados.colegas]);
   useEffect(() => { if (pronto) mundo.current?.colegas(colegas); }, [pronto, colegas]);
   const andares = useRef(-1); useEffect(() => { if (!pronto) return; const n = dados.vendas; if (!demo && andares.current >= 0 && n > andares.current && dentro) { mundo.current?.subirAndar(!cobre); som.venda(); avisar('Venda na casa! O prédio subiu um andar', true); } else mundo.current?.definirAndares(n); andares.current = n; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pronto, dados.vendas]);
@@ -188,9 +200,34 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const dia: Dia = useMemo(() => (demo ? { leadEsperando: praca, atrasadas: atrasosPend, marquei: e.marquei, treinei: e.treino >= TREINO.length, comigo: e.cliente && e.vai ? { nome: e.cliente.nome, vai: e.vai } : undefined } : { ...dados.dia, leadEsperando: praca || dados.dia.leadEsperando }), [demo, praca, atrasosPend, e.marquei, e.treino, e.cliente, e.vai, dados.dia]);
   const passos = useMemo(() => proximosPassos(dia).filter((p) => dados.pode.includes(p.sala)), [dia, dados.pode]);
   const primeiro = passos[0]; const atrasadoNaRua = primeiro?.id === 'atraso' ? naRua.find((c) => c.perfil === 'atrasado') : undefined;
-  const alvo: AlvoId | null = !dentro || mapa ? null : !falou ? 'janete' : atrasadoNaRua ? `cliente:${atrasadoNaRua.id}` : primeiro?.sala || null; const objetivo = !falou ? 'Fala com a Janete no balcão' : praca ? (energia >= ENERGIA_LEAD ? 'Lead novo na praça! Corre lá' : `Tem lead na praça. Faz ${ENERGIA_LEAD - energia} contato pra ter energia`) : atrasadoNaRua ? `Acha ${atrasadoNaRua.nome} na rua e atende` : primeiro?.texto || 'Tudo em dia';
+  // ── primeiros passos ──
+  useEffect(() => { const v = guarda.ler('inicio'); if (v === 'fim') return; let l: Passo[] = []; try { const q: unknown = JSON.parse(v || '[]'); if (Array.isArray(q)) l = q.filter((x): x is Passo => (PASSOS as readonly string[]).includes(x)); } catch { /* começa do zero */ } inicioAgora.current = l; setInicio(l); }, []);
+  cumprir.current = (p) => { const l = inicioAgora.current; if (!l || l.includes(p)) return; const n = [...l, p]; inicioAgora.current = n; setInicio(n);
+    if (n.length < PASSOS.length) { guarda.por('inicio', JSON.stringify(n)); som.ponto(); return; }
+    guarda.por('inicio', 'fim'); depois(900, () => { avisar('Primeiros passos feitos! Agora a cidade é tua', true); som.nivel(); mundo.current?.confete(); }); depois(4500, () => { inicioAgora.current = null; setInicio(null); }); };
+  const pularInicio = () => { guarda.por('inicio', 'fim'); inicioAgora.current = null; setInicio(null); };
+  const passoInicio: Passo | null = inicio && dentro && passeio === null ? PASSOS.find((p) => !inicio.includes(p)) || null : null;
+  // praça vazia (carteira em dia): não tem cliente pra ensinar, esses dois ficam feitos
+  useEffect(() => { if (pronto && dentro && inicio && naRua.length === 0) { cumprir.current('cliente'); cumprir.current('crm'); } }, [pronto, dentro, inicio, naRua.length]);
+  useEffect(() => { if (passoInicio === 'sentar') setAssentoGuia(mundo.current?.assentoProximo() ?? null); }, [passoInicio]);
+  const aperta = toque ? 'toca no botão amarelo' : 'aperta E';
+  const textoInicio: Record<Passo, string> = {
+    andar: toque ? 'Arrasta a alavanca pra andar' : 'Anda com as setas (ou W A S D), ou clica no chão',
+    janete: `Fala com a Janete no balcão: chega perto e ${aperta}`,
+    cliente: 'Atende um cliente na praça. O sinal em cima da cabeça diz o que ele precisa',
+    crm: 'Abre a ficha no CRM e resolve. O cliente te cumprimenta e paga moedas',
+    sentar: `Senta num banco ou cadeira: chega perto e ${aperta}`,
+  };
+  const clienteGuia = naRua.find((c) => c.id === ultimoCli.current) || naRua[0];
+  const alvoInicio: AlvoId | null = passoInicio === 'janete' ? 'janete' : (passoInicio === 'cliente' || passoInicio === 'crm') && clienteGuia ? `cliente:${clienteGuia.id}` : passoInicio === 'sentar' && assentoGuia !== null ? `assento:${assentoGuia}` : null;
+  const alvoJanete: AlvoId | null = !falou ? 'janete' : atrasadoNaRua ? `cliente:${atrasadoNaRua.id}` : primeiro?.sala || null;
+  const alvo: AlvoId | null = !dentro || mapa ? null : passoInicio ? alvoInicio : alvoJanete; const objetivo = passoInicio ? textoInicio[passoInicio] : !falou ? 'Fala com a Janete no balcão' : praca ? (energia >= ENERGIA_LEAD ? 'Lead novo na praça! Corre lá' : `Tem lead na praça. Faz ${ENERGIA_LEAD - energia} contato pra ter energia`) : atrasadoNaRua ? `Acha ${atrasadoNaRua.nome} na rua e atende` : primeiro?.texto || 'Tudo em dia';
   useEffect(() => { mundo.current?.apontar(alvo); }, [alvo, pronto]);
-  const irAgora = () => { if (praca && falou) { if (energia >= ENERGIA_LEAD) mundo.current?.irAoLead(); else mundo.current?.irPara('ligacao', true); } else if (alvo?.includes(':')) mundo.current?.irAte(alvo, true); else if (alvo) mundo.current?.irPara(alvo as PontoId, true, true); };
+  const irAgora = () => { if (passoInicio === 'sentar' && assentoGuia !== null) { mundo.current?.sentar(assentoGuia); return; } if (praca && falou && !passoInicio) { if (energia >= ENERGIA_LEAD) mundo.current?.irAoLead(); else mundo.current?.irPara('ligacao', true); } else if (alvo?.includes(':')) mundo.current?.irAte(alvo, true); else if (alvo) mundo.current?.irPara(alvo as PontoId, true, true); };
+
+  // ── a praça ──
+  const pracaAntes = useRef(-1); useEffect(() => { if (!pronto || !dentro) return; const n = naRua.length; if (pracaAntes.current > 0 && n === 0) { avisar('Praça limpa! Ninguém mais esperando por ti', true); som.venda(); mundo.current?.confete(undefined, 70); mundo.current?.fogosAqui(); } pracaAntes.current = n; }, [naRua.length, pronto, dentro, avisar]);
+  const irProximo = () => { const c = naRua[0]; if (!c) return; som.clique(); mundo.current?.irAte(`cliente:${c.id}`, true); };
 
   // ── conversa ──
   const msgs = chat?.msgs || msgsDemo; const vistasMsg = useRef(new Set<string>()); const eu = dados.eu;
@@ -223,9 +260,9 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   }, [demo, dentro, avisar]);
 
   useEffect(() => {
-    const f = (ev: KeyboardEvent) => { const digita = /^(INPUT|TEXTAREA)$/.test((ev.target as HTMLElement)?.tagName || ''); if (ev.key === 'Escape') { if (depo !== null) setDepo(null); else if (passeio !== null) setPasseio(null); else if (painel) fechar(); else if (mapa) setMapa(false); else if (carteira) setCarteira(false); else setCelular(false); } if (digita || !dentro || painel) return; const k = ev.key.toLowerCase(); if (passeio !== null) { if (k.startsWith('arrow') || ['w', 'a', 's', 'd'].includes(k)) setPasseio(null); return; } if (k === 'm') setMapa((v) => !v); if (k === 't') { ev.preventDefault(); setCelular((v) => (v ? false : 'papo')); } };
+    const f = (ev: KeyboardEvent) => { const digita = /^(INPUT|TEXTAREA)$/.test((ev.target as HTMLElement)?.tagName || ''); if (ev.key === 'Escape') { if (depo !== null) setDepo(null); else if (passeio !== null) setPasseio(null); else if (painel) fechar(); else if (mapa) setMapa(false); else if (carteira) setCarteira(false); else if (ajuda) setAjuda(false); else setCelular(false); } if (digita || !dentro || painel) return; const k = ev.key.toLowerCase(); if (passeio !== null) { if (k.startsWith('arrow') || ['w', 'a', 's', 'd'].includes(k)) setPasseio(null); return; } if (k === 'm') setMapa((v) => !v); if (ev.key === '?') setAjuda((v) => !v); if (k === 't') { ev.preventDefault(); setCelular((v) => (v ? false : 'papo')); } };
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f);
-  }, [dentro, painel, mapa, carteira, fechar, passeio, depo]);
+  }, [dentro, painel, mapa, carteira, fechar, passeio, depo, ajuda]);
 
   // ── placar ──
   const pontos = dados.pontos + ganho.pontos; const temporada = dados.pontosTemporada + ganho.pontos; const vendas = dados.vendas + ganho.vendas; const marcadas = dados.marcadas + ganho.marcadas; const nivel = nivelDe(temporada);
@@ -245,12 +282,12 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const usarProduto = (p: Produto, usar: boolean) => { if (p.tipo === 'pet') poeBolso({ ...bolsoAgora.current, usando: { ...bolsoAgora.current.usando, pet: usar } }); else { const v: Visual = { ...visual }; if (p.tipo === 'roupa') { if (usar) v.roupa = p.valor as Visual['roupa']; else delete v.roupa; } if (p.tipo === 'cabeca') v.extra = usar ? (p.valor as Visual['extra']) : 'nenhum'; if (p.tipo === 'rastro') { if (usar) v.rastro = p.valor; else delete v.rastro; } if (p.tipo === 'patinete') { if (usar) v.patinete = p.valor; else delete v.patinete; } setVisual(v); aoEscolherVisual?.(v); } };
   const comprarProduto = (p: Produto) => { if (p.tipo === 'lead') { const r = comprarLead(bolsoAgora.current, contatosHoje, leadsHoje); if ('motivo' in r) { som.erro(); avisar(r.motivo, true); return; } poeBolso(r.bolso); som.lead(); fechar(); if (demo) { mundo.current?.soltarLead(); setPraca(true); avisar('Lead extra na praça. É teu, corre lá', true); } else avisar('Energia pra mais um lead. Pega o próximo na praça', true); return; } const b = comprar(bolsoAgora.current, p.id); if (!b) return; poeBolso(b); som.lead(); avisar(`${p.nome} é teu`, true); usarProduto(p, true); };
 
-  const entrar = (comPasseio = false) => { if (comPasseio) { setFalou(true); setPasseio(0); } prepararSom(); som.ponto(); setDentro(true); mundo.current?.naEntrada(false); if (recado) mundo.current?.recado(recado); aoEscolherVisual?.(visual); (document.activeElement as HTMLElement)?.blur(); depois(700, () => { const m = mundo.current; if (m) setFotos(m.retratos()); }); };
+  const entrar = (comPasseio = false) => { if (comPasseio) { setFalou(true); setPasseio(0); } prepararSom(); som.ponto(); setDentro(true); mundo.current?.naEntrada(false); { const p = mundo.current?.posicao(); partida.current = p ? { x: p.x, z: p.z } : null; } if (recado) mundo.current?.recado(recado); aoEscolherVisual?.(visual); (document.activeElement as HTMLElement)?.blur(); depois(700, () => { const m = mundo.current; if (m) setFotos(m.retratos()); }); };
   const escolherEstilo = (id: Estilo) => poeBolso({ ...bolsoAgora.current, estilo: id });
   const clienteId = painel?.startsWith('cliente:') ? painel.slice(8) : null; const cli = clienteId ? naRua.find((c) => c.id === clienteId) : null; const cliDemo = clienteId ? [...NA_RUA, ...extras].find((c) => c.id === clienteId) : null; const gente = painel?.startsWith('gente:') ? colegas.find((c) => c.id === painel.slice(6)) : null;
   const sala = painel && !painel.includes(':') && painel !== 'janete' ? salaDe(painel as SalaId) : null; const cor = sala?.cor || (painel === 'janete' ? JANETE.cor : '#ffd04a');
   const pertoCli = perto?.startsWith('cliente:') ? naRua.find((c) => c.id === perto.slice(8)) : null; const pertoGente = perto?.startsWith('gente:') ? colegas.find((c) => c.id === perto.slice(6)) : null;
-  const usavel = perto && !cobre ? (perto === 'janete' ? 'Falar com a Janete' : pertoCli ? `Atender ${pertoCli.nome}` : pertoGente ? `Falar com ${pertoGente.nome.split(' ')[0]}` : perto.includes(':') ? null : salaDe(perto as SalaId).acao) : null;
+  const usavel = perto && !cobre ? (perto === 'janete' ? 'Falar com a Janete' : perto === 'cao:nega' || perto.startsWith('assento:') ? mundo.current?.verbo(perto) || null : pertoCli ? `Atender ${pertoCli.nome}` : pertoGente ? `Falar com ${pertoGente.nome.split(' ')[0]}` : perto.includes(':') ? null : salaDe(perto as SalaId).acao) : null;
   const titulo = sala ? (sala.id === 'mesa' && visita ? `Sala: ${colegas.find((c) => c.id === visita)?.nome}` : sala.nome) : painel === 'janete' ? 'Janete' : gente?.nome || ''; const legenda = sala ? (sala.rota && !(sala.id === 'mesa' && visita) ? `No CRM: ${sala.aba}` : sala.rende || 'Só existe na Sede') : painel === 'janete' ? 'Gerente da Sede' : 'Colega';
   const janela = !demo && !!sala?.rota && !!aba && !(sala.id === 'mesa' && visita); const social = sala?.social || sala?.id === 'quiosque' || sala?.id === 'roleta';
 
@@ -260,7 +297,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
 
   const abasGerencia = painel === 'gerencia' ? [['Início da gestão', '/dashboard/admin'], ...ABAS_ADMIN.flatMap((g) => g.itens)] : painel === 'war' ? [['Em andamento', '/dashboard/crm/andamento'], ['Todos os clientes', '/dashboard/crm']] : null;
   return (
-    <div className={`sd${celular ? ' com-cel' : ''}`} style={{ ['--cor' as string]: cor }}>
+    <div className={`sd${celular ? ' com-cel' : ''}${toque ? ' toque' : ''}`} style={{ ['--cor' as string]: cor }}>
       <style>{CSS_SEDE}</style>
       <div className="sd-mundo" ref={caixa} />
 
@@ -291,9 +328,11 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
               <span><span className="n">{nome || 'Você'} <span>{nivel.titulo}</span></span><span className={`sd-pts${pula ? ' pula' : ''}`}><span className="d">{pontos}</span><small>{posicao ? `${posicao}º na semana` : 'na semana'}</small></span><Barra v={nivel.parte} max={1} /></span>
             </button>
             <div className="sd-recursos sd-chapa"><span className="energia" title="Energia: contato enche, lead gasta" role="img" aria-label={`Energia ${energia} de ${ENERGIA_MAX}`}>{Array.from({ length: ENERGIA_MAX }, (_, i) => <i key={i} className={i < energia ? 'on' : ''} />)}</span><Moeda n={bolso.moedas} />{bolso.sequencia > 1 && <span className="seq" title="Dias seguidos">{bolso.sequencia} dias</span>}</div>
+            {passeio === null && (naRua.length ? <button className="sd-praca sd-chapa" onClick={irProximo} title="Vai até o cliente mais urgente" aria-label={`${naRua.length} ${naRua.length === 1 ? 'cliente' : 'clientes'} na praça. Ir pro próximo`}><span className="caras" aria-hidden="true">{naRua.slice(0, 4).map((c) => <i key={c.id} style={{ background: fichaDe(c.perfil).cor }} />)}</span><span><b>{naRua.length}</b> na praça</span><em>Próximo</em></button> : <span className="sd-praca limpa sd-chapa">Praça limpa</span>)}
           </div>
-          {passeio === null && <div className="sd-obj sd-chapa" role="status"><RostoJanete t={44} /><p><small>Janete</small>{objetivo}</p>{(alvo || praca) && <button className="sd-bt peq" onClick={irAgora}>Me leva</button>}</div>}
+          {passeio === null && !cobre && <div className={`sd-obj sd-chapa${passoInicio ? ' guia' : ''}`} role="status"><RostoJanete t={44} /><p><small>{passoInicio && inicio ? <>Primeiros passos · {inicio.length + 1} de {PASSOS.length}<button type="button" className="pula" onClick={pularInicio}>pular</button></> : 'Janete'}</small>{objetivo}</p>{(alvo || (praca && !passoInicio)) && <button className="sd-bt peq" onClick={irAgora}>{passoInicio === 'sentar' ? 'Sentar' : 'Me leva'}</button>}</div>}
           <div className="sd-ferr">
+            <button className="sd-ic" aria-label="Como jogar e missões de hoje" title="Como jogar (?)" onClick={() => setAjuda(true)}>?</button>
             <button className="sd-ic sd-ic-mapa" aria-label="Mapa" title="Mapa (M): toca num lugar e vai na hora" onClick={() => setMapa(true)}><Ic d={IC.mapa} /><span>Mapa</span></button>
             <button className="sd-ic" aria-label="Carteira de clientes" title="Carteira de clientes" onClick={() => setCarteira(true)}><Ic d={IC.carteira} /></button>
             <button className="sd-ic" aria-label={`Celular${naoLidas ? `, ${naoLidas} mensagens novas` : ''}`} title="Celular (T)" aria-pressed={!!celular} onClick={() => { setCelular(celular ? false : 'papo'); setLidas(msgs.length); }}><Ic d={IC.celular} />{naoLidas > 0 && !celular && <b className="bolha">{Math.min(9, naoLidas)}</b>}</button>
@@ -322,10 +361,11 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
       </>)}
 
       {mapa && <MapaInteiro mundo={mundo} pode={dados.pode} colegas={colegas} clientes={naRua} regiao={dados.regiao || REGIAO_EXEMPLO} objetivo={alvo} aoIr={levar} aoPasseio={passear} aoCliente={(id) => { setMapa(false); setTimeout(() => mundo.current?.irAte(`cliente:${id}`, true), 60); }} aoPonto={(x, z) => { setMapa(false); setTimeout(() => mundo.current?.pularPara(x, z), 60); }} aoFechar={() => setMapa(false)} />}
+      {ajuda && <ComoJogar bolso={bolso} toque={toque} aoFechar={() => setAjuda(false)} aoRever={() => { guarda.por('inicio', '[]'); inicioAgora.current = []; setInicio([]); setAjuda(false); }} />}
       {carteira && <Carteira bolso={bolso} fotos={fotos} aoFechar={() => setCarteira(false)} />}
 
-      {cli && <div className="sd-fundo baixo"><Encontro key={cli.id} b={cli} visual={cli.visual} fala={cliDemo?.fala} opcoes={cliDemo?.opcoes.length ? cliDemo.opcoes : undefined} aoErrar={() => { mundo.current?.recuar(cli.id); errou.current = true; }} aoFechar={fechar} aoAtender={demo ? undefined : () => { abertos.current.add(cli.id); setAba(cli.rota || '/dashboard/crm'); setPainel('crm'); }}
-        aoPegar={(perfeito) => { const b = cli; setPainel(null); mundo.current?.cumprimentar(b.id, () => { ganhou(b, perfeito); if (b.perfil !== 'duvida' && b.perfil !== 'venda') contato(); resolver(b.id); if (perfeito) avisar('No ponto! +5 moedas'); if (errou.current) contar.current('mao', 700); errou.current = false; }); }} /></div>}
+      {cli && <div className="sd-fundo baixo"><Encontro key={cli.id} b={cli} visual={cli.visual} fala={cliDemo?.fala} opcoes={cliDemo?.opcoes.length ? cliDemo.opcoes : undefined} aoErrar={() => { mundo.current?.recuar(cli.id); errou.current = true; }} aoFechar={fechar} jaAbriu={!demo && abertos.current.has(cli.id)} aoAtender={demo ? undefined : () => { abertos.current.add(cli.id); voltaDe.current = cli; setAba(cli.rota || '/dashboard/crm'); setPainel(cli.perfil === 'dono' ? 'captacao' : 'crm'); }}
+        aoConcluir={() => { const b = cli; setPainel(null); mundo.current?.cumprimentar(b.id, () => { ganhou(b, false); if (b.perfil !== 'duvida' && b.perfil !== 'venda') contato(); resolver(b.id); if (errou.current) contar.current('mao', 700); errou.current = false; }); }} /></div>}
 
       {painel && !cli && !janela && (sala || gente || painel === 'janete') && (
         <div className="sd-fundo" onClick={(ev) => { if (ev.target === ev.currentTarget) fechar(); }}>

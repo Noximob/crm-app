@@ -154,16 +154,19 @@ export class Boneco {
   acenar(t = 1.6) { this.aceno = Math.max(this.aceno, t); }
   falar(texto: string, t = 3.4) { if (this.balao) { this.balao.textContent = texto; this.balao.classList.add('on'); this.balaoT = t; } }
 
-  animar(e: Estado, dt: number, sem = false) {
+  /** Quanto o boneco anda num ciclo inteiro de passos (dois passos): perna × abertura da passada */
+  private ciclo(corre: boolean) { return 4 * 0.886 * this.raiz.scale.y * Math.sin(corre ? 0.78 : 0.6); }
+  /** `vel`: metros por segundo de verdade. Com ela, a perna acompanha o chão e o pé não escorrega. */
+  animar(e: Estado, dt: number, sem = false, vel?: number) {
     const corre = e === 'corre'; const anda = e === 'andando' || corre; const pat = e === 'patinete'; const senta = e === 'senta' || e === 'liga';
-    this.fase += dt * (corre ? 12 : anda ? 9.4 : pat ? 3 : e === 'danca' ? 6.4 : 2.1); const f = this.fase; const s = Math.sin(f); const cs = Math.cos(f);
+    this.fase += anda && vel !== undefined ? (dt * vel * Math.PI * 2) / this.ciclo(corre) : dt * (corre ? 12 : anda ? 9.4 : pat ? 3 : e === 'danca' ? 6.4 : 2.1); const f = this.fase; const s = Math.sin(f); const cs = Math.cos(f);
     this.mistura += ((senta ? 1 : 0) - this.mistura) * Math.min(1, dt * 7); const m = this.mistura; this.pat.visible = pat; this.fone.visible = e === 'liga' && this.trabalha;
     if (e === 'peso' && !this.peso) { const g = new THREE.Group(); const b = this.p(cil(0.018, 0.018, 1.1, this.obra.leve), '#c9ced8', 0, 0, 0, g); b.rotation.z = Math.PI / 2; for (const q of [-0.48, -0.41, 0.41, 0.48]) this.p(cil(0.15, 0.15, 0.05, this.obra.leve), '#30333d', q, 0, 0, g).rotation.z = Math.PI / 2; this.fundir(g); this.peso = g; this.tronco.add(g); }
     const q = (Math.sin(f * 1.1) + 1) / 2; if (this.peso) { this.peso.visible = e === 'peso'; this.peso.position.set(0, 1.42 + q * 0.5, 0.2 - q * 0.12); }
 
     // [ombro x, ombro y, ombro z, cotovelo] de cada braço; z positivo abre o braço
     let bE = [0.03 + s * 0.02, 0, 0.09, -0.16]; let bD = [0.03 - s * 0.02, 0, 0.09, -0.16]; let pE = [0, 0.02]; let pD = [0, 0.02];
-    if (anda) { const a = corre ? 0.75 : 0.5; bE = [s * a, 0, 0.1, corre ? -1.5 : -0.32 - Math.max(0, -s) * 0.3]; bD = [-s * a, 0, 0.1, corre ? -1.5 : -0.32 - Math.max(0, s) * 0.3]; const h = corre ? 0.78 : 0.52; const j = corre ? 1.35 : 0.85; pE = [-s * h - 0.05, 0.12 + Math.max(0, cs) * j]; pD = [s * h - 0.05, 0.12 + Math.max(0, -cs) * j]; }
+    if (anda) { const a = corre ? 0.75 : 0.56; bE = [s * a, 0, 0.1, corre ? -1.5 : -0.32 - Math.max(0, -s) * 0.3]; bD = [-s * a, 0, 0.1, corre ? -1.5 : -0.32 - Math.max(0, s) * 0.3]; const h = corre ? 0.78 : 0.6; const j = corre ? 1.35 : 0.92; pE = [-s * h - 0.05, 0.12 + Math.max(0, cs) * j]; pD = [s * h - 0.05, 0.12 + Math.max(0, -cs) * j]; }
     if (pat) { bE = [-0.82, 0, 0.02, -0.5]; bD = [-0.82, 0, 0.02, -0.5]; pE = [-0.3, 0.42]; pD = [0.12, 0.2]; }
     if (e === 'senta') { bE = [-0.52 + Math.sin(f * 5) * 0.03, 0.12, 0.06, -1.06]; bD = [-0.52 + Math.cos(f * 5) * 0.03, 0.12, 0.06, -1.06]; }
     if (e === 'liga') { bE = [-0.52 + Math.sin(f * 4) * 0.03, 0.12, 0.06, -1.06]; bD = [-0.62 + Math.sin(f * 1.4) * 0.2, 0, 0.28 + Math.sin(f * 0.9) * 0.14, -1.35 + Math.sin(f * 1.9) * 0.28]; }
