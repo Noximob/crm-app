@@ -51,10 +51,27 @@ export function Carteira({ bolso, fotos, aoFechar }: { bolso: Bolso; fotos: Reco
   );
 }
 
+const GRUPOS: { tipo: Produto['tipo'][]; nome: string }[] = [
+  { tipo: ['roupa'], nome: 'Roupas' }, { tipo: ['cabeca'], nome: 'Cabeça' }, { tipo: ['patinete', 'rastro'], nome: 'Patinete e rastro' }, { tipo: ['pet'], nome: 'A Nega' },
+];
+/** A loja tem dois lados: o Visual (o que tu veste) e os Leads (o diamante, que vira cliente novo). Moeda nunca vira ponto. */
 export function Lojinha({ bolso, visual, contatosHoje, leadsHoje, comLead, aoComprar, aoUsar }: { bolso: Bolso; visual: Visual; contatosHoje: number; leadsHoje: number; comLead: boolean; aoComprar: (p: Produto) => void; aoUsar: (p: Produto, usar: boolean) => void }) {
-  const usando = (p: Produto) => (p.tipo === 'cabeca' ? visual.extra === p.valor : p.tipo === 'rastro' ? visual.rastro === p.valor : p.tipo === 'patinete' ? visual.patinete === p.valor : !!bolso.usando.pet);
-  return (<><div className="sd-saldo"><Moeda n={bolso.moedas} /><span>Moeda compra enfeite{comLead ? ' e lead extra' : ''}. Ponto é outra coisa.</span></div>
-    <ul className="sd-lista">{LOJA.map((p) => { if (p.tipo === 'lead') { if (!comLead) return null; const r = comprarLead(bolso, contatosHoje, leadsHoje); const nao = 'motivo' in r ? r.motivo : ''; return <li key={p.id} className="destaque"><div>{p.nome}<small>{nao || p.texto}</small></div><button className="sd-bt peq" disabled={!!nao} onClick={() => aoComprar(p)}><Moeda n={p.preco} /></button></li>; } const tem = bolso.comprados.includes(p.id); const u = tem && usando(p); return <li key={p.id} className={u ? 'eu' : ''}><div>{p.nome}<small>{p.texto}</small></div>{tem ? <button className={`sd-bt peq${u ? '' : ' sec'}`} aria-pressed={u} onClick={() => aoUsar(p, !u)}>{u ? 'Usando' : 'Usar'}</button> : <button className="sd-bt peq" disabled={bolso.moedas < p.preco} onClick={() => aoComprar(p)}><Moeda n={p.preco} /></button>}</li>; })}</ul></>);
+  const [lado, setLado] = useState<'visual' | 'leads'>('visual');
+  const usando = (p: Produto) => (p.tipo === 'roupa' ? visual.roupa === p.valor : p.tipo === 'cabeca' ? visual.extra === p.valor : p.tipo === 'rastro' ? visual.rastro === p.valor : p.tipo === 'patinete' ? visual.patinete === p.valor : !!bolso.usando.pet);
+  const item = (p: Produto) => { const tem = bolso.comprados.includes(p.id); const u = tem && usando(p); return <li key={p.id} className={u ? 'eu' : ''}><div>{p.nome}<small>{p.texto}</small></div>{tem ? <button className={`sd-bt peq${u ? '' : ' sec'}`} aria-pressed={u} onClick={() => aoUsar(p, !u)}>{u ? 'Usando' : 'Usar'}</button> : <button className="sd-bt peq" disabled={bolso.moedas < p.preco} onClick={() => aoComprar(p)}><Moeda n={p.preco} /></button>}</li>; };
+  const lead = LOJA.find((p) => p.tipo === 'lead')!; const r = comprarLead(bolso, contatosHoje, leadsHoje); const nao = 'motivo' in r ? r.motivo : '';
+  return (<><div className="sd-saldo"><Moeda n={bolso.moedas} /><span>Moeda compra visual e lead. Ponto é outra coisa.</span></div>
+    <div className="sd-lados" role="tablist" aria-label="Lado da loja">
+      <button role="tab" aria-selected={lado === 'visual'} onClick={() => setLado('visual')}><span aria-hidden="true">👕</span> Visual</button>
+      <button role="tab" aria-selected={lado === 'leads'} onClick={() => setLado('leads')}><span aria-hidden="true">💎</span> Leads</button>
+    </div>
+    {lado === 'visual' ? GRUPOS.map((g) => { const itens = LOJA.filter((p) => g.tipo.includes(p.tipo)); return itens.length ? <div key={g.nome} className="sd-grupo"><h4>{g.nome}</h4><ul className="sd-lista">{itens.map(item)}</ul></div> : null; }) : (
+      <div className="sd-grupo">
+        {comLead ? <ul className="sd-lista"><li className="destaque"><div><span aria-hidden="true">💎 </span>{lead.nome}<small>{nao || lead.texto}</small></div><button className="sd-bt peq" disabled={!!nao} onClick={() => aoComprar(lead)}><Moeda n={lead.preco} /></button></li></ul>
+          : <p className="leve">O lead com moeda abre quando o gestor ligar a energia nos Ajustes da Sede.</p>}
+        <p className="leve">O diamante é o teu lead extra: cliente a mais, além do rodízio. O rodízio normal não depende de moeda.</p>
+      </div>
+    )}</>);
 }
 
 export function RoletaPainel({ bolso, aoGirar }: { bolso: Bolso; aoGirar: (aposta: number, fatia: number, fim: (ganho: number) => void) => void }) {

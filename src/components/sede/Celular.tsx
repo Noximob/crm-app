@@ -13,7 +13,7 @@ export const PRONTAS = ['Bora!', 'Marquei!', 'Alguém me ajuda?', 'Parabéns!', 
 interface Props {
   eu: string; msgs: Msg[]; canal: string; mudarCanal: (c: string) => void; enviar: (texto: string) => void;
   colegas: Colega[]; sala: SalaId; aoIr: (s: SalaId) => void; aoAte: (id: string) => void; recado: string; aoRecado: (t: string) => void; aba: 'papo' | 'gente' | 'ajustes'; mudarAba: (a: 'papo' | 'gente' | 'ajustes') => void; aoFechar: () => void;
-  ajustes: { leve: boolean; aoLeve: () => void; hora: Hora; aoHora: (h: Hora) => void; musica: boolean; aoMusica: () => void; humor: boolean; aoHumor: () => void; retro: boolean; aoRetro: () => void; aoPasseio: () => void; invisivel?: boolean; aoInvisivel?: (v: boolean) => void };
+  ajustes: { leve: boolean; aoLeve: () => void; hora: Hora; aoHora: (h: Hora) => void; musica: boolean; aoMusica: () => void; humor: boolean; aoHumor: () => void; retro: boolean; aoRetro: () => void; aoPasseio: () => void; invisivel?: boolean; aoInvisivel?: (v: boolean) => void; direto?: boolean; aoDireto?: () => void };
 }
 export function Celular(p: Props) {
   const [txt, setTxt] = useState(''); const fim = useRef<HTMLDivElement>(null); const [rec, setRec] = useState(p.recado);
@@ -41,6 +41,7 @@ export function Celular(p: Props) {
         <h3>Desempenho</h3><div className="sd-chips"><button aria-pressed={p.ajustes.leve} onClick={p.ajustes.aoLeve}>{p.ajustes.leve ? 'Modo leve ligado' : 'Ligar o modo leve'}</button></div><p className="leve">Tira brilho e sombra. Serve pra notebook simples e pra poupar bateria.</p>
         <h3>Som</h3><div className="sd-chips"><button aria-pressed={p.ajustes.musica} onClick={p.ajustes.aoMusica}>{p.ajustes.musica ? 'Música ligada' : 'Ligar a música'}</button></div>
         <h3>Do teu jeito</h3><div className="sd-chips"><button aria-pressed={p.ajustes.humor} onClick={p.ajustes.aoHumor}>{p.ajustes.humor ? 'Depoimentos ligados' : 'Ligar os depoimentos'}</button><button aria-pressed={p.ajustes.retro} onClick={p.ajustes.aoRetro}>{p.ajustes.retro ? 'Visual retrô ligado' : 'Visual retrô'}</button><button onClick={p.ajustes.aoPasseio}>Fazer o passeio</button></div>
+        {p.ajustes.aoDireto && <><h3>Quando eu entrar no CRM</h3><div className="sd-chips"><button aria-pressed={!!p.ajustes.direto} onClick={p.ajustes.aoDireto}>{p.ajustes.direto ? 'Abro direto na Sede' : 'Abrir direto na Sede'}</button></div><p className="leve">O padrão é o modo normal. Ligado, tu cai aqui quando entra; o menu de sempre continua no botão CRM.</p></>}
         {p.ajustes.aoInvisivel && <><h3>Presença</h3><div className="sd-chips"><button aria-pressed={!!p.ajustes.invisivel} onClick={() => p.ajustes.aoInvisivel!(!p.ajustes.invisivel)}>{p.ajustes.invisivel ? 'Tu tá invisível' : 'Ficar invisível'}</button></div><p className="leve">Ninguém guarda o histórico de por onde tu andou.</p></>}
       </div>)}
     </aside>

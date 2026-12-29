@@ -10,7 +10,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { JOGADAS, META_MARCACOES_SEMANA, nivelDe, ymd } from '@/lib/jogo';
-import { ENERGIA_LEAD, ENERGIA_MAX, ESTILOS, abrirDia, bolsoValido, bolsoVazio, comprar, comprarLead, energiaDe, faixaDe, fazer, guardarCliente, girar, moedasDeContato, moedasDeFoco, type Bolso, type Estilo, type Feito, type Produto } from '@/lib/sede/bolso';
+import { ENERGIA_LEAD, ENERGIA_MAX, ESTILOS, SORTE_NEGA, abrirDia, bolsoValido, bolsoVazio, comprar, comprarLead, sorteDaNega, energiaDe, faixaDe, fazer, guardarCliente, girar, moedasDeContato, moedasDeFoco, type Bolso, type Estilo, type Feito, type Produto } from '@/lib/sede/bolso';
 import { proximosPassos, saudacao, type Dia } from '@/lib/sede/gerente';
 import { INTERVALO, frase, type Gatilho } from '@/lib/sede/humor';
 import { REGIAO_EXEMPLO, type Regiao } from '@/lib/sede/regiao';
@@ -19,6 +19,7 @@ import { ABAS_ADMIN, COR_TOM, JANETE, SALAS, VISUAL_PADRAO, climaDe, salaDe, vis
 import { ligarSom, musica, prepararSom, som } from '@/lib/sede/som';
 import type { Colega, Hora, Mundo } from '@/lib/sede/mundo';
 import { CSS_SEDE } from './estilo';
+import { lembrarNoNavegador, querAbrirDireto } from '@/lib/sede/padrao';
 import { Celular, canalDm, canalSala, type Msg } from './Celular';
 import { Carteira, CartaoGente, Encontro, Lojinha, Missoes, Moeda, RoletaPainel, Social } from './Lazer';
 import { MapaInteiro, MiniMapa } from './Mapa';
@@ -60,6 +61,8 @@ interface Props {
   modo: 'demo' | 'real'; dados: DadosSede; visualInicial?: Visual | null; bolsoInicial?: unknown; /** o que a pessoa deixou escrito embaixo do nome */ recadoInicial?: string; aoBolso?: (b: Bolso) => void;
   chat?: { msgs: Msg[]; enviar: (canal: string, texto: string) => void }; voz?: Voz;
   invisivel?: boolean; aoInvisivel?: (v: boolean) => void;
+  /** abrir direto na Sede ao entrar no CRM (o padrão é o modo normal) */
+  abrirDiretoInicial?: boolean; aoAbrirDireto?: (v: boolean) => void;
   aoPresenca?: (p: { sala?: SalaId; x?: number; z?: number; ocupado?: boolean; recado?: string }) => void;
   aoEscolherVisual?: (v: Visual) => void;
   /** tocou na caixa do lead: devolve se conseguiu pegar */
@@ -70,7 +73,9 @@ const PTS = Object.fromEntries(JOGADAS.map((j) => [j.id, j.pontos])) as Record<s
 const horaDoDia = (): Hora => { const h = new Date().getHours(); return h >= 6 && h < 16 ? 'dia' : h >= 16 && h < 19 ? 'tarde' : 'noite'; };
 const guarda = { ler: (k: string) => { try { return localStorage.getItem(`sede_${k}`); } catch { return null; } }, por: (k: string, v: string) => { try { localStorage.setItem(`sede_${k}`, v); } catch { /* sem espaço: segue */ } } };
 
-export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, recadoInicial, aoBolso, chat, voz, invisivel, aoInvisivel, aoPresenca, aoEscolherVisual, aoPegarLead, aoSair }: Props) {
+export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, recadoInicial, aoBolso, chat, voz, invisivel, aoInvisivel, abrirDiretoInicial, aoAbrirDireto, aoPresenca, aoEscolherVisual, aoPegarLead, aoSair }: Props) {
+  const [direto, setDireto] = useState(() => abrirDiretoInicial ?? querAbrirDireto(undefined));
+  const trocarDireto = () => { const v = !direto; setDireto(v); lembrarNoNavegador(v); aoAbrirDireto?.(v); };
   const demo = modo === 'demo'; const caixa = useRef<HTMLDivElement>(null); const mundo = useRef<Mundo | null>(null);
   const [pronto, setPronto] = useState(false); const [semWebgl, setSemWebgl] = useState(false); const [dentro, setDentro] = useState(false);
   const [nome, setNome] = useState(dados.nome); const [visual, setVisual] = useState<Visual>(visualInicial || (demo ? VISUAL_PADRAO : visualDe(dados.eu + dados.nome)));
@@ -109,7 +114,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
     const lenhas = (dados.marqueiHoje || 0) - (bolsoAgora.current.hoje.lenha || 0); if (lenhas > 0) { fiz('lenha', lenhas); avisar(lenhas === 1 ? 'Visita marcada. Mais uma lenha na costela' : `${lenhas} visitas marcadas. Mais lenha na costela`, true); contar.current('marcou', 2600); }
   }, [demo, pronto, dados.contatosHoje, dados.marqueiHoje, bolsoInicial, poeBolso, fiz, avisar]);
   const juntar = useCallback((s: SalaId, ms: number, ids?: string[]) => { setColegas((l) => l.map((c) => (!ids || ids.includes(c.id) ? { ...c, sala: s } : c))); depois(ms, () => setColegas((l) => l.map((c) => { const o = dados.colegas.find((d) => d.id === c.id); return o && c.sala === s && (!ids || ids.includes(c.id)) ? { ...c, sala: o.sala } : c; }))); }, [dados.colegas, depois]);
-  const levar = useCallback((s: PontoId) => { setMapa(false); setCarteira(false); setPainel(null); setAba(null); setTimeout(() => mundo.current?.irPara(s, true), 60); }, []);
+  const levar = useCallback((s: PontoId) => { setMapa(false); setCarteira(false); setPainel(null); setAba(null); setTimeout(() => mundo.current?.irPara(s, true, true), 60); }, []);
 
   // ── quem está na rua ──
   const pegos = e.resolvidos; const abertos = useRef(new Set<string>());
@@ -151,7 +156,8 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
         m = new M(caixa.current, { nome: nome || 'Você', visual, pode: dados.pode, nivel: Number.isInteger(nv) ? nv : undefined, aoNivel: (n) => guarda.por('nivel', String(n)), leve: tocavel || (navigator.hardwareConcurrency || 8) <= 2, qualidadeFixa: process.env.NODE_ENV !== 'production' && navigator.webdriver, semMovimento: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
           aoChegarPerto: (p) => aoChegar.current(p), aoUsar: (p) => aoUsar.current(p), aoSala: (s) => aoSala.current(s), aoMoeda: (i) => aoMoeda.current(i), aoAndar: (x, z) => presenca.current?.({ x, z, ocupado: false }),
           podeLead: () => !travaAgora.current || energiaAgora.current >= ENERGIA_LEAD, aoNegarLead: () => { som.erro(); avisar(`Falta energia. Faz ${ENERGIA_LEAD - energiaAgora.current} ${ENERGIA_LEAD - energiaAgora.current === 1 ? 'contato' : 'contatos'} e volta aqui`, true); }, aoPegarLead: (x, z) => aoLead.current(x, z),
-          aoGol: () => { som.gol(); avisar('Goool!', true); fiz('gol'); }, aoAgradar: () => { som.cao(); fiz('carinho'); } });
+          aoGol: () => { som.gol(); avisar('Goool!', true); fiz('gol'); }, aoAgradar: () => { som.cao(); fiz('carinho'); },
+          podeSorteNega: () => sorteDaNega(bolsoAgora.current) !== null, aoSorteNega: () => { const b = sorteDaNega(bolsoAgora.current); if (!b) return; poeBolso(b); som.cao(); avisar(`A Nega te deu sorte: +${SORTE_NEGA.moedas} moedas`, true); } });
       } catch (erro) { console.error('A Sede não abriu:', erro); setSemWebgl(true); return; }
       mundo.current = m; m.travar(true); m.hora(h); if (jaLeve) m.modoLeve(true); m.regiao(dados.regiao || REGIAO_EXEMPLO); if (process.env.NODE_ENV !== 'production') (window as any).__sede = m; setPronto(true);
     }).catch((erro) => { console.error('A Sede não carregou:', erro); setSemWebgl(true); });
@@ -184,7 +190,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const primeiro = passos[0]; const atrasadoNaRua = primeiro?.id === 'atraso' ? naRua.find((c) => c.perfil === 'atrasado') : undefined;
   const alvo: AlvoId | null = !dentro || mapa ? null : !falou ? 'janete' : atrasadoNaRua ? `cliente:${atrasadoNaRua.id}` : primeiro?.sala || null; const objetivo = !falou ? 'Fala com a Janete no balcão' : praca ? (energia >= ENERGIA_LEAD ? 'Lead novo na praça! Corre lá' : `Tem lead na praça. Faz ${ENERGIA_LEAD - energia} contato pra ter energia`) : atrasadoNaRua ? `Acha ${atrasadoNaRua.nome} na rua e atende` : primeiro?.texto || 'Tudo em dia';
   useEffect(() => { mundo.current?.apontar(alvo); }, [alvo, pronto]);
-  const irAgora = () => { if (praca && falou) { if (energia >= ENERGIA_LEAD) mundo.current?.irAoLead(); else mundo.current?.irPara('ligacao', true); } else if (alvo?.includes(':')) mundo.current?.irAte(alvo); else if (alvo) mundo.current?.irPara(alvo as PontoId, true); };
+  const irAgora = () => { if (praca && falou) { if (energia >= ENERGIA_LEAD) mundo.current?.irAoLead(); else mundo.current?.irPara('ligacao', true); } else if (alvo?.includes(':')) mundo.current?.irAte(alvo, true); else if (alvo) mundo.current?.irPara(alvo as PontoId, true, true); };
 
   // ── conversa ──
   const msgs = chat?.msgs || msgsDemo; const vistasMsg = useRef(new Set<string>()); const eu = dados.eu;
@@ -236,7 +242,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
     mostrou: () => { fechar(); muda({ vai: 'war' }); depois(260, () => pontuar(PTS.fez, 'visita feita')); },
     vender: () => { const c = e.cliente; const v = [420, 310, 540][c?.imovel || 0]; fechar(); muda({ cliente: null, vai: null, minhas: e.minhas + v }); depois(360, () => { pontuar(PTS.venda, 'venda assinada'); som.venda(); mundo.current?.levarCliente(); mundo.current?.subirAndar(); setGanho((g) => ({ ...g, vendas: g.vendas + 1 })); avisar('Venda tua! O prédio subiu um andar', true); }); depois(6200, () => { setExtras((q) => [...q, { id: `s${q.length}`, perfil: 'venda', nome: c?.nome || 'Cliente', nota: 'Assinou e quer te agradecer', x: 2.6, z: 9.4, opcoes: [], fala: 'Já falei de ti pra dois amigos!' }]); avisar(`${c?.nome} quer te cumprimentar na praça`, true); }); conquistar('predinho'); contar.current('vendeu', 7600); },
   };
-  const usarProduto = (p: Produto, usar: boolean) => { if (p.tipo === 'pet') poeBolso({ ...bolsoAgora.current, usando: { ...bolsoAgora.current.usando, pet: usar } }); else { const v: Visual = { ...visual }; if (p.tipo === 'cabeca') v.extra = usar ? (p.valor as Visual['extra']) : 'nenhum'; if (p.tipo === 'rastro') { if (usar) v.rastro = p.valor; else delete v.rastro; } if (p.tipo === 'patinete') { if (usar) v.patinete = p.valor; else delete v.patinete; } setVisual(v); aoEscolherVisual?.(v); } };
+  const usarProduto = (p: Produto, usar: boolean) => { if (p.tipo === 'pet') poeBolso({ ...bolsoAgora.current, usando: { ...bolsoAgora.current.usando, pet: usar } }); else { const v: Visual = { ...visual }; if (p.tipo === 'roupa') { if (usar) v.roupa = p.valor as Visual['roupa']; else delete v.roupa; } if (p.tipo === 'cabeca') v.extra = usar ? (p.valor as Visual['extra']) : 'nenhum'; if (p.tipo === 'rastro') { if (usar) v.rastro = p.valor; else delete v.rastro; } if (p.tipo === 'patinete') { if (usar) v.patinete = p.valor; else delete v.patinete; } setVisual(v); aoEscolherVisual?.(v); } };
   const comprarProduto = (p: Produto) => { if (p.tipo === 'lead') { const r = comprarLead(bolsoAgora.current, contatosHoje, leadsHoje); if ('motivo' in r) { som.erro(); avisar(r.motivo, true); return; } poeBolso(r.bolso); som.lead(); fechar(); if (demo) { mundo.current?.soltarLead(); setPraca(true); avisar('Lead extra na praça. É teu, corre lá', true); } else avisar('Energia pra mais um lead. Pega o próximo na praça', true); return; } const b = comprar(bolsoAgora.current, p.id); if (!b) return; poeBolso(b); som.lead(); avisar(`${p.nome} é teu`, true); usarProduto(p, true); };
 
   const entrar = (comPasseio = false) => { if (comPasseio) { setFalou(true); setPasseio(0); } prepararSom(); som.ponto(); setDentro(true); mundo.current?.naEntrada(false); if (recado) mundo.current?.recado(recado); aoEscolherVisual?.(visual); (document.activeElement as HTMLElement)?.blur(); depois(700, () => { const m = mundo.current; if (m) setFotos(m.retratos()); }); };
@@ -288,7 +294,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
           </div>
           {passeio === null && <div className="sd-obj sd-chapa" role="status"><RostoJanete t={44} /><p><small>Janete</small>{objetivo}</p>{(alvo || praca) && <button className="sd-bt peq" onClick={irAgora}>Me leva</button>}</div>}
           <div className="sd-ferr">
-            <button className="sd-ic" aria-label="Mapa" title="Mapa (M)" onClick={() => setMapa(true)}><Ic d={IC.mapa} /></button>
+            <button className="sd-ic sd-ic-mapa" aria-label="Mapa" title="Mapa (M): toca num lugar e vai na hora" onClick={() => setMapa(true)}><Ic d={IC.mapa} /><span>Mapa</span></button>
             <button className="sd-ic" aria-label="Carteira de clientes" title="Carteira de clientes" onClick={() => setCarteira(true)}><Ic d={IC.carteira} /></button>
             <button className="sd-ic" aria-label={`Celular${naoLidas ? `, ${naoLidas} mensagens novas` : ''}`} title="Celular (T)" aria-pressed={!!celular} onClick={() => { setCelular(celular ? false : 'papo'); setLidas(msgs.length); }}><Ic d={IC.celular} />{naoLidas > 0 && !celular && <b className="bolha">{Math.min(9, naoLidas)}</b>}</button>
             <button className="sd-ic" aria-label={plano ? 'Ver em 3D' : 'Ver em 2D'} title={plano ? 'Ver em 3D' : 'Ver em 2D'} onClick={() => setPlano(!plano)}>{plano ? '3D' : '2D'}</button>
@@ -312,10 +318,10 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
         </>)}
         {celular && !cobre && <Celular eu={eu} msgs={msgs} canal={canal} mudarCanal={setCanal} enviar={(t) => enviar(t)} colegas={colegas} sala={salaFixa} aba={celular} mudarAba={setCelular} aoFechar={() => setCelular(false)} recado={recado} aoIr={(s) => { setCelular(false); levar(s); }} aoAte={(id) => { setCelular(false); setTimeout(() => mundo.current?.irAte(`gente:${id}`), 60); }}
           aoRecado={(t) => { setRecado(t); mundo.current?.recado(t); aoPresenca?.({ recado: t }); if (t) avisar(`Tu: ${t}`); }}
-          ajustes={{ humor, aoHumor: () => { setHumor(!humor); guarda.por('humor', humor ? '0' : '1'); }, retro, aoRetro: () => { setRetro(!retro); guarda.por('retro', retro ? '0' : '1'); if (!retro) setPlano(true); }, aoPasseio: passear, leve, aoLeve: () => { setLeve(!leve); guarda.por('leve', leve ? '0' : '1'); mundo.current?.modoLeve(!leve); }, hora, aoHora: setHora, musica: tocaMusica, aoMusica: () => { setTocaMusica(!tocaMusica); guarda.por('musica', tocaMusica ? '0' : '1'); }, invisivel, aoInvisivel }} />}
+          ajustes={{ humor, aoHumor: () => { setHumor(!humor); guarda.por('humor', humor ? '0' : '1'); }, retro, aoRetro: () => { setRetro(!retro); guarda.por('retro', retro ? '0' : '1'); if (!retro) setPlano(true); }, aoPasseio: passear, leve, aoLeve: () => { setLeve(!leve); guarda.por('leve', leve ? '0' : '1'); mundo.current?.modoLeve(!leve); }, hora, aoHora: setHora, musica: tocaMusica, aoMusica: () => { setTocaMusica(!tocaMusica); guarda.por('musica', tocaMusica ? '0' : '1'); }, invisivel, aoInvisivel, direto, aoDireto: trocarDireto }} />}
       </>)}
 
-      {mapa && <MapaInteiro mundo={mundo} pode={dados.pode} colegas={colegas} clientes={naRua} regiao={dados.regiao || REGIAO_EXEMPLO} objetivo={alvo} aoIr={levar} aoPasseio={passear} aoCliente={(id) => { setMapa(false); setTimeout(() => mundo.current?.irAte(`cliente:${id}`), 60); }} aoFechar={() => setMapa(false)} />}
+      {mapa && <MapaInteiro mundo={mundo} pode={dados.pode} colegas={colegas} clientes={naRua} regiao={dados.regiao || REGIAO_EXEMPLO} objetivo={alvo} aoIr={levar} aoPasseio={passear} aoCliente={(id) => { setMapa(false); setTimeout(() => mundo.current?.irAte(`cliente:${id}`, true), 60); }} aoFechar={() => setMapa(false)} />}
       {carteira && <Carteira bolso={bolso} fotos={fotos} aoFechar={() => setCarteira(false)} />}
 
       {cli && <div className="sd-fundo baixo"><Encontro key={cli.id} b={cli} visual={cli.visual} fala={cliDemo?.fala} opcoes={cliDemo?.opcoes.length ? cliDemo.opcoes : undefined} aoErrar={() => { mundo.current?.recuar(cli.id); errou.current = true; }} aoFechar={fechar} aoAtender={demo ? undefined : () => { abertos.current.add(cli.id); setAba(cli.rota || '/dashboard/crm'); setPainel('crm'); }}

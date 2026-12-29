@@ -101,7 +101,7 @@ export function cofre(uid: string, imobiliariaId: string) {
 
 // ── Aparência e configuração ────────────────────────────────────────────────
 /** O que é da Sede mora no cadastro da pessoa. Ela escreve o dela; o jeito (sedeEstilo), o administrador também. */
-export interface PerfilNoBanco { sedeVisual?: Visual; sedeEstilo?: Estilo; sedeRecado?: string; sedeRecadoDia?: string; sedeInvisivel?: boolean }
+export interface PerfilNoBanco { sedeVisual?: Visual; sedeEstilo?: Estilo; sedeRecado?: string; sedeRecadoDia?: string; sedeInvisivel?: boolean; /** abre direto na Sede ao entrar no CRM (o padrão é o modo normal) */ sedeAbrirDireto?: boolean }
 export const gravarPerfil = (uid: string, p: PerfilNoBanco): Promise<boolean> => updateDoc(doc(db, 'usuarios', uid), { ...p, ...(p.sedeVisual ? { sedeVisual: semVazio(p.sedeVisual) } : {}) }).then(() => true, (e) => { console.error('Sede: cadastro não gravou', e); return false; });
 /** `antes` = unidades vendidas antes de existir venda registrada no CRM; `vendidas` = antes + as assinadas */
 export interface PredioDaSede { nome: string; total: number; vendidas: number; antes?: number; lat?: number; lng?: number }

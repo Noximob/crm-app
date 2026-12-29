@@ -18,6 +18,8 @@ import type { AdsLead } from '@/lib/adsLeads';
 import { ENERGIA_LEAD } from '@/lib/sede/bolso';
 import { podeAbrirSede, type QuemSou } from '@/lib/sede/pendencias';
 import { DEMONSTRACAO } from './_components/demonstracao';
+import { gravarPerfil } from '@/lib/sede/banco';
+import { querAbrirDireto } from '@/lib/sede/padrao';
 import { useSedeReal } from './_components/useSedeReal';
 
 const Abrindo = () => <div className="fixed inset-0 z-40 grid place-items-center bg-[#0d0b12]"><LoadingState label="Abrindo a Sede..." /></div>;
@@ -54,7 +56,7 @@ function AvisoDeLead({ lead, falta, aoPegar }: { lead: AdsLead; falta: number; a
 }
 
 function SedeReal() {
-  const { userData } = useAuth();
+  const { userData, currentUser } = useAuth();
   const router = useRouter();
   const s = useSedeReal();
   const caixa = useRef<HTMLDivElement>(null);
@@ -67,7 +69,8 @@ function SedeReal() {
   return (
     <div ref={caixa} className="fixed inset-0 z-40">
       <SedeJogo modo="real" dados={s.dados} visualInicial={s.visualInicial} bolsoInicial={s.bolso} recadoInicial={s.recadoInicial} aoBolso={s.aoBolso} chat={s.chat} invisivel={s.invisivel} aoInvisivel={s.aoInvisivel}
-        aoPresenca={s.aoPresenca} aoEscolherVisual={s.aoEscolherVisual} aoPegarLead={s.aoPegarLead} aoSair={() => router.push('/dashboard')} />
+        aoPresenca={s.aoPresenca} aoEscolherVisual={s.aoEscolherVisual} aoPegarLead={s.aoPegarLead} aoSair={() => router.push('/dashboard')}
+        abrirDiretoInicial={querAbrirDireto((userData as { sedeAbrirDireto?: unknown } | null)?.sedeAbrirDireto)} aoAbrirDireto={(v) => { if (currentUser?.uid) void gravarPerfil(currentUser.uid, { sedeAbrirDireto: v }); }} />
       <LeadPorCimaDaJanela caixa={caixa} lead={s.lead} falta={s.dados.energiaTrava ? Math.max(0, ENERGIA_LEAD - (s.dados.energia ?? ENERGIA_LEAD)) : 0} aoPegar={s.aoPegarLead} />
       {s.admin && !s.entrou && (
         <Link href="/dashboard/sede/ajustes" className="absolute right-4 bottom-4 z-10 rounded-2xl bg-[#2b2a3d] text-white px-4 py-3 text-[14px] font-semibold shadow-[0_10px_24px_rgba(0,0,0,0.35)] hover:bg-[#3a3950]">

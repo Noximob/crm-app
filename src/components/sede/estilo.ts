@@ -19,6 +19,11 @@ export const CSS_SEDE = `
 .sd-nome{font:600 12px/1 Inter,sans-serif;padding:4px 8px;border-radius:8px;background:rgba(45,36,64,.86);color:#fff}
 .sd-nome.sd-eu{background:var(--sol);color:var(--tinta)}
 .sd-nome.sd-cliente{background:#4fb4ff;color:#04203a}
+.sd-nome.sd-nega{background:#211d20;color:#f2c14e;font-size:11px}
+.sd-veu{position:absolute;inset:0;background:#0d0b12;opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:3}
+.sd-veu.on{opacity:1}
+.sd-ic.sd-ic-mapa{width:auto!important;padding:0 14px 0 10px!important;gap:6px;display:inline-flex;align-items:center;font-weight:800;font-size:14px}
+.sd-ic.sd-ic-mapa span{line-height:1}
 .sd-nome.sd-janete{background:var(--rosa);color:#3a0019}
 .sd-nome>b{display:inline-grid;place-items:center;min-width:17px;height:17px;margin:-3px 5px -3px -4px;padding:0 3px;border-radius:6px;background:var(--sol);color:var(--tinta);font:700 13px/1 Rajdhani,sans-serif}
 .sd-nome.sd-eu>b{background:var(--tinta);color:var(--sol)}
@@ -150,6 +155,10 @@ export const CSS_SEDE = `
 .sd-ops small{display:block;font-size:14px;font-weight:500;margin-top:3px;color:#564a6b}
 .sd-acoes{display:flex;flex-wrap:wrap;gap:10px;padding-bottom:3px}
 .sd-lista{display:grid;gap:7px}
+.sd-lados{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#efe9f6;border-radius:14px;padding:4px;margin:10px 0}
+.sd-lados button{min-height:42px;border-radius:11px;font-weight:700;font-size:15px;color:#4d4560}
+.sd-lados button[aria-selected=true]{background:#fff;color:var(--tinta);box-shadow:0 2px 8px rgba(40,30,60,.14)}
+.sd-grupo{margin-top:10px}.sd-grupo h4{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7a6f8c;margin:0 0 6px}
 .sd-lista li{display:flex;align-items:center;gap:11px;background:#fff;border:2px solid var(--linha);border-radius:15px;padding:8px 13px}
 .sd-lista li.eu{background:#fff0c2;border-color:var(--sol)}
 .sd-lista li.feito{background:#e4f9ec;border-color:#9fdcb9}

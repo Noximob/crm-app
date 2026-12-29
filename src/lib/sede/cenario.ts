@@ -72,7 +72,7 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
 
   // ── postes de luz ──
   c.postes = [[-22, -4.6], [-9, -4.6], [9, -4.6], [21, -4.6], [-22.4, 5.7], [-9.2, 5.7], [9.2, 5.7], [21.4, 5.7], [-23.2, 28.4], [-9.8, 28.4], [5.6, 28.4], [30.8, 28.4], [-21.4, 45.9], [-4.4, 45.9], [10.1, 45.9], [21.4, 45.9], [33, 45.9], [-10.2, 39.4], [4.6, 39.2]];
-  c.postes.forEach(([x, z]) => { ob.cil('#3b2f55', x, 0, z, 0.2, 0.22); ob.cil('#3b2f55', x, 0, z, 0.075, 3.0, { solido: true }); ob.cx('#3b2f55', x, 2.95, z, 0.6, 0.08, 0.6); ob.cil('#ffe7b0', x, 3.02, z, 0.19, 0.42, { brilho: 2.0 }); ob.cone('#30333a', x, 3.44, z, 0.34, 0.2); });
+  c.postes.forEach(([x, z]) => { ob.cil('#2b2f36', x, 0, z, 0.16, 0.07); ob.cil('#2b2f36', x, 0, z, 0.055, 3.7, { solido: true }); ob.cx('#2b2f36', x + 0.3, 3.6, z, 0.74, 0.07, 0.13, { dura: true }); ob.cx('#fff3d6', x + 0.46, 3.565, z, 0.38, 0.03, 0.09, { brilho: 2.0, dura: true }); });
   const banco = (x: number, z: number, g: number) => { ob.cx('#c98650', x, 0.42, z, 1.9, 0.1, 0.55, { giro: g }); ob.cx('#c98650', x - Math.sin(g) * 0.27, 0.62, z - Math.cos(g) * 0.27, 1.9, 0.42, 0.09, { giro: g }); for (const s of [-1, 1]) ob.cx('#3b2f55', x + Math.cos(g) * 0.75 * s, 0, z - Math.sin(g) * 0.75 * s, 0.12, 0.44, 0.45, { giro: g }); ob.bloquear(x, z, Math.abs(Math.cos(g)) * 1.9 + Math.abs(Math.sin(g)) * 0.6, Math.abs(Math.sin(g)) * 1.9 + Math.abs(Math.cos(g)) * 0.6); };
   banco(-19, 12.6, Math.PI); banco(-3, 12.9, Math.PI); banco(24.6, 12.9, Math.PI); banco(-26, -4.6, Math.PI); banco(1.2, 28.5, Math.PI); banco(-26, 22.4, 0); banco(-27, 42.2, 0); banco(15.6, 42.2, 0); banco(29, 42.2, 0);
 
@@ -105,8 +105,25 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
   // ── cidade, morros, roda-gigante e balão ao longe ──
   c.morros = MORROS.map((cor) => new THREE.MeshLambertMaterial({ color: cor }));
   ([[-60, -52, 62, 26, 0], [-20, -66, 74, 32, 1], [34, -70, 58, 24, 2], [-86, -20, 46, 24, 1], [-82, 26, 44, 18, 0], [66, -88, 40, 16, 1]] as number[][]).forEach(([x, z, w, h, i]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 18), c.morros[i]); m.scale.set(w, h, w * 0.7); m.position.set(x, -1, z); cena.add(m); });
-  const cc = ['#f0dccb', '#d9e2e8', '#f3ead3', '#ecd8d4', '#dcdbe4', '#dbe5da'];
-  for (let i = 0; i < 26; i++) { const x = -52 + i * 4.1; const z = -39 - ((i * 7) % 5) * 1.6; if (x > -14 && x < 7 && z > -40) continue; const h = 4 + ((i * 13) % 9) * 1.15; const w = 2.5 + (i % 3) * 0.45; ob.cx(cc[i % 6], x, 0, z, w, h, 2.8, { dura: true }); ob.cx('#fffaf0', x, h, z, w + 0.2, 0.22, 3.0, { dura: true }); if (x > 34) continue; for (let a = 0; a < Math.floor(h / 1.15); a++) for (let b = 0; b < 3; b++) ob.cx((i * 3 + a * 5 + b * 7) % 4 ? '#ffe9ac' : '#8fb4d9', x - w * 0.3 + b * w * 0.3, 0.55 + a * 1.12, z + 1.42, 0.42, 0.55, 0.05, { dura: true, brilho: (i * 3 + a * 5 + b * 7) % 4 ? 0.7 : 0 }); }
+  // A cidade do fundo, moderna: torre de praia branca com sacada corrida, quarteirão de Barcelona
+  // (fachada clara, janela alta e sacadinha de ferro) e prédio de vidro com aleta branca.
+  const FACHADA = ['#efe6d6', '#e6d5b8', '#f2ece2']; const VIDRO_ESCURO = '#4f6e8c'; const ACESA = '#ffe2a6';
+  for (let i = 0; i < 26; i++) {
+    const x = -52 + i * 4.1; const z = -39 - ((i * 7) % 5) * 1.6; if (x > -14 && x < 7 && z > -40) continue; const tipo = (i * 5) % 3; const longe = x > 34;
+    if (tipo === 0) { // torre de praia
+      const w = 3.0 + (i % 2) * 0.5; const andares = 9 + ((i * 13) % 7); const h = andares * 1.0;
+      ob.cx('#f3f2ef', x, 0, z, w, h, 2.8, { dura: true }); ob.cx('#2b2f36', x, h, z, w + 0.1, 0.18, 2.9, { dura: true });
+      if (!longe) for (let a = 0; a < andares; a++) { ob.cx('#f7f7f5', x, 0.9 + a, z + 0.25, w + 0.36, 0.08, 3.3, { dura: true }); ob.cx((i + a * 3) % 5 ? VIDRO_ESCURO : ACESA, x, 0.25 + a, z + 1.41, w - 0.2, 0.62, 0.04, { dura: true, liso: true, brilho: (i + a * 3) % 5 ? 0 : 0.6 }); }
+    } else if (tipo === 1) { // quarteirão de Barcelona
+      const w = 3.6; const andares = 5 + (i % 3); const h = andares * 1.05 + 0.4;
+      ob.cx(FACHADA[i % 3], x, 0, z, w, h, 2.8, { dura: true }); ob.cx('#d6c6ab', x, h, z, w + 0.2, 0.16, 3.0, { dura: true }); ob.cx('#c9a989', x, 0, z + 1.41, w, 0.9, 0.04, { dura: true });
+      if (!longe) for (let a = 0; a < andares - 1; a++) for (let b = 0; b < 3; b++) { const px = x - 1.15 + b * 1.15; const y = 1.1 + a * 1.05; ob.cx((i + a + b) % 4 ? '#5a6672' : ACESA, px, y, z + 1.41, 0.42, 0.7, 0.04, { dura: true, brilho: (i + a + b) % 4 ? 0 : 0.6 }); ob.cx('#2b2f36', px, y - 0.04, z + 1.6, 0.66, 0.04, 0.36, { dura: true }); ob.cx('#2b2f36', px, y + 0.02, z + 1.77, 0.66, 0.26, 0.02, { dura: true }); }
+    } else { // vidro com aleta
+      const w = 3.2; const h = 11 + ((i * 7) % 6) * 1.3;
+      ob.cx('#6d93b6', x, 0, z, w, h, 2.8, { dura: true, liso: true }); ob.cx('#f3f2ef', x, h, z, w + 0.2, 0.3, 3.0, { dura: true }); ob.cx('#f3f2ef', x, 0, z, w + 0.1, 1.0, 2.9, { dura: true });
+      if (!longe) for (let b = 0; b < 6; b++) ob.cx('#f3f2ef', x - w / 2 + 0.2 + b * ((w - 0.4) / 5), 1.0, z + 1.43, 0.07, h - 1.0, 0.12, { dura: true });
+    }
+  }
   c.roda = new THREE.Group(); c.roda.position.set(-33, 11.5, -40); cena.add(c.roda); const cr = ['#ff4d8d', '#ffd04a', '#4fb4ff', '#3fe08a']; const aro = (r: number) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.17, 6, 48), ob.mat('#fff3e4', 0.35)); c.roda.add(m); }; aro(9); aro(8.1);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 9, 0.14), ob.mat('#fff3e4', 0.2)); r.position.set(Math.cos(a) * 4.5, Math.sin(a) * 4.5, 0); r.rotation.z = a - Math.PI / 2; c.roda.add(r); const k = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.25, 1.2), ob.mat(cr[i % 4], 0.55)); k.position.set(Math.cos(a) * 9, Math.sin(a) * 9, 0); k.userData.cabine = true; c.roda.add(k); }
   for (const s of [-1, 1]) ob.cx('#cdbfe6', -33 + s * 2.7, 0, -40.8, 0.5, 12, 0.5, { tomba: s * 0.44, dura: true });

@@ -33,6 +33,9 @@ export const PREMIO_BAU = 40;
 export const ENERGIA_MAX = 6; export const ENERGIA_INICIO = 2; export const ENERGIA_LEAD = 2;
 /** Lead extra: custa moeda (preço na LOJA), só abre com 10 contatos no dia e no máximo 2 por dia. Sorte na roleta, sozinha, não compra lead. */
 export const LEAD_EXTRA = { minContatos: 10, porDia: 2 };
+/** A lambida da Nega: uma sorte que acontece no meio do dia. Pouca moeda e poucas vezes, pra não virar fonte de moeda.
+ *  (Número de teste: o Beto e o Renan calibram depois. Moeda continua sem virar ponto.) */
+export const SORTE_NEGA = { moedas: 5, porDia: 2 };
 /** Trava contra registro falso: de cada 10 minutos valem no máximo 8 contatos, e do mesmo cliente vale um por dia.
  *  Fica abaixo de LEAD_EXTRA.minContatos de propósito: despejar registro de uma vez não abre lead extra nem a primeira faixa. */
 export const RITMO = { contatos: 8, minutos: 10 };
@@ -51,7 +54,7 @@ const POOL: MissaoDia[] = [
   { id: 'chat1', texto: 'Manda um oi no chat', feito: 'chat', alvo: 1, premio: 5 },
   { id: 'sala5', texto: 'Passa em 5 salas', feito: 'sala', alvo: 5, premio: 10 },
   { id: 'gol1', texto: 'Faz um gol no campinho', feito: 'gol', alvo: 1, premio: 5 },
-  { id: 'carinho1', texto: 'Faz carinho no caramelo', feito: 'carinho', alvo: 1, premio: 5 },
+  { id: 'carinho1', texto: 'Faz carinho na Nega', feito: 'carinho', alvo: 1, premio: 5 },
 ];
 /** O que move cada um. A pessoa escolhe; ninguém precisa mostrar resultado de teste. */
 export type Estilo = 'competir' | 'aparecer' | 'ajudar' | 'acertar';
@@ -67,14 +70,21 @@ const DO_ESTILO: Record<Estilo, MissaoDia[]> = {
 };
 
 // ══ LOJA ════════════════════════════════════════════════════════════════════
-export interface Produto { id: string; nome: string; preco: number; tipo: 'cabeca' | 'rastro' | 'patinete' | 'pet' | 'lead'; valor: string; texto: string }
+export interface Produto { id: string; nome: string; preco: number; tipo: 'roupa' | 'cabeca' | 'rastro' | 'patinete' | 'pet' | 'lead'; valor: string; texto: string }
 /** O primeiro enfeite sai no primeiro dia de trabalho; a coroa leva semanas. O lead extra é de gastar: compra de novo, por `comprarLead`. */
 export const LOJA: Produto[] = [
   { id: 'leadextra', nome: 'Lead extra', preco: 60, tipo: 'lead', valor: 'lead', texto: 'Depois de 10 contatos no dia. Até 2 por dia' },
   { id: 'palha', nome: 'Chapéu de palha', preco: 40, tipo: 'cabeca', valor: 'palha', texto: 'Pra quem capta na praia' },
+  // roupas: a cor que a pessoa escolheu na entrada vira a cor da peça (no terno, vira a gravata)
+  { id: 'roupa-polo', nome: 'Camisa polo', preco: 50, tipo: 'roupa', valor: 'polo', texto: 'Gola e botão, na cor da tua camisa' },
+  { id: 'roupa-florida', nome: 'Camisa florida', preco: 80, tipo: 'roupa', valor: 'florida', texto: 'Clima de Penha o ano inteiro' },
+  { id: 'roupa-moletom', nome: 'Moletom', preco: 110, tipo: 'roupa', valor: 'moletom', texto: 'Com capuz e bolso' },
+  { id: 'roupa-vestido', nome: 'Vestido', preco: 110, tipo: 'roupa', valor: 'vestido', texto: 'Na cor da tua camisa' },
+  { id: 'roupa-social', nome: 'Social com gravata', preco: 160, tipo: 'roupa', valor: 'social', texto: 'Pra dia de assinatura' },
+  { id: 'roupa-terno', nome: 'Terno', preco: 340, tipo: 'roupa', valor: 'terno', texto: 'Terno escuro, gravata na tua cor' },
   { id: 'antena', nome: 'Antena de mola', preco: 60, tipo: 'cabeca', valor: 'antena', texto: 'Balança quando tu corre' },
   { id: 'pat-azul', nome: 'Patinete azul', preco: 90, tipo: 'patinete', valor: '#4fb4ff', texto: 'Mesma velocidade, mais estilo' },
-  { id: 'caramelo', nome: 'Petisco do caramelo', preco: 130, tipo: 'pet', valor: 'sim', texto: 'Ele passa a andar contigo' },
+  { id: 'caramelo', nome: 'Petisco da Nega', preco: 130, tipo: 'pet', valor: 'sim', texto: 'Ela passa a andar contigo' },
   { id: 'rastro-coracao', nome: 'Rastro de coração', preco: 180, tipo: 'rastro', valor: '#ff5c8a', texto: 'Sai do patinete quando corre' },
   { id: 'cartola', nome: 'Cartola', preco: 260, tipo: 'cabeca', valor: 'cartola', texto: 'Pra assinar contrato' },
   { id: 'rastro-ouro', nome: 'Rastro de ouro', preco: 440, tipo: 'rastro', valor: '#ffd04a', texto: 'Todo mundo vê tu passar' },
@@ -90,7 +100,7 @@ export interface Bolso {
   comprados: string[]; usando: { rastro?: string; patinete?: string; pet?: boolean };
   sequencia: number; ultimoDia: string; estilo: Estilo;
   /** contadores do dia (zeram quando vira o dia). `chao` = moedas do chão que não estão lá: as que não saíram hoje e as já pegas */
-  hoje: Partial<Record<Feito | 'leadsExtra', number>>; pagas: string[]; bau: boolean; chao: number[];
+  hoje: Partial<Record<Feito | 'leadsExtra' | 'nega', number>>; pagas: string[]; bau: boolean; chao: number[];
 }
 export const bolsoVazio = (): Bolso => ({ moedas: 0, carteira: {}, comprados: [], usando: {}, sequencia: 0, ultimoDia: '', estilo: 'competir', hoje: {}, pagas: [], bau: false, chao: [] });
 
@@ -158,6 +168,8 @@ export function girar(b: Bolso, aposta: number, sorte: number): Giro | null {
   return { fatia, vezes, ganho, bolso: { ...b, moedas: b.moedas - aposta + ganho, hoje: { ...b.hoje, giro: (b.hoje.giro || 0) + 1 } } };
 }
 
+/** A Nega lambeu: paga a sorte se ainda tem hoje. Sem sorte sobrando, devolve null. */
+export function sorteDaNega(b: Bolso): Bolso | null { const n = b.hoje.nega || 0; if (n >= SORTE_NEGA.porDia) return null; return { ...b, moedas: b.moedas + SORTE_NEGA.moedas, hoje: { ...b.hoje, nega: n + 1 } }; }
 export function comprar(b: Bolso, id: string): Bolso | null { const p = LOJA.find((x) => x.id === id); if (!p || p.tipo === 'lead' || b.comprados.includes(id) || b.moedas < p.preco) return null; return { ...b, moedas: b.moedas - p.preco, comprados: [...b.comprados, id] }; }
 
 const falta = (n: number, um: string, varios: string) => (n === 1 ? `Falta 1 ${um}` : `Faltam ${n} ${varios}`);

@@ -163,7 +163,13 @@ export const ABAS_ADMIN: { grupo: string; itens: [string, string][] }[] = [
 
 // ── Bonecos ──────────────────────────────────────────────────────────────────
 export type Extra = 'nenhum' | 'capacete' | 'bone' | 'oculos' | 'barba' | 'coroa' | 'palha' | 'cartola' | 'antena';
-export interface Visual { pele: string; cabelo: string; camisa: string; calca?: string; corte: number; extra: Extra; /** comprados no quiosque */ patinete?: string; rastro?: string }
+export type Roupa = 'camiseta' | 'polo' | 'florida' | 'moletom' | 'vestido' | 'social' | 'terno';
+/** As roupas do quiosque. A camiseta é a de todo mundo; o resto se compra com moeda. */
+export const ROUPAS: { id: Roupa; nome: string }[] = [
+  { id: 'camiseta', nome: 'Camiseta' }, { id: 'polo', nome: 'Camisa polo' }, { id: 'florida', nome: 'Camisa florida' }, { id: 'moletom', nome: 'Moletom' },
+  { id: 'vestido', nome: 'Vestido' }, { id: 'social', nome: 'Social com gravata' }, { id: 'terno', nome: 'Terno' },
+];
+export interface Visual { pele: string; cabelo: string; camisa: string; calca?: string; corte: number; extra: Extra; /** comprados no quiosque */ patinete?: string; rastro?: string; roupa?: Roupa }
 export const PELES = ['#ffdcc0', '#f0b98f', '#c98a5e', '#8a5636', '#5e3823'];
 export const CABELOS = ['#241c24', '#6b4226', '#c8954e', '#d9d3ca', '#a94a2c', '#6d5fa3'];
 export const CAMISAS = ['#bf4a4d', '#d19a3e', '#3f8d83', '#4c7eab', '#8873a8', '#fff6ea', '#2d2a45'];
@@ -189,5 +195,6 @@ export function visualValido(v: unknown): Visual | null {
   const cor = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
   if (!x || !cor(x.pele) || !cor(x.cabelo) || !cor(x.camisa)) return null;
   const extra = (['nenhum', 'capacete', 'bone', 'oculos', 'barba', 'coroa', 'palha', 'cartola', 'antena'] as Extra[]).includes(x.extra as Extra) ? (x.extra as Extra) : 'nenhum';
-  return { pele: x.pele!, cabelo: x.cabelo!, camisa: x.camisa!, corte: Math.max(0, Math.min(5, Number(x.corte) || 0)), extra, ...(cor(x.patinete) ? { patinete: x.patinete } : {}), ...(cor(x.rastro) ? { rastro: x.rastro } : {}) };
+  const roupa = ROUPAS.some((r) => r.id === x.roupa && r.id !== 'camiseta') ? x.roupa : undefined;
+  return { pele: x.pele!, cabelo: x.cabelo!, camisa: x.camisa!, corte: Math.max(0, Math.min(5, Number(x.corte) || 0)), extra, ...(cor(x.patinete) ? { patinete: x.patinete } : {}), ...(cor(x.rastro) ? { rastro: x.rastro } : {}), ...(roupa ? { roupa } : {}) };
 }

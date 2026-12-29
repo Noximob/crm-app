@@ -56,7 +56,7 @@ export function MapaInteiro({ mundo, pode, colegas, clientes, regiao, objetivo, 
             {clientes.map((c) => <g key={c.id} role="button" tabIndex={0} aria-label={`Ir até ${c.nome}, ${fichaDe(c.perfil).oque}`} transform={`translate(${c.x} ${c.z})`} onClick={() => aoCliente(c.id)} onKeyDown={tecla(() => aoCliente(c.id))}><path d="M0 1.6L-1 .2A1.7 1.7 0 1 1 1 .2z" fill={fichaDe(c.perfil).cor} stroke="#fff" strokeWidth=".4" /></g>)}
             <g transform={`translate(${p.x} ${p.z})`}><circle r="1.7" fill="#2b2a3d" /><circle r="1.15" fill="#f5c451" /></g>
           </svg>
-          <div><p className="leve">Toca numa sala ou num cliente. Tu vai de patinete.</p>
+          <div><p className="leve">Toca num lugar ou num cliente e tu já tá lá. A aba abre na hora.</p>
             <ul className="lugares">{livres.map((s) => <li key={s.id}><button onClick={() => aoIr(s.id)}><i style={{ background: s.rota ? s.cor : COR_TOM[climaDe(s.id).tom] }} /><span>{s.nome}</span></button></li>)}</ul></div>
         </div>
       </section>

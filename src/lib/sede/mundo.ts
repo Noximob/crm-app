@@ -68,6 +68,8 @@ export interface OpcoesMundo {
   aoPegarLead: (x: number, z: number) => void;
   aoGol?: () => void;
   aoAgradar?: () => void;
+  /** a Nega lambeu o boneco da pessoa: ainda tem sorte hoje? e paga a sorte */
+  podeSorteNega?: () => boolean; aoSorteNega?: () => void;
   /** entrou numa sala (ou saiu pra rua) */
   aoSala?: (s: SalaId | null) => void;
   /** passou por cima da moeda número i */
@@ -87,7 +89,7 @@ const RUA: Ponto[] = [[-28, -7.4], [-21.5, 0], [-15, 11.4], [-8.7, 2], [0, 10.4]
 
 type Luz = { alto: string; baixo: string; nevoa: string; hemi: string; chao: string; hemiF: number; sol: string; solF: number; angulo: [number, number, number]; grama: string; areia: string; mar: string; pedra: string; borda: string; exp: number; bloom: number; sala: number; aceso: number; ambiente: number };
 const LUZ: Record<Hora, Luz> = {
-  dia: { alto: '#5fa8dc', baixo: '#e2edf0', nevoa: '#dde8ea', hemi: '#e9f1ff', chao: '#b0a78c', hemiF: 1.3, sol: '#fff0d6', solF: 2.45, angulo: [-15, 25, 17], grama: '#a4c076', areia: '#ecdab8', mar: '#4aa5b8', pedra: '#eee6db', borda: '#fbf4ea', exp: 1.0, bloom: 0.1, sala: 0, aceso: 0.45, ambiente: 0.4 },
+  dia: { alto: '#3a8ee0', baixo: '#cfe5f4', nevoa: '#d4e6f2', hemi: '#dcebff', chao: '#a89c8a', hemiF: 1.25, sol: '#fff1da', solF: 2.75, angulo: [-15, 25, 17], grama: '#8dbd5f', areia: '#f0ddb4', mar: '#27a2c6', pedra: '#e6e5e2', borda: '#f5f5f2', exp: 1.0, bloom: 0.1, sala: 0, aceso: 0.45, ambiente: 0.4 },
   tarde: { alto: '#7a90cc', baixo: '#ffd2a6', nevoa: '#f3d3b4', hemi: '#f3ecf2', chao: '#a8917c', hemiF: 1.25, sol: '#ffd2a0', solF: 2.95, angulo: [-22, 17, 17], grama: '#b4c786', areia: '#f1dfc0', mar: '#629eae', pedra: '#ecdcc9', borda: '#fff1e0', exp: 1.02, bloom: 0.18, sala: 7, aceso: 0.75, ambiente: 0.36 },
   noite: { alto: '#111a33', baixo: '#43546f', nevoa: '#313e55', hemi: '#b2bdd2', chao: '#5b5c5e', hemiF: 1.3, sol: '#c3d0ff', solF: 1.5, angulo: [14, 25, 12], grama: '#6d8f72', areia: '#b3aaa4', mar: '#35638f', pedra: '#a9adb1', borda: '#cfd2d4', exp: 1.1, bloom: 0.26, sala: 30, aceso: 1.0, ambiente: 0.24 },
 };
@@ -98,8 +100,8 @@ const REVELA = {
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, 1.04); c = mix(c * vec3(0.95, 0.985, 1.05), c * vec3(1.03, 1.0, 0.955), smoothstep(0.12, 0.75, l)); c = (c - 0.5) * 1.07 + 0.505;
-      vec2 d = vUv - 0.5; c *= 1.0 - smoothstep(0.16, 0.62, dot(d, d)) * 0.34; gl_FragColor = vec4(c, 1.0); }`,
+      c = mix(vec3(l), c, 1.1); c = mix(c * vec3(0.95, 0.985, 1.05), c * vec3(1.03, 1.0, 0.955), smoothstep(0.12, 0.75, l)); c = (c - 0.5) * 1.07 + 0.505;
+      vec2 d = vUv - 0.5; c *= 1.0 - smoothstep(0.16, 0.62, dot(d, d)) * 0.2; gl_FragColor = vec4(c, 1.0); }`,
 };
 
 export class Mundo {
@@ -121,7 +123,8 @@ export class Mundo {
   private alvos: Alvo[]; private aneis = new Map<PontoId, THREE.Mesh>(); private objetivo: AlvoId | null = null; private seta!: THREE.Mesh; private marca!: THREE.Mesh;
   private rastro: THREE.Vector3[] = []; private cliente: { b: Boneco; pos: THREE.Vector3 } | null = null;
   private npcs = new Map<string, Npc>(); private janete: Boneco;
-  private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Mesh[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0 };
+  private negaEl: HTMLDivElement | null = null; private proxSorte = 25; private veu: HTMLDivElement | null = null; private cortarCamera = false;
+  private cao = { raiz: new THREE.Group(), pernas: [] as THREE.Mesh[], rabo: new THREE.Group(), cabeca: new THREE.Group(), pos: new V3(6, 0.05, 11), caminho: [] as Ponto[], espera: 2, feliz: 0, rumo: 0, corre: false, deita: 0, proxCorrida: 35, lambe: 0, indoLamber: false, tombo: 0, miolo: new THREE.Group(), lingua: null as THREE.Mesh | null, zz: 0 };
   private salaAgora: SalaId | null = null; private negou = 0; private meuRecado = ''; private bolaV = new V3(); private golT = 0;
   private rua = new Map<string, NaRua>(); private fogo: FogoDeChao; private fogoEl: HTMLDivElement; private moedaPos: Ponto[] = []; private moedaMalha!: THREE.InstancedMesh; private moedaFora = new Set<number>();
   private aperto: { id: string; t: number; fim: () => void } | null = null; private seguePet = false; private giro: { t: number; de: number; volta: number; fim: () => void } | null = null; private grupoIlhas = new THREE.Group(); private poste: THREE.Group | null = null; private placasIlha: { el: HTMLDivElement; p: THREE.Vector3 }[] = []; private publicado = { x: 0, z: 0, t: 0, anda: false };
@@ -186,14 +189,30 @@ export class Mundo {
     this.malhaPart = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), N_PART); this.malhaPart.frustumCulled = false; this.malhaPart.count = 0; this.malhaPart.setColorAt(0, new THREE.Color());
     this.cena.add(this.marca, this.seta, this.malhaPart);
   }
-  /** O caramelo da Sede: passeia pela praça e gosta de carinho */
+  /** A Nega, a cachorra da Nox: preta, de olho caramelo, gordinha e de rabo grosso. Sorri, abana o rabo pra todo mundo,
+   *  de vez em quando dá uma corridinha e depois deita pra descansar um tempão. Gosta de carinho. */
   private montarCao() {
-    const c = this.cao; const m = (g: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, pai: THREE.Object3D = c.raiz) => { const q = new THREE.Mesh(g, this.ob.mat(cor)); q.position.set(x, y, z); q.castShadow = !this.op.leve; pai.add(q); return q; };
-    const pelo = '#d9964a'; const corpo = m(new THREE.CapsuleGeometry(0.17, 0.4, 5, 12), pelo, 0, 0.42, 0); corpo.rotation.x = Math.PI / 2; m(new THREE.CapsuleGeometry(0.13, 0.3, 4, 10), '#f0c48a', 0, 0.36, 0.03).rotation.x = Math.PI / 2;
-    c.cabeca.position.set(0, 0.62, 0.36); c.raiz.add(c.cabeca); m(new THREE.SphereGeometry(0.2, 16, 12), pelo, 0, 0.06, 0, c.cabeca); m(new THREE.CapsuleGeometry(0.085, 0.1, 4, 10), '#f0c48a', 0, 0.0, 0.2, c.cabeca).rotation.x = Math.PI / 2; m(new THREE.SphereGeometry(0.045, 8, 8), '#2a1c18', 0, 0.045, 0.33, c.cabeca);
-    for (const s of [-1, 1]) { m(new THREE.SphereGeometry(0.032, 8, 8), '#2a1c18', s * 0.085, 0.11, 0.165, c.cabeca); const o = m(new THREE.CapsuleGeometry(0.055, 0.12, 3, 8), '#a8642c', s * 0.18, 0.1, -0.02, c.cabeca); o.rotation.z = s * 0.7; for (const z of [-0.2, 0.2]) c.pernas.push(m(new THREE.CapsuleGeometry(0.05, 0.2, 3, 8), pelo, s * 0.1, 0.17, z)); }
-    c.rabo.position.set(0, 0.52, -0.32); m(new THREE.CapsuleGeometry(0.035, 0.24, 3, 8), '#a8642c', 0, 0.13, -0.05, c.rabo).rotation.x = -0.4; c.raiz.add(c.rabo); m(new THREE.TorusGeometry(0.15, 0.028, 6, 18), '#ff3f5f', 0, 0.55, 0.26).rotation.x = 0.9;
-    c.raiz.scale.setScalar(1.25); this.cena.add(c.raiz);
+    const c = this.cao; const k = c.miolo; k.position.y = 0.43; c.raiz.add(k);
+    const m = (g: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, pai: THREE.Object3D = k, brilho = 0) => { const q = new THREE.Mesh(g, this.ob.mat(cor, brilho, brilho > 0, true)); q.position.set(x, y, z); q.castShadow = !this.op.leve; pai.add(q); return q; };
+    const pelo = '#211d20'; const focinho = '#2f2a2d';
+    // corpo roliço (mais largo que alto) e a barriga
+    const corpo = m(new THREE.CapsuleGeometry(0.21, 0.4, 6, 14), pelo, 0, 0, 0); corpo.rotation.x = Math.PI / 2; corpo.scale.set(1.18, 1, 1.05);
+    m(new THREE.CapsuleGeometry(0.17, 0.3, 4, 10), '#2a2528', 0, -0.07, 0.02).rotation.x = Math.PI / 2;
+    // cabeça: focinho largo, nariz brilhando, olho caramelo e a boca aberta com a língua de fora
+    c.cabeca.position.set(0, 0.21, 0.38); k.add(c.cabeca); m(new THREE.SphereGeometry(0.21, 18, 14), pelo, 0, 0.06, 0, c.cabeca).scale.set(1.05, 0.95, 1);
+    m(new THREE.CapsuleGeometry(0.095, 0.1, 4, 10), focinho, 0, -0.005, 0.19, c.cabeca).rotation.x = Math.PI / 2; m(new THREE.SphereGeometry(0.048, 10, 8), '#0c0a0b', 0, 0.035, 0.335, c.cabeca, 0.15);
+    c.lingua = m(new THREE.CapsuleGeometry(0.04, 0.07, 3, 8), '#e9707f', 0, -0.085, 0.27, c.cabeca); c.lingua.rotation.x = 0.35; m(new THREE.BoxGeometry(0.13, 0.02, 0.05), '#140f12', 0, -0.06, 0.25, c.cabeca);
+    for (const s of [-1, 1]) {
+      m(new THREE.SphereGeometry(0.036, 10, 8), '#c98a3a', s * 0.09, 0.11, 0.17, c.cabeca); m(new THREE.SphereGeometry(0.018, 8, 6), '#120d0b', s * 0.092, 0.112, 0.2, c.cabeca); m(new THREE.SphereGeometry(0.008, 6, 4), '#ffffff', s * 0.085, 0.124, 0.21, c.cabeca);
+      const o = m(new THREE.CapsuleGeometry(0.06, 0.13, 3, 8), '#1a1719', s * 0.19, 0.06, -0.03, c.cabeca); o.rotation.z = s * 0.35; o.rotation.x = 0.25;
+      for (const z of [-0.2, 0.2]) c.pernas.push(m(new THREE.CapsuleGeometry(0.065, 0.15, 3, 8), pelo, s * 0.12, -0.27, z));
+    }
+    // o rabo: grosso na base (a metade já tá ficando gordinha) e afinando na ponta
+    c.rabo.position.set(0, 0.07, -0.36); const r1 = m(new THREE.CapsuleGeometry(0.065, 0.14, 4, 10), pelo, 0, 0.08, -0.04, c.rabo); r1.rotation.x = -0.55; const r2 = m(new THREE.CapsuleGeometry(0.035, 0.14, 3, 8), pelo, 0, 0.2, -0.12, c.rabo); r2.rotation.x = -0.35; k.add(c.rabo);
+    // coleira da casa com a plaquinha dourada
+    m(new THREE.TorusGeometry(0.17, 0.03, 6, 18), '#ff3f5f', 0, 0.15, 0.27).rotation.x = 0.9; m(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 12), '#f2c14e', 0, 0.03, 0.38, k, 0.3).rotation.x = Math.PI / 2;
+    c.raiz.scale.setScalar(1.3); this.cena.add(c.raiz);
+    const nome = document.createElement('div'); nome.className = 'sd-nome sd-nega'; nome.textContent = 'Nega'; this.camadaTexto.appendChild(nome); this.negaEl = nome;
   }
   /** Moedas no chão */
   private montarMoedas() {
@@ -260,8 +279,9 @@ export class Mundo {
   travar(v: boolean, painel: AlvoId | null = null) { this.travado = v; this.emPainel = painel; if (v) { this.teclas.clear(); this.alav.set(0, 0); this.caminho = []; this.gesto = 0; } }
   /** Tela de entrada: câmera de perto, boneco de frente */
   naEntrada(v: boolean) { if (this.entrada && !v) this.eu.acenar(1.2); this.entrada = v; }
-  irPara(id: PontoId, usar = false) {
+  irPara(id: PontoId, usar = false, pular = false) {
     const a = this.alvos.find((q) => q.id === id); if (!a) return;
+    if (pular && Math.hypot(a.x - this.pos.x, a.z - this.pos.z) > 4) { this.pulo(a.x, a.z, () => { if (usar) this.op.aoUsar(id); }); return; }
     if (Math.hypot(a.x - this.pos.x, a.z - this.pos.z) < 0.6) { if (usar) this.op.aoUsar(id); return; }
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, a.x, a.z); this.usarAoChegar = usar ? id : null; this.gesto = 0; this.marcar(a.x, a.z);
   }
@@ -283,11 +303,19 @@ export class Mundo {
     return this.alvos.find((a) => a.id === id) || null;
   }
   /** Vai até um bichinho ou um colega (que podem estar andando) e usa quando chegar */
-  irAte(id: AlvoId) {
+  irAte(id: AlvoId, pular = false) {
     const o = this.ondeFica(id); if (!o) return; if (id.startsWith('cliente:')) { const b = this.rua.get(id.slice(8))!; b.caminho = []; b.espera = 14; }
     if (Math.hypot(o.x - this.pos.x, o.z - this.pos.z) < 1.9) { this.op.aoUsar(id); return; }
     let m: Ponto | null = null; let d0 = Infinity; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const x = o.x + Math.cos(a) * 1.35; const z = o.z + Math.sin(a) * 1.35; const d = Math.hypot(x - this.pos.x, z - this.pos.z); if (!this.grade.bate(x, z) && d < d0) { d0 = d; m = [x, z]; } } if (!m) return;
+    if (pular && d0 > 4) { const [x, z] = m; this.pulo(x, z, () => this.op.aoUsar(id)); return; }
     this.caminho = this.grade.rota(this.pos.x, this.pos.z, m[0], m[1]); this.usarAoChegar = id; this.gesto = 0; this.marcar(m[0], m[1]);
+  }
+  /** Vai num pulo: a tela escurece, a pessoa troca de lugar e clareia. É o que o mapa usa: ninguém perde tempo atravessando a cidade. */
+  private pulo(x: number, z: number, depois?: () => void) {
+    if (!this.veu) { this.veu = document.createElement('div'); this.veu.className = 'sd-veu'; this.el.appendChild(this.veu); }
+    const veu = this.veu; const troca = () => { this.caminho = []; this.usarAoChegar = null; this.pos.set(x, 0.05, z); this.eu.raiz.position.copy(this.pos); this.cortarCamera = true; this.op.aoAndar?.(x, z); };
+    if (this.op.semMovimento) { troca(); depois?.(); return; }
+    veu.classList.add('on'); this.depois(200, () => { troca(); this.depois(80, () => veu.classList.remove('on')); this.depois(300, () => depois?.()); });
   }
 
   // ── os clientes na rua ──
@@ -507,10 +535,55 @@ export class Mundo {
     });
   }
 
+  /** Quem tá mais perto da Nega agora (a gente ou um colega), pra ela ir lamber */
+  private genteDaNega(raio: number): THREE.Vector3 | null {
+    const c = this.cao; let melhor: THREE.Vector3 | null = null; let d = raio;
+    const ve = (p: THREE.Vector3) => { const q = Math.hypot(p.x - c.pos.x, p.z - c.pos.z); if (q < d) { d = q; melhor = p; } };
+    ve(this.pos); this.npcs.forEach((n) => { if (!n.fora) ve(n.b.raiz.position); }); return melhor;
+  }
+  /** A cena de sorte: a câmera fecha na Nega lambendo, o boneco faz carinho e ri, e no fim cai o bônus. Rara de propósito. */
+  private talvezSorte() {
+    const c = this.cao; if (this.tempo < this.proxSorte || Math.random() > 0.5) return; if (this.genteDaNega(1.9) !== this.pos) return;
+    if (this.travado || this.emPainel || this.cinema || this.depo || this.entrada || this.passeando || this.voo || this.plano || this.salaAgora === 'ligacao' || this.op.podeSorteNega?.() === false) return;
+    this.proxSorte = this.tempo + 240; this.caminho = []; c.lambe = 2.6; c.feliz = 0.5;
+    this.rumo = Math.atan2(c.pos.x - this.pos.x, c.pos.z - this.pos.z); this.eu.acenar(2); this.depois(700, () => this.eu.falar('Hahaha! Nega!', 2));
+    if (!this.op.semMovimento) { const meio = this.pos.clone().lerp(c.pos, 0.5).setY(0.85); const lado = new V3(c.pos.z - this.pos.z, 0, this.pos.x - c.pos.x).normalize(); this.cinema = { ate: this.tempo + 2.6, olhar: meio, de: meio.clone().addScaledVector(lado, 3.4).add(new V3(0, 1.5, 1.2)) }; }
+    this.depois(2300, () => { const cor = new THREE.Color('#ffd04a'); for (let i = 0; i < 12; i++) this.solta(this.pos.clone().setY(1.6), new V3((Math.random() - 0.5) * 1.6, 2 + Math.random(), (Math.random() - 0.5) * 1.6), 1.2, cor, 0.12, 2.2); this.op.aoSorteNega?.(); });
+  }
   private passoCao(dt: number) {
-    const c = this.cao; c.feliz = Math.max(0, c.feliz - dt); let anda = false;
-    if (c.feliz > 0) { this.virar(c.raiz, Math.atan2(this.pos.x - c.pos.x, this.pos.z - c.pos.z), dt); c.caminho = []; } else if (c.caminho.length) { const r = this.seguir(c.pos, c.caminho, (this.seguePet && c.pos.distanceTo(this.pos) > 5 ? 9 : 3) * dt); if (r !== null) this.virar(c.raiz, r, dt); anda = true; } else { c.espera -= dt; if (c.espera <= 0 && !(this.seguePet && c.pos.distanceTo(this.pos) < 3)) { const perto = this.seguePet || (c.pos.distanceTo(this.pos) < 16 && Math.random() < 0.55); const [x, z] = perto ? [this.pos.x + (Math.random() - 0.5) * 4, this.pos.z + 1.2] : RUA[Math.floor(Math.random() * RUA.length)]; c.caminho = this.grade.rota(c.pos.x, c.pos.z, x, z); c.espera = this.seguePet ? 0.4 : 2 + Math.random() * 5; } }
-    c.raiz.position.copy(c.pos); const f = this.tempo * (anda ? 13 : 0); c.pernas.forEach((q, i) => { q.rotation.x = anda ? Math.sin(f + (i % 3 ? Math.PI : 0)) * 0.7 : 0; }); c.rabo.rotation.z = Math.sin(this.tempo * (c.feliz > 0 ? 24 : 9)) * (c.feliz > 0 ? 0.9 : 0.45); c.raiz.position.y = 0.05 + (c.feliz > 0 ? Math.abs(Math.sin(this.tempo * 9)) * 0.22 : 0); c.cabeca.rotation.z = Math.sin(this.tempo * 0.9) * 0.12;
+    const c = this.cao; c.feliz = Math.max(0, c.feliz - dt); let anda = false; c.proxCorrida -= dt;
+    if (c.feliz > 0) { c.deita = 0; c.lambe = Math.max(c.lambe, 0.6); } // carinho acorda e ganha lambida
+    const perto = this.genteDaNega(1.7);
+    if (c.lambe > 0) { // parou em alguém e tá lambendo
+      c.lambe -= dt; c.caminho = []; c.corre = false; if (perto) this.virar(c.raiz, Math.atan2(perto.x - c.pos.x, perto.z - c.pos.z), dt);
+      if (Math.random() < dt * 3) this.solta(c.pos.clone().setY(1.05), new V3((Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 0.5, (Math.random() - 0.5) * 0.6), 0.9, new THREE.Color('#ff7a9a'), 0.1, -0.4);
+      if (c.lambe <= 0 && Math.random() < 0.35) c.deita = 16 + Math.random() * 22; // às vezes se joga ali mesmo
+    } else if (c.deita > 0) c.deita -= dt;
+    else if (c.caminho.length) {
+      const vel = c.corre ? 9.5 : this.seguePet && c.pos.distanceTo(this.pos) > 5 ? 9 : 3; const r = this.seguir(c.pos, c.caminho, vel * dt); if (r !== null) this.virar(c.raiz, r, dt); anda = true;
+      if (!c.caminho.length) { if (c.corre) { c.corre = false; c.deita = 22 + Math.random() * 26; } else if (c.indoLamber && this.genteDaNega(1.9)) { c.lambe = 2.4 + Math.random() * 1.2; this.talvezSorte(); } c.indoLamber = false; }
+    } else {
+      c.espera -= dt;
+      if (c.proxCorrida <= 0 && !this.seguePet) { // a corridinha: uns 20 metros de uma vez, e depois cansa
+        const longe = RUA.filter(([x, z]) => Math.hypot(x - c.pos.x, z - c.pos.z) > 12 && Math.hypot(x - c.pos.x, z - c.pos.z) < 26); const [x, z] = longe.length ? longe[Math.floor(Math.random() * longe.length)] : RUA[0];
+        c.caminho = this.grade.rota(c.pos.x, c.pos.z, x, z); c.corre = c.caminho.length > 0; c.proxCorrida = 55 + Math.random() * 60;
+      } else if (c.espera <= 0 && !(this.seguePet && c.pos.distanceTo(this.pos) < 3)) {
+        // vai até alguém (a gente ou um colega) ou passeia pela praça
+        const alguem = this.seguePet ? this.pos : Math.random() < 0.6 ? this.genteDaNega(16) : null;
+        const [x, z] = alguem ? [alguem.x + (Math.random() - 0.5) * 1.2, alguem.z + 0.9] : RUA[Math.floor(Math.random() * RUA.length)];
+        c.caminho = this.grade.rota(c.pos.x, c.pos.z, x, z); c.indoLamber = !!alguem && !this.seguePet; c.espera = this.seguePet ? 0.4 : 2 + Math.random() * 5;
+      }
+    }
+    // abana o rabo pra quem chega perto; deitada, se joga de lado e dorme
+    const gente = !!this.genteDaNega(3); const deitada = c.deita > 0; c.tombo += ((deitada ? 1 : 0) - c.tombo) * Math.min(1, dt * (deitada ? 9 : 5));
+    c.raiz.position.copy(c.pos); const f = this.tempo * (anda ? (c.corre ? 22 : 13) : 0);
+    c.pernas.forEach((q, i) => { q.rotation.x = anda ? Math.sin(f + (i % 3 ? Math.PI : 0)) * (c.corre ? 1.0 : 0.7) : deitada ? Math.sin(this.tempo * 0.7 + i) * 0.08 : 0; });
+    const abana = c.feliz > 0 || c.lambe > 0 ? 24 : gente && !deitada ? 17 : deitada ? 1.6 : 8; c.rabo.rotation.z = Math.sin(this.tempo * abana) * (deitada ? 0.12 : c.feliz > 0 || gente || c.lambe > 0 ? 0.85 : 0.4);
+    c.miolo.rotation.z = c.tombo * 1.42; c.miolo.position.y = 0.43 - c.tombo * 0.17 + (deitada ? Math.sin(this.tempo * 1.6) * 0.006 : 0);
+    c.raiz.position.y = 0.05 + (c.feliz > 0 ? Math.abs(Math.sin(this.tempo * 9)) * 0.22 : c.corre ? Math.abs(Math.sin(this.tempo * 11)) * 0.08 : 0);
+    const lambendo = c.lambe > 0; c.cabeca.rotation.z = deitada ? 0 : Math.sin(this.tempo * 0.9) * 0.12; c.cabeca.rotation.x = lambendo ? -0.2 + Math.sin(this.tempo * 15) * 0.22 : 0; c.cabeca.position.z = 0.38 + (lambendo ? Math.max(0, Math.sin(this.tempo * 15)) * 0.05 : 0);
+    if (c.lingua) { c.lingua.scale.y = lambendo ? 1.5 + Math.sin(this.tempo * 15) * 0.4 : deitada ? 0.6 : 1; c.lingua.position.z = 0.27 + (lambendo ? 0.03 : 0); }
+    if (deitada) { c.zz -= dt; if (c.zz <= 0) { c.zz = 1.4; this.solta(c.pos.clone().setY(0.85), new V3(0.15, 0.55, 0), 2.2, new THREE.Color('#dfe6ff'), 0.09, -0.05); } }
   }
 
   private passoBola(dt: number) {
@@ -563,6 +636,7 @@ export class Mundo {
     if (this.voo) { const l = Math.max(1, 1.62 / this.camera.aspect); p.set(6, 82 * l, 27 + 74 * l); o.set(6, 0, 27); v = this.op.semMovimento ? 60 : 1.9; }
     if (this.depo) { const t = this.op.semMovimento ? 0 : this.tempo; p.set(this.pos.x + 0.62 + Math.sin(t * 0.7) * 0.03 + Math.sin(t * 1.9) * 0.012, 1.98 + Math.sin(t * 0.9) * 0.018, this.pos.z + (em ? 3.9 : 2.75)); o.set(this.pos.x - (em ? 0 : 0.3), 1.68, this.pos.z); v = this.op.semMovimento ? 60 : 7; }
     if (this.cinema) { if (this.tempo < this.cinema.ate) { p.copy(this.cinema.de); o.copy(this.cinema.olhar); v = 2.6; } else this.cinema = null; }
+    if (this.cortarCamera) { this.cortarCamera = false; v = 1e4; }
     const f = 1 - Math.exp(-dt * v); this.camPos.lerp(p, f); this.camOlhar.lerp(o, f); this.camera.position.copy(this.camPos); this.camera.lookAt(this.camOlhar);
     if (this.plano) { const h = this.voo ? 40 : (em ? 15 : 11.5) * this.zoom; const w = (h * this.larg) / this.alt; this.orto.left = -w; this.orto.right = w; this.orto.top = h; this.orto.bottom = -h; this.orto.updateProjectionMatrix(); const passo = (2 * h) / (this.alt / Math.max(2, Math.round(this.alt / 300))); const ax = this.voo ? 6 : this.travado && this.emPainel && !em ? this.pos.x + w * 0.3 : this.pos.x; const az = this.voo ? 18 : this.travado && this.emPainel && em ? this.pos.z + h * 0.55 : this.pos.z; this.camOlhar.set(Math.round(ax / passo) * passo, 0, Math.round(az / passo) * passo); this.orto.position.set(this.camOlhar.x, 40, this.camOlhar.z + 34); this.orto.lookAt(this.camOlhar.x, 0, this.camOlhar.z - 0.8); this.orto.updateMatrixWorld(); }
     const a = this.luz.angulo; const cx = this.cinema ? PREDIO.x : this.pos.x; const cz = this.cinema ? PREDIO.z + 8 : this.pos.z - 4; const g = 50 / 2048; const sx = Math.round(cx / g) * g; const sz = Math.round(cz / g) * g; this.sol.target.position.set(sx, 0, sz); this.sol.position.set(sx + a[0], a[1], sz + a[2]); this.cen.ceu.position.set(this.camPos.x * 0.6, 0, this.camPos.z * 0.6);
@@ -574,6 +648,7 @@ export class Mundo {
     this.placasIlha.forEach((q) => { const [x, y, ok] = this.naTela(q.p); const ver = ok && !this.entrada && !this.depo && (this.voo || this.pos.x > 33); q.el.style.display = ver ? '' : 'none'; if (ver) q.el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; });
     this.placas2D.forEach((q) => { const [x, y, ok] = (this.plano || this.voo) && !this.entrada && !this.depo ? this.naTela(q.p) : [0, 0, false]; q.el.style.display = ok ? '' : 'none'; if (ok) q.el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; });
     this.rua.forEach((v) => { p.copy(v.pos); p.y = 2.32; const [x, y, ok] = this.naTela(p); const d = Math.hypot(v.pos.x - this.pos.x, v.pos.z - this.pos.z); const ver = ok && !this.cinema && !this.entrada && !v.preso && d < 7; v.el.style.display = ver ? '' : 'none'; if (ver) v.el.style.transform = `translate(-50%,0) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; });
+    if (this.negaEl) { const c = this.cao; p.copy(c.pos); p.y = c.deita > 0 ? 0.95 : 1.3; const [x, y, ok] = this.naTela(p); const ver = ok && !this.cinema && !this.entrada && !this.depo && !this.voo && c.pos.distanceTo(this.pos) < 9; this.negaEl.style.display = ver ? '' : 'none'; if (ver) { this.negaEl.textContent = c.deita > 0 ? 'Nega 💤' : 'Nega'; this.negaEl.style.transform = 'translate(-50%,-100%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; } }
     { p.set(FOGO.x, 3.9, FOGO.z); const [x, y, ok] = this.naTela(p); const ver = ok && !this.entrada && Math.hypot(FOGO.x - this.pos.x, FOGO.z - this.pos.z) < 24; this.fogoEl.style.display = ver ? '' : 'none'; if (ver) this.fogoEl.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
     poe(this.eu); poe(this.janete); this.npcs.forEach((n) => poe(n.b)); if (this.cliente) poe(this.cliente.b);
     this.avisos = this.avisos.filter((a) => { a.t += dt; a.p.y += dt * 0.75; const [x, y] = this.naTela(a.p); a.el.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; a.el.style.opacity = String(Math.min(1, (2.3 - a.t) * 1.6)); if (a.t > 2.3) { a.el.remove(); return false; } return true; });

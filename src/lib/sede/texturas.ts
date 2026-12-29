@@ -32,12 +32,23 @@ const DESENHOS: Record<string, Desenho> = {
       g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 2; g.strokeRect(i * q, j * q, q, q);
     }
   },
+  /** Calçada de Barcelona: ladrilho hidráulico cinza com a flor em relevo. Quatro cantos fecham um círculo entre ladrilhos. */
   pedra: (g, n, r) => {
-    g.fillStyle = cinza(186); g.fillRect(0, 0, n, n); const q = n / 8;
-    for (let j = 0; j < 8; j++) for (let i = -1; i < 5; i++) {
-      const x = i * q * 2 + (j % 2 ? q : 0); const c = 214 + Math.floor(r() * 34); g.fillStyle = `rgb(${c},${c - 3 - Math.floor(r() * 5)},${c - 9 - Math.floor(r() * 7)})`; g.beginPath(); g.roundRect(x + 1.5, j * q + 1.5, q * 2 - 3, q - 3, 4); g.fill();
-      for (let k = 0; k < 12; k++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '90,70,50'},${0.04 + r() * 0.07})`; const s = 1 + r() * 5; g.fillRect(x + r() * q * 2, j * q + r() * q, s, s); }
-      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x + 4, j * q + 2.5, q * 2 - 9, 1.4); g.fillStyle = 'rgba(60,40,20,.12)'; g.fillRect(x + 4, j * q + q - 4, q * 2 - 9, 1.4);
+    const t = 8; const q = n / t; g.fillStyle = cinza(150); g.fillRect(0, 0, n, n);
+    for (let j = 0; j < t; j++) for (let i = 0; i < t; i++) {
+      const x = i * q; const y = j * q; const c = 214 + Math.floor(r() * 16); const cx = x + q / 2; const cy = y + q / 2;
+      g.fillStyle = cinza(c); g.fillRect(x + 1.2, y + 1.2, q - 2.4, q - 2.4);
+      g.save(); g.beginPath(); g.rect(x + 1.2, y + 1.2, q - 2.4, q - 2.4); g.clip();
+      // pétalas nas diagonais (claras) e o miolo (escuro), como a flor do panot
+      g.fillStyle = cinza(Math.min(255, c + 14));
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + (k * Math.PI) / 2; g.beginPath(); g.ellipse(cx + Math.cos(a) * q * 0.2, cy + Math.sin(a) * q * 0.2, q * 0.17, q * 0.075, a, 0, 7); g.fill(); }
+      g.fillStyle = cinza(c - 22); g.beginPath(); g.arc(cx, cy, q * 0.075, 0, 7); g.fill();
+      // quartos de círculo nos cantos: com o vizinho, vira um círculo inteiro
+      g.strokeStyle = cinza(c - 18); g.lineWidth = q * 0.045;
+      for (const [ax, ay] of [[x, y], [x + q, y], [x, y + q], [x + q, y + q]]) { g.beginPath(); g.arc(ax, ay, q * 0.2, 0, 7); g.stroke(); }
+      for (let k = 0; k < 10; k++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '60,60,64'},${0.03 + r() * 0.05})`; const sz = 1 + r() * 4; g.fillRect(x + r() * q, y + r() * q, sz, sz); }
+      g.restore();
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 2, y + 1.6, q - 4, 1.2);
     }
   },
   cimento: (g, n, r) => {

@@ -16,14 +16,16 @@ const MATERIAL: Record<string, string> = {
   '#25d0b8': '#4b8179', '#5fd0c5': '#86a39b', '#4bb8ad': '#6b8a83', '#5fe3c0': '#7ba091', '#1f6b68': '#5b4636', '#3fe08a': '#5d8f6c', '#63d17f': '#6f9669', '#3fae62': '#4a7d55', '#a6f0c4': '#b3c7b2',
   '#8f6be0': '#5a6673', '#7a55cf': '#4d5965', '#a88bf0': '#76838f', '#b48cff': '#8a8595', '#d6bfff': '#c5bec2', '#f1e6ff': '#e3ded9', '#6d4bbf': '#5b4636', '#3a1c3a': '#33302f', '#2d2440': '#2b2c33', '#3b2f55': '#30333a', '#2a2338': '#26282e', '#1d1026': '#1c1b1e', '#3b3350': '#34363e',
   '#ff8a3d': '#b06c43', '#ff9a6b': '#b98463', '#ff6b4a': '#a85a43', '#ff9a3d': '#b27946', '#c98650': '#a5764b', '#d9a066': '#b48658', '#8a5c3a': '#6f4e36', '#6e4422': '#5c4029', '#8a5a30': '#765032', '#c9694a': '#a8644c', '#b0553a': '#96543d',
-  '#fff3e4': '#ebe4d8', '#fffaf0': '#f1ede5', '#fff6ea': '#eee8de', '#f7e3c8': '#d3b58e', '#fff': '#f2f0ec',
+  // brancos modernos: concreto claro e reboco branco, sem o bege de antes
+  '#fff3e4': '#eeece8', '#fffaf0': '#f5f4f1', '#fff6ea': '#f1efeb', '#f7e3c8': '#d3b58e', '#fff': '#f7f7f5',
 };
 const AREIA = new THREE.Color('#cdb79a'); const LAMPADA = new THREE.Color('#ffdfae');
 const guardadas = new Map<string, string>(); const LUZ_ACESA = 0.45;
 export function suave(cor: string, forca = 1): string {
   const k = `${cor}${forca}`; const g = guardadas.get(k); if (g) return g;
   const c = new THREE.Color(forca === 1 ? MATERIAL[cor.toLowerCase()] || cor : cor); if (forca === LUZ_ACESA) { const r = `#${c.lerp(LAMPADA, 0.5).getHexString()}`; guardadas.set(k, r); return r; } const h = { h: 0, s: 0, l: 0 }; c.getHSL(h);
-  if (h.s > 0.12) { c.setHSL(h.h, h.s * (1 - 0.52 * forca * Math.min(1, h.s)), h.l + (0.5 - h.l) * 0.06 * forca); c.lerp(AREIA, 0.13 * forca); }
+  // moderno: menos areia por cima de tudo, a cor de cada material aparece
+  if (h.s > 0.12) { c.setHSL(h.h, h.s * (1 - 0.3 * forca * Math.min(1, h.s)), h.l + (0.5 - h.l) * 0.04 * forca); c.lerp(AREIA, 0.04 * forca); }
   const r = `#${c.getHexString()}`; guardadas.set(k, r); return r;
 }
 
@@ -37,8 +39,22 @@ interface Opcoes {
   /** quinas vivas em vez de arredondadas */
   dura?: boolean;
   liso?: boolean;
+  /** vidro: transparente, sem sombra (as divisórias das salas) */
+  vidro?: boolean;
 }
-type Forma = 'caixa' | 'macia' | 'cilindro' | 'esfera' | 'cone' | 'folha';
+type Forma = 'caixa' | 'macia' | 'cilindro' | 'esfera' | 'cone' | 'folha' | 'fronde';
+
+/** Folha de palmeira: um arco de comprimento 1 ao longo de +x, dobrado em V, com as pontas dos folíolos
+ *  serrilhadas. Uma geometria só pra todas as palmeiras (vira InstancedMesh, como o resto). */
+function fronde(leve: boolean): THREE.BufferGeometry {
+  const n = leve ? 9 : 16; const pos: number[] = []; const idx: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n; const y = 0.3 * Math.sin(t * Math.PI * 0.75) - 0.5 * t * t; const w = 0.17 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.08 + 0.04)), 0.65) * (i % 2 ? 1.25 : 0.85);
+    const dobra = w * 0.55; pos.push(t, y + 0.012, 0, t + 0.035, y - dobra, w, t + 0.035, y - dobra, -w);
+    if (i < n) { const a = i * 3; const b = a + 3; idx.push(a, a + 1, b, a + 1, b + 1, b, a, b, a + 2, a + 2, b, b + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 
 /** Copa de árvore: esfera amassada com relevo miúdo, em vez de pedra facetada */
 function folhagem(det: number): THREE.BufferGeometry {
@@ -49,7 +65,7 @@ function folhagem(det: number): THREE.BufferGeometry {
 
 export class Obra {
   blocos: Bloco[] = [];
-  private lotes = new Map<string, { forma: Forma; cor: string; brilho: number; liso: boolean; m: THREE.Matrix4[] }>();
+  private lotes = new Map<string, { forma: Forma; cor: string; brilho: number; liso: boolean; vidro: boolean; m: THREE.Matrix4[] }>();
   private mats = new Map<string, THREE.Material>();
   private geos: Record<Forma, THREE.BufferGeometry>;
   private acesos: { mat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial; base: number }[] = [];
@@ -62,6 +78,7 @@ export class Obra {
       esfera: leve ? new THREE.IcosahedronGeometry(0.5, 1) : new THREE.SphereGeometry(0.5, 18, 14),
       cone: new THREE.ConeGeometry(0.5, 1, leve ? 8 : 14),
       folha: folhagem(leve ? 1 : 2),
+      fronde: fronde(leve),
     };
   }
 
@@ -81,9 +98,9 @@ export class Obra {
   acender(f: number) { this.acesos.forEach(({ mat, base }) => { mat.emissiveIntensity = base * f; }); }
 
   private por(forma: Forma, cor: string, m: THREE.Matrix4, o: Opcoes) {
-    const k = `${forma}|${cor}|${o.brilho || 0}|${!!o.liso}`;
+    const k = `${forma}|${cor}|${o.brilho || 0}|${!!o.liso}|${!!o.vidro}`;
     let l = this.lotes.get(k);
-    if (!l) { l = { forma, cor, brilho: o.brilho || 0, liso: !!o.liso, m: [] }; this.lotes.set(k, l); }
+    if (!l) { l = { forma, cor, brilho: o.brilho || 0, liso: !!o.liso, vidro: !!o.vidro, m: [] }; this.lotes.set(k, l); }
     l.m.push(m);
   }
   private matriz(x: number, y: number, z: number, w: number, h: number, d: number, o: Opcoes) {
@@ -107,25 +124,34 @@ export class Obra {
   bola(cor: string, x: number, y: number, z: number, w: number, h = w, d = w, o: Opcoes = {}) { this.por('esfera', cor, this.matriz(x, y, z, w, h, d, o), o); return this; }
   cone(cor: string, x: number, y: number, z: number, raio: number, h: number, o: Opcoes = {}) { this.por('cone', cor, this.matriz(x, y + h / 2, z, raio * 2, h, raio * 2, o), o); return this; }
   folha(cor: string, x: number, y: number, z: number, w: number, h = w, d = w, o: Opcoes = {}) { this.por('folha', cor, this.matriz(x, y, z, w, h, d, o), o); return this; }
+  /** Folha de palmeira saindo de (x, y, z): `giro` pra que lado aponta, `sobe` o quanto ela levanta (negativo cai) */
+  fronde(cor: string, x: number, y: number, z: number, comprimento: number, giro: number, sobe = 0) { this.por('fronde', cor, this.matriz(x, y, z, comprimento, comprimento, comprimento * 1.15, { giro, tomba: sobe }), {}); return this; }
 
   /** Entrega o que foi montado. Com `grupo`, a peça vai pra ele (parede que abaixa, por exemplo).
    *  `some`: em vez de abaixar com a parede, a peça some (telhado). */
   fechar(grupo: THREE.Object3D = this.alvo, some = false) {
     this.lotes.forEach((l) => {
-      const mat = this.mat(l.cor, l.brilho, l.liso);
-      const malha = new THREE.InstancedMesh(this.geos[l.forma], l.forma === 'folha' ? this.plano(mat, l.cor) : mat, l.m.length);
+      const mat = l.vidro ? this.vidro(l.cor) : this.mat(l.cor, l.brilho, l.liso);
+      const malha = new THREE.InstancedMesh(this.geos[l.forma], l.forma === 'folha' || l.forma === 'fronde' ? this.plano(mat, l.cor) : mat, l.m.length);
       l.m.forEach((m, i) => malha.setMatrixAt(i, m));
-      malha.castShadow = !this.leve && l.brilho < 0.6; malha.receiveShadow = !this.leve;
+      malha.castShadow = !this.leve && l.brilho < 0.6 && !l.vidro; malha.receiveShadow = !this.leve && !l.vidro; if (l.vidro) malha.renderOrder = 2;
       malha.computeBoundingSphere(); malha.userData.some = some;
       grupo.add(malha);
     });
     this.lotes.clear();
   }
+  /** Vidro das divisórias: um material só, transparente e com um reflexo frio. Barato: sem refração. */
+  private vidro(cor: string) {
+    const k = `vidro|${cor}`;
+    let v = this.mats.get(k) as THREE.MeshStandardMaterial | undefined;
+    if (!v) { v = new THREE.MeshStandardMaterial({ color: cor, transparent: true, opacity: this.leve ? 0.32 : 0.24, roughness: 0.05, metalness: 0.25, depthWrite: false }); this.mats.set(k, v); }
+    return v;
+  }
   /** Folhagem: fosca, sem brilho de plástico */
   private plano(m: THREE.Material, cor: string) {
     const k = `folha|${cor}`;
     let f = this.mats.get(k) as THREE.MeshStandardMaterial | undefined;
-    if (!f) { f = (m as THREE.MeshStandardMaterial).clone(); f.roughness = 0.95; f.flatShading = this.leve; this.mats.set(k, f); }
+    if (!f) { f = (m as THREE.MeshStandardMaterial).clone(); f.roughness = 0.95; f.flatShading = this.leve; f.side = THREE.DoubleSide; this.mats.set(k, f); }
     return f;
   }
 
@@ -140,9 +166,13 @@ export class Obra {
     c.forEach(([a, y, b, w, k], i) => this.folha(k, x + a * t, y * t, z + b * t, w * t, w * 0.86 * t, w * t, { giro: x * 1.7 + i * 1.1, tomba: i * 0.3 }));
   }
   coqueiro(x: number, z: number, t = 1) {
-    for (let i = 0; i < 7; i++) this.cil(i % 2 ? '#9c7350' : '#86603f', x + Math.sin(i * 0.22) * 0.55 * t, i * 0.56 * t, z, (0.2 - i * 0.014) * t, 0.6 * t, { solido: i === 0 });
-    const tx = x + 0.55 * t; const ty = 3.95 * t;
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + (i % 2) * 0.12; const cai = i % 2 ? 1 : 0.62; for (let k = 0; k < 6; k++) { const d = 0.2 + k * 0.33; const y = 0.2 + Math.sin(k * 0.55) * 0.22 * (2 - cai) - k * k * 0.052 * cai; this.cx(k % 2 ? '#6b9d5a' : '#7dac64', tx + Math.cos(a) * d * t, ty + y * t, z + Math.sin(a) * d * t, 0.5 * t, 0.035 * t, (0.56 - k * 0.07) * t, { giro: -a, tomba: 0.35 - k * 0.24 * cai }); } }
+    // tronco curvo, com anel a cada gomo, afinando pra cima
+    for (let i = 0; i < 9; i++) { const k = i / 8; const dx = Math.sin(k * 1.35) * 0.62 * t; this.cil(i % 2 ? '#a07a55' : '#8b6847', x + dx, i * 0.47 * t, z, (0.2 - k * 0.07) * t, 0.5 * t, { solido: i === 0 }); this.cil('#6f5238', x + dx, (i * 0.47 + 0.44) * t, z, (0.215 - k * 0.07) * t, 0.06 * t); }
+    const tx = x + Math.sin(1.35) * 0.62 * t; const ty = 4.25 * t;
+    // copa: folhas compridas em arco, umas pra cima e outras caindo, mais duas secas penduradas
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + (i % 3) * 0.17; const sobe = i % 3 === 0 ? 0.55 : i % 3 === 1 ? 0.18 : -0.08; const L = (2.0 + ((i * 7) % 5) * 0.13) * t; this.fronde(i % 2 ? '#4f8f45' : '#62a352', tx, ty, z, L, a, sobe); }
+    for (const a of [0.9, 3.6]) this.fronde('#a88a52', tx, ty - 0.12 * t, z, 1.5 * t, a, -0.95);
+    this.bola('#4a7a3a', tx, ty + 0.04 * t, z, 0.3 * t, 0.22 * t, 0.3 * t);
     for (let i = 0; i < 3; i++) this.bola('#6b4427', tx + Math.cos(i * 2.1) * 0.2 * t, ty - 0.14 * t, z + Math.sin(i * 2.1) * 0.2 * t, 0.26 * t);
   }
   cadeira(x: number, z: number, cor: string, giro = Math.PI) {

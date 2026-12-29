@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { suave, type Obra } from './obra';
-import type { Pose, Visual } from './salas';
+import type { Pose, Roupa, Visual } from './salas';
 
 export type Estado = 'parado' | 'andando' | 'patinete' | 'fone' | 'pressa' | 'bracos' | 'aperto' | Pose;
 
@@ -22,7 +22,7 @@ const torno = (k: string, perfil: [number, number][], leve: boolean) => geo(`v${
 const cranio = (leve: boolean) => geo(`cranio${leve}`, () => { const g = new THREE.SphereGeometry(0.42, leve ? 16 : 28, leve ? 12 : 22); const p = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.42; const b = Math.max(0, -y); p.setX(i, p.getX(i) * (1 - 0.3 * b * b)); p.setZ(i, p.getZ(i) * (1 - 0.16 * b * b) + b * 0.035 - Math.max(0, y) * 0.02); } g.computeVertexNormals(); return g; });
 
 /** Escala da cabeça em cada eixo: o rosto e o cabelo são desenhados grandes e reduzidos juntos */
-const CABECA: [number, number, number] = [0.272, 0.342, 0.312];
+const CABECA: [number, number, number] = [0.318, 0.4, 0.365];
 const materiais = new WeakMap<Obra, THREE.Material>();
 /** Um material só pra toda a gente: a cor de cada peça vai no vértice. Cada parte do corpo vira um desenho. */
 const matGente = (o: Obra) => { let m = materiais.get(o); if (!m) { m = o.leve ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }); materiais.set(o, m); } return m; };
@@ -58,14 +58,20 @@ export class Boneco {
   }
 
   private montar(v: Visual) {
-    const L = this.obra.leve; const calca = v.calca || '#3f4759'; const t = this.tronco; const c = this.cabeca; const social = v.camisa === '#2d2a45' || v.camisa === '#fff6ea' || !!v.calca; const paleto = new THREE.Color(v.camisa).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.32; const sapato = social ? '#4a352a' : '#efeae0';
+    const L = this.obra.leve; const t = this.tronco; const c = this.cabeca; const roupa: Roupa = v.roupa || 'camiseta'; const terno = roupa === 'terno'; const vestido = roupa === 'vestido';
+    // a camiseta de sempre segue como era (camisa escura ou branca = jeito social); as roupas compradas mandam no resto
+    const antigo = roupa === 'camiseta' && (v.camisa === '#2d2a45' || v.camisa === '#fff6ea' || !!v.calca);
+    const social = antigo || roupa === 'social' || terno || roupa === 'moletom'; const pe = antigo || roupa === 'social' || terno;
+    const corTronco = terno ? '#2b3142' : v.camisa; const calca = vestido ? v.pele : terno ? '#2b3142' : v.calca || '#3f4759'; const quadril = vestido ? v.camisa : calca;
+    const paleto = terno || (roupa === 'camiseta' && new THREE.Color(v.camisa).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.32); const sapato = pe ? '#4a352a' : vestido ? '#9a5a44' : '#efeae0';
     // tronco: camisa por cima da calça, cinto, pescoço e gola
-    this.p(torno('quadril', [[0.8, 0.09], [0.84, 0.15], [0.91, 0.176], [0.99, 0.164]], L), calca, 0, 0, 0, t).scale.z = 0.72;
-    this.p(torno('camisa', [[0.895, 0.186], [0.94, 0.187], [1.05, 0.172], [1.16, 0.17], [1.28, 0.188], [1.375, 0.189], [1.435, 0.152], [1.468, 0.09], [1.485, 0.066]], L), v.camisa, 0, 0, 0, t).scale.z = 0.68;
-    this.p(cil(0.054, 0.062, 0.13, L), v.pele, 0, 1.5, 0.004, t); const gola = this.p(aro(0.066, 0.014, Math.PI * 2), v.camisa, 0, 1.478, 0.006, t, { sombra: false }); gola.rotation.x = Math.PI / 2 + 0.16;
+    this.p(torno('quadril', [[0.8, 0.09], [0.84, 0.15], [0.91, 0.176], [0.99, 0.164]], L), quadril, 0, 0, 0, t).scale.z = 0.72;
+    this.p(torno('camisa', [[0.895, 0.186], [0.94, 0.187], [1.05, 0.172], [1.16, 0.17], [1.28, 0.188], [1.375, 0.189], [1.435, 0.152], [1.468, 0.09], [1.485, 0.066]], L), corTronco, 0, 0, 0, t).scale.z = 0.68;
+    this.p(cil(0.054, 0.062, 0.13, L), v.pele, 0, 1.5, 0.004, t); const gola = this.p(aro(0.066, 0.014, Math.PI * 2), terno ? '#f5f5f2' : corTronco, 0, 1.478, 0.006, t, { sombra: false }); gola.rotation.x = Math.PI / 2 + 0.16;
     if (paleto) for (const s of [-1, 1]) { const l = this.p(cx(0.05, 0.2, 0.012), '#1f2638', s * 0.038, 1.36, 0.121, t, { sombra: false }); l.rotation.set(-0.2, 0, s * 0.24); }
     // crachá: só quem trabalha na casa
     for (const s of [-1, 1]) this.p(cx(0.013, 0.26, 0.008), '#e0a93a', s * 0.034, 1.335, 0.127, this.cracha, { sombra: false }).rotation.set(-0.1, 0, s * 0.24); this.p(cx(0.078, 0.108, 0.01), '#fffaf0', 0, 1.155, 0.126, this.cracha, { sombra: false }); this.p(cx(0.078, 0.028, 0.014), '#c4506c', 0, 1.196, 0.126, this.cracha, { sombra: false }); t.add(this.cracha);
+    this.vestir(roupa, v, t, L);
     this.peito.scale.set(0.62, 1, 0.5); this.peito.position.y = 0.2; t.add(this.peito);
 
     // cabeça (desenhada com raio 0,42 e reduzida inteira)
@@ -87,19 +93,37 @@ export class Boneco {
     // braços e pernas, com junta
     [0, 1].forEach((i) => {
       const s = i ? 1 : -1; const [o, k, q, j, m] = [this.om[i], this.co[i], this.qu[i], this.jo[i], this.mao[i]];
-      o.position.set(s * 0.192, 1.392, 0); t.add(o); this.p(esf(0.066, L), v.camisa, -s * 0.014, -0.012, 0, o).scale.set(1, 0.92, 0.95); this.p(cil(0.06, 0.054, 0.23, L), v.camisa, 0, -0.13, 0, o);
-      k.position.y = -0.265; o.add(k); this.p(esf(0.05, L), social ? v.camisa : v.pele, 0, 0, 0, k); this.p(cil(social ? 0.052 : 0.046, social ? 0.043 : 0.034, 0.22, L), social ? v.camisa : v.pele, 0, -0.115, 0, k);
+      o.position.set(s * 0.192, 1.392, 0); t.add(o); this.p(esf(0.066, L), corTronco, -s * 0.014, -0.012, 0, o).scale.set(1, 0.92, 0.95); this.p(cil(0.06, 0.054, 0.23, L), corTronco, 0, -0.13, 0, o);
+      k.position.y = -0.265; o.add(k); this.p(esf(0.05, L), social ? corTronco : v.pele, 0, 0, 0, k); this.p(cil(social ? 0.052 : 0.046, social ? 0.043 : 0.034, 0.22, L), social ? corTronco : v.pele, 0, -0.115, 0, k);
       const palma = this.p(esf(0.05, L), v.pele, 0, -0.275, 0.004, k); palma.scale.set(0.62, 1.12, 0.86); this.p(cap(0.014, 0.035, L), v.pele, -s * 0.022, -0.262, 0.035, k, { sombra: false }).rotation.x = -0.5;
       m.scale.setScalar(0.84); m.position.y = -0.275 + 0.43 * 0.84; k.add(m);
       q.position.set(s * 0.09, 0.9, 0); this.corpo.add(q); this.p(cil(0.094, 0.07, 0.42, L), calca, 0, -0.2, 0, q); this.p(esf(0.071, L), calca, 0, -0.41, 0, q);
       j.position.y = -0.41; q.add(j); this.p(cil(0.069, 0.056, 0.39, L), calca, 0, -0.195, 0, j);
-      const pe = this.p(esf(0.075, L), sapato, 0, -0.44, 0.052, j); pe.scale.set(0.76, 0.62, 1.75); this.p(cx(0.105, 0.026, 0.25), social ? '#2b1f1a' : '#d8d2c6', 0, -0.476, 0.052, j, { sombra: false });
+      const pe = this.p(esf(0.075, L), sapato, 0, -0.44, 0.052, j); pe.scale.set(0.76, 0.62, 1.75); this.p(cx(0.105, 0.026, 0.25), pe ? '#2b1f1a' : '#d8d2c6', 0, -0.476, 0.052, j, { sombra: false });
     });
 
     // patinete: aparece quando corre
     const P = this.pat; P.scale.setScalar(0.86); this.p(cx(0.3, 0.06, 1.1), '#2b2e38', 0, 0.14, 0.05, P); this.p(cx(0.2, 0.02, 0.86), v.patinete || '#c4506c', 0, 0.18, 0, P, { brilho: v.patinete === '#ffd04a' ? 0.9 : 0, sombra: false });
     this.p(cil(0.026, 0.026, 1.12, L), '#d4d7de', 0, 0.7, 0.55, P).rotation.x = -0.14; this.p(cil(0.028, 0.028, 0.6, L), '#2b2e38', 0, 1.24, 0.47, P).rotation.z = Math.PI / 2;
     for (const z of [-0.45, 0.58]) this.p(cil(0.11, 0.11, 0.06, L), '#1c1d24', 0, 0.11, z, P).rotation.z = Math.PI / 2; this.p(esf(0.045, L), '#fff3c0', 0, 1.1, 0.56, P, { brilho: 2, sombra: false }); P.visible = false; this.raiz.add(P);
+  }
+
+  /** As peças de cada roupa. Vão pro mesmo desenho do tronco (cor no vértice): roupa nova não custa desenho a mais. */
+  private vestir(r: Roupa, v: Visual, t: THREE.Group, L: boolean) {
+    const escuro = new THREE.Color(r === 'terno' ? '#2b3142' : v.camisa).multiplyScalar(0.72).getStyle(); const claro = new THREE.Color(v.camisa).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l > 0.6;
+    const gravata = (cor: string) => { this.p(cx(0.046, 0.036, 0.018), cor, 0, 1.425, 0.122, t, { sombra: false }); const g = this.p(cx(0.036, 0.2, 0.012), cor, 0, 1.3, 0.13, t, { sombra: false }); g.rotation.x = -0.06; };
+    if (r === 'polo') {
+      for (const s of [-1, 1]) { const g = this.p(cx(0.075, 0.012, 0.05), v.camisa, s * 0.046, 1.468, 0.07, t, { sombra: false }); g.rotation.set(0.55, 0, s * 0.32); }
+      this.p(cx(0.032, 0.1, 0.01), escuro, 0, 1.4, 0.128, t, { sombra: false }); for (const y of [1.37, 1.42]) this.p(esf(0.008, L), '#f5f5f2', 0, y, 0.134, t, { sombra: false });
+    }
+    if (r === 'florida') { const cores = ['#fff6ea', '#ffd04a', '#ff7aa8', '#7fd1c7']; for (let k = 0; k < 14; k++) { const a = k * 2.39 + 0.3; const y = 0.98 + (k % 6) * 0.075; this.p(esf(0.026, L), cores[k % 4], Math.sin(a) * 0.178, y, Math.cos(a) * 0.178 * 0.68, t, { sombra: false }).scale.set(1, 1, 0.45); } }
+    if (r === 'moletom') {
+      this.p(esf(0.11, L), v.camisa, 0, 1.44, -0.105, t).scale.set(1.55, 0.72, 0.85);
+      this.p(cx(0.21, 0.09, 0.02), escuro, 0, 0.99, 0.122, t, { sombra: false }); for (const s of [-1, 1]) this.p(cx(0.008, 0.1, 0.008), '#f5f5f2', s * 0.03, 1.38, 0.13, t, { sombra: false });
+    }
+    if (r === 'vestido') { this.p(torno('saia', [[0.5, 0.275], [0.58, 0.262], [0.72, 0.225], [0.86, 0.19], [0.96, 0.176]], L), v.camisa, 0, 0, 0, t).scale.z = 0.78; this.p(cx(0.3, 0.025, 0.2), escuro, 0, 0.94, 0, t, { sombra: false }); }
+    if (r === 'social') { for (const s of [-1, 1]) { const g = this.p(cx(0.06, 0.012, 0.045), v.camisa, s * 0.04, 1.47, 0.075, t, { sombra: false }); g.rotation.set(0.6, 0, s * 0.42); } gravata(claro ? '#3a3f5c' : '#e2b23e'); }
+    if (r === 'terno') { this.p(cx(0.1, 0.17, 0.01), '#f5f5f2', 0, 1.37, 0.121, t, { sombra: false }); gravata(v.camisa); for (const y of [1.06, 1.14]) this.p(esf(0.011, L), '#1a1d27', 0.02, y, 0.128, t, { sombra: false }); }
   }
 
   private cabelo(v: Visual, c: THREE.Group, L: boolean) {
@@ -162,6 +186,6 @@ export class Boneco {
     if (this.balaoT > 0) { this.balaoT -= dt; if (this.balaoT <= 0) this.balao?.classList.remove('on'); }
   }
   /** Altura da etiqueta, acompanhando pulo e cadeira */
-  get alto() { if (this.corpo.rotation.x) return 1.42; return (1.98 + (this.visual.extra === 'cartola' ? 0.16 : this.visual.extra === 'antena' ? 0.1 : 0) + this.corpo.position.y) * this.raiz.scale.y; }
+  get alto() { if (this.corpo.rotation.x) return 1.42; return (2.05 + (this.visual.extra === 'cartola' ? 0.16 : this.visual.extra === 'antena' ? 0.1 : 0) + this.corpo.position.y) * this.raiz.scale.y; }
   soltar(pai: THREE.Object3D) { pai.remove(this.raiz); this.proprias.forEach((g) => g.dispose()); this.etiqueta?.remove(); this.balao?.remove(); }
 }

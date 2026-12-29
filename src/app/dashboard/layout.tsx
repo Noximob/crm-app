@@ -15,7 +15,8 @@ import { ativarNotificacoes, initPushSilencioso, pushJaAtivado, pushSupported } 
 import { podeVerAyra } from '@/lib/ayra';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { podeAbrirSede } from '@/lib/sede/pendencias';
+import { podeAbrirSede, type QuemSou } from '@/lib/sede/pendencias';
+import { jaLevouNestaSessao, querAbrirDireto } from '@/lib/sede/padrao';
 
 // Ícones
 const AlertTriangleIcon = (props: React.SVGProps<SVGSVGElement>) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>;
@@ -129,6 +130,16 @@ export default function DashboardLayout({
     if (!imobDaSede || isEspelhoDemo || embutido) return;
     getDoc(doc(db, 'sedeConfig', imobDaSede)).then((s) => setSedeLigada(s.data()?.ligada === true)).catch(() => undefined);
   }, [imobDaSede, isEspelhoDemo, embutido]);
+
+  // O modo normal (o CRM de sempre) é o padrão. Quem marcou "abrir direto na Sede" cai nela ao entrar,
+  // uma vez por sessão: depois disso, Início é Início.
+  useEffect(() => {
+    if (embutido || naSede || rota !== '/dashboard' || !userData) return;
+    if (!isEspelhoDemo && !podeAbrirSede(sedeLigada, userData as unknown as QuemSou)) return;
+    if (!querAbrirDireto((userData as { sedeAbrirDireto?: unknown }).sedeAbrirDireto)) return;
+    if (jaLevouNestaSessao()) return;
+    router.replace('/dashboard/sede');
+  }, [embutido, naSede, rota, userData, isEspelhoDemo, sedeLigada, router]);
 
   // Sino de notificações só aparece no app instalado (PWA standalone):
   // no navegador o card flutuante de lead já é a notificação natural
