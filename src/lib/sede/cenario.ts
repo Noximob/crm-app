@@ -1,7 +1,7 @@
 /** Tudo que está fora das salas: chão, caminhos, praia, mar, céu, prédio da temporada, campinho e a cidade ao fundo. */
 import * as THREE from 'three';
 import { suave, type Obra } from './obra';
-import { ondas, painel, textura } from './texturas';
+import { ondas, painel, textura, FONTE } from './texturas';
 import { letreiro } from './moveis';
 import { CAMPINHO, MUNDO, PREDIO, REDES } from './salas';
 import { fracaoVendida, type PredioRegiao } from './regiao';
@@ -42,16 +42,17 @@ export function montarCenario(ob: Obra, cena: THREE.Object3D): Cenario {
   c.matAreia = new THREE.MeshLambertMaterial({ map: textura('areia', LARG / 9, FUNDO / 9), alphaMap: mascara(0, true), alphaTest: 0.5 });
   chao(-0.06, c.matGrama, 135, -27); chao(-0.02, c.matBorda); chao(0.02, c.matPedra); chao(0.0, c.matAreia);
 
-  // mosaico da praça: calçada de pedra portuguesa com ondas e rosa dos ventos
+  // mosaico da praça: calçada de pedra portuguesa com ondas e, no meio, a marca da Nox acesa (o N no círculo neon)
   const mosaico = painel(1024, 1024, (g, w) => {
     const m = w / 2; let q = 77; const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; const disco = (R: number, cor: string) => { g.fillStyle = cor; g.beginPath(); g.arc(m, m, R, 0, 7); g.fill(); }; const PRETA = '#4a4a4c'; const CLARA = '#e9e1d2';
     disco(512, CLARA); disco(500, PRETA); disco(478, CLARA);
     for (const R of [430, 372, 314]) { g.beginPath(); for (let i = 0; i <= 360; i++) { const a = (i * Math.PI) / 180; const k = R + Math.sin(a * 12 + R) * 15 + 12; g.lineTo(m + Math.cos(a) * k, m + Math.sin(a) * k); } for (let i = 360; i >= 0; i--) { const a = (i * Math.PI) / 180; const k = R + Math.sin(a * 12 + R) * 15 - 12; g.lineTo(m + Math.cos(a) * k, m + Math.sin(a) * k); } g.fillStyle = PRETA; g.fill(); }
-    disco(268, PRETA); disco(252, CLARA); const ponta = (a: number, R: number, l: number, c1: string, c2: string) => { for (const s of [-1, 1]) { g.fillStyle = s > 0 ? c1 : c2; g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * R, m + Math.sin(a) * R); g.lineTo(m + Math.cos(a + s * 0.39) * l, m + Math.sin(a + s * 0.39) * l); g.fill(); } };
-    for (let i = 0; i < 4; i++) ponta(Math.PI / 4 + (i * Math.PI) / 2, 186, 74, '#b98a4e', '#8d673a'); for (let i = 0; i < 4; i++) ponta((i * Math.PI) / 2, 246, 82, '#a4573f', '#5b3a31'); disco(34, CLARA); disco(24, PRETA);
+    disco(268, PRETA); disco(252, '#121318'); const anel = (R: number, l: number, glow: number) => { g.save(); g.shadowColor = '#ff1e56'; g.shadowBlur = glow; g.strokeStyle = '#ff3364'; g.lineWidth = l; g.beginPath(); g.arc(m, m, R, 0, 7); g.stroke(); g.restore(); };
+    anel(200, 26, 40); anel(232, 4, 12); g.save(); g.shadowColor = '#ff1e56'; g.shadowBlur = 46; g.fillStyle = '#ff3364'; g.font = `700 270px ${FONTE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', m, m + 14); g.restore();
     for (let y = 0; y < w; y += 9) for (let x = (y / 9) % 2 ? 4 : 0; x < w; x += 9) { const c = r(); g.fillStyle = c > 0.5 ? `rgba(255,250,240,${(c - 0.5) * 0.24})` : `rgba(40,34,30,${(0.5 - c) * 0.26})`; g.fillRect(x, y, 8, 8); g.fillStyle = 'rgba(50,42,36,.16)'; g.fillRect(x + 8, y, 1, 9); g.fillRect(x, y + 8, 9, 1); }
   });
-  c.matMosaico = new THREE.MeshLambertMaterial({ map: mosaico }); const mo = new THREE.Mesh(new THREE.CircleGeometry(3.7, 64), c.matMosaico); mo.rotation.x = -Math.PI / 2; mo.position.set(0, 0.04, 9.3); mo.receiveShadow = !leve; cena.add(mo);
+  const neon = painel(512, 512, (g, w) => { const m = w / 2; g.fillStyle = '#000'; g.fillRect(0, 0, w, w); g.strokeStyle = '#ff3364'; g.lineWidth = 13; g.beginPath(); g.arc(m, m, 100, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(m, m, 116, 0, 7); g.stroke(); g.fillStyle = '#ff3364'; g.font = `700 135px ${FONTE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', m, m + 7); });
+  c.matMosaico = new THREE.MeshLambertMaterial({ map: mosaico, emissive: '#ffffff', emissiveMap: neon, emissiveIntensity: 0.55 }); const mo = new THREE.Mesh(new THREE.CircleGeometry(3.7, 64), c.matMosaico); mo.rotation.x = -Math.PI / 2; mo.position.set(0, 0.04, 9.3); mo.receiveShadow = !leve; cena.add(mo);
 
   // ── verde: árvores, moitas, flores ──
   const arv: [number, number, number][] = [[-37, -18, 1.3], [-23, -19.5, 1.2], [13, -20, 1.15], [30.5, -17, 1.3], [33.5, -13, 1.05], [-37, 10, 1.1], [-37.2, 27, 1.25], [-31, 36, 1.4], [-35, 33, 1.15], [-10.2, 36, 1.1], [36.4, 36.5, 1.1], [34.4, 50, 1.2], [35.4, 55, 1.0], [-10.2, 32.6, 0.95], [-37, -4.5, 1.05], [-3.5, -9.6, 0.01]];

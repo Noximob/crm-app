@@ -21,7 +21,7 @@ import type { Perfil } from './rua';
 // ══ OS NÚMEROS ══════════════════════════════════════════════════════════════
 /** Contato: 2 moedas cada, até 30 por dia. (O ponto é outra conta: 1 por contato, até 20, em lib/jogo.ts.) */
 export const MOEDA_CONTATO = 2; export const CONTATOS_QUE_PAGAM = 30;
-/** Faixas da Sala de ligação: bateu no dia, ganha. Cada faixa paga melhor que a anterior. */
+/** Faixas de contato do dia: bateu, ganha. Cada faixa paga melhor que a anterior. */
 export const FAIXAS_LIGACAO = [{ n: 10, moedas: 15 }, { n: 20, moedas: 35 }, { n: 30, moedas: 60 }];
 /** Visita marcada: além dos pontos, uma lenha na costela e isto no bolso */
 export const MOEDA_LENHA = 50;

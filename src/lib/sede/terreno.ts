@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type { Obra } from './obra';
-import { letreiro } from './moveis';
+import { letreiro, totemNox } from './moveis';
 import { CASAS, CASINHA_NEGA, ESCRITORIO, KITNET, MURO_Z, PORTAO, RUA_DA_FRENTE, TERRENO } from './salas';
 
 const BRANCO = '#f3f2ef'; const CINZA_CLARO = '#e4e2de'; const ACO = '#2b2f36'; const CONCRETO = '#8b8f94'; const VIDRO_ESCURO = '#3e5566';
@@ -60,6 +60,7 @@ export function montarTerreno(ob: Obra, cena: THREE.Object3D): Terreno {
     ob.fechar(g);
     const placa = letreiro('NOX IMÓVEIS', '#ff1e56', 10); placa.scale.setScalar(1.35); placa.position.set(x - 2.6, H + 1.05, fr + 0.12); placa.userData.some = true; g.add(placa);
     abaixam.push({ g, x0: x - w / 2, x1: x + w / 2, fundo: z - d / 2, k: 1 });
+    totemNox(ob, cena, x - 11.2, fr + 1.1); // a marca do app na calçada da imobiliária
   }
   // o corredor do lado direito, da calçada até o gramado
   ob.cx(CALCADA, ESCRITORIO.x + ESCRITORIO.w / 2 + 3, 0, ESCRITORIO.z, 5.2, 0.05, ESCRITORIO.d + 0.8, { dura: true });

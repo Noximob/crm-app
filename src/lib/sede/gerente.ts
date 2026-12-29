@@ -32,7 +32,7 @@ export function proximosPassos(d: Dia, max = 3): Passo[] {
   const p: Passo[] = [];
   if (d.comigo) p.push(d.comigo.vai === 'vitrine'
     ? { id: 'mostrar', sala: 'vitrine', texto: `Leva ${d.comigo.nome} até a Vitrine`, porque: 'O cliente veio até aqui. Mostra o que ele pediu, não o que sobrou.' }
-    : { id: 'proposta', sala: 'war', texto: `Monta a proposta com ${d.comigo.nome} na War Room`, porque: 'Ele gostou agora. Amanhã tu começa a convencer de novo.' });
+    : { id: 'proposta', sala: 'war', texto: `Monta a proposta com ${d.comigo.nome} no Andamento dos Leads`, porque: 'Ele gostou agora. Amanhã tu começa a convencer de novo.' });
   if (d.leadEsperando) p.push({ id: 'lead', sala: 'crm', texto: 'Tem lead novo esperando', porque: 'Ele tá com o celular na mão agora. Chega primeiro.' });
   if (d.atrasadas > 0) p.push({ id: 'atraso', sala: 'crm', texto: d.atrasadas === 1 ? 'Resolve 1 cliente atrasado' : `Resolve ${d.atrasadas} clientes atrasados`, porque: 'Cada atraso é alguém que ficou esperando a tua resposta.' });
   const h = d.hoje || [];

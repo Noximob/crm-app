@@ -195,7 +195,7 @@ export class Mundo {
     const pode = new Set(op.pode || SALAS.map((s) => s.id));
     this.alvos = [{ id: 'janete' as PontoId, x: JANETE.ponto[0], z: JANETE.ponto[1], cor: JANETE.cor, giro: Math.PI, pose: 'pe' as Pose, raio: 1.6 }, { id: 'balcao' as PontoId, x: BALCAO.x, z: BALCAO.z, cor: '#ff4d7d', giro: Math.PI / 2, pose: 'pe' as Pose, raio: 1.7 }, ...SALAS.filter((s) => pode.has(s.id)).map((s) => ({ id: s.id as PontoId, x: s.ponto[0], z: s.ponto[1], cor: s.cor, giro: s.giro, pose: s.pose || 'pe', raio: 1.55 }))];
     this.placas2D = SALAS.map((s) => { const el = document.createElement('div'); el.className = 'sd-placa'; el.textContent = s.nome; el.style.borderColor = s.cor; el.style.display = 'none'; this.camadaTexto.appendChild(el); return { el, p: new V3(s.id === 'captacao' ? s.x + 2.1 : s.x, s.aberta ? 3.9 : 3.2, s.id === 'captacao' ? s.z + 1.5 : s.z - s.d / 2) }; });
-    this.cena.add(this.grupoIlhas); this.montarSinais(); this.montarCao(); this.montarSombrinhas();
+    this.cena.add(this.grupoIlhas); this.montarSinais(); this.montarCao(); this.montarSombrinhas(); this.montarTrilha();
     this.fogo = new FogoDeChao(this.ob); this.fogo.raiz.position.set(FOGO.x, 0, FOGO.z); this.cena.add(this.fogo.raiz); this.fogoEl = document.createElement('div'); this.fogoEl.className = 'sd-chefe'; this.fogoEl.innerHTML = '<b></b><span><i></i></span>'; this.camadaTexto.appendChild(this.fogoEl);
 
     this.janete = new Boneco(this.ob, VISUAL_JANETE, 1.04); this.janete.raiz.position.set(JANETE.x, 0.06, JANETE.z); this.cena.add(this.janete.raiz); this.rotular(this.janete, `${JANETE.nome}, gerente`, 'sd-janete');
@@ -293,7 +293,10 @@ export class Mundo {
       const bi = Array.from(this.rua.values()).find((q) => q.saindo === undefined && Math.hypot(p.x - q.pos.x, p.z - q.pos.z) < 1.1); if (bi) { this.irAte(`cliente:${bi.s.id}`); return; }
       const ge = Array.from(this.npcs.values()).find((q) => Math.hypot(p.x - q.b.raiz.position.x, p.z - q.b.raiz.position.z) < 0.9); if (ge) { this.irAte(`gente:${ge.id}`); return; }
       const s = this.assentoPerto(p.x, p.z, 0.62); if (s !== null) { this.sentar(s); return; }
-      const a = this.alvos.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.5); if (a) this.irPara(a.id, true); else this.ir(p.x, p.z);
+      const a = this.alvos.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.5); if (a) { this.irPara(a.id, true); return; }
+      const sala = SALAS.find((q) => q.id !== this.salaAgora && Math.abs(p.x - q.x) < q.w / 2 && Math.abs(p.z - q.z) < q.d / 2 && this.alvos.some((w) => w.id === q.id));
+      if (sala) { this.irPara(sala.id, true, Math.hypot(sala.ponto[0] - this.pos.x, sala.ponto[1] - this.pos.z) > 16); return; }
+      this.ir(p.x, p.z);
     };
     const cancela = (e: PointerEvent) => { dedos.delete(e.pointerId); baixo = null; };
     const roda = (e: WheelEvent) => { this.aproximar(e.deltaY * 0.0008); e.preventDefault(); };
@@ -652,7 +655,7 @@ export class Mundo {
   };
 
   /** Um passo do mundo inteiro, sem desenhar (o laço usa; as fotos de teste também) */
-  passo(dt: number) { this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoBolinha(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); if (passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos])) this.sombraSuja = true; this.passoCamera(dt); this.passoSombrinhas(); this.passoTextos(dt); }
+  passo(dt: number) { this.passoEu(dt); this.passoColegas(dt); this.passoCao(dt); this.passoBolinha(dt); this.passoRua(dt); this.passoBola(dt); this.passoCenario(dt); this.passoParedes(dt); if (passoTerreno(this.terreno, this.pos.x, this.pos.z, dt, [this.cao.pos])) this.sombraSuja = true; this.passoCamera(dt); this.passoSombrinhas(); this.passoTrilha(); this.passoTextos(dt); }
   /** Sombra ao vivo (a cada quadro, com boneco projetando) só no nível mais alto */
   private sombraViva() { return this.ritmo.nivel === 0 && !this.forcaLeve && !this.op.leve; }
   /** Boneco só projeta sombra de verdade quando a sombra é ao vivo; senão, fica a sombrinha */
@@ -660,6 +663,17 @@ export class Mundo {
     const v = this.sombraViva(); const poe = (o: THREE.Object3D) => o.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = v; });
     poe(this.eu.raiz); poe(this.janete.raiz); this.npcs.forEach((n) => poe(n.b.raiz)); this.rua.forEach((r) => poe(r.b.raiz)); if (this.cliente) poe(this.cliente.b.raiz); poe(this.cao.raiz);
     if (this.lead) poe(this.lead.g); this.sombraSuja = true;
+  }
+  /** Os pontinhos do caminho: uma malha só, até 70 pontos, do pé da pessoa até o destino */
+  private trilha!: THREE.InstancedMesh;
+  private montarTrilha() {
+    const g = new THREE.CircleGeometry(0.11, 12); g.rotateX(-Math.PI / 2);
+    this.trilha = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#ff3364', transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), 70); this.trilha.frustumCulled = false; this.trilha.count = 0; this.trilha.renderOrder = 1; this.cena.add(this.trilha);
+  }
+  private passoTrilha() {
+    const t = this.trilha; if (!t) return; let n = 0; const passo = 0.62; let sobra = passo - ((this.tempo * 1.6) % passo); /* os pontinhos andam na direção do destino */ let x = this.pos.x; let z = this.pos.z;
+    if (this.caminho.length && !this.passeando && !this.entrada) for (const [ax, az] of this.caminho) { const dx = ax - x; const dz = az - z; const d = Math.hypot(dx, dz); let s = passo - sobra; while (s < d && n < 70) { this.m4.makeTranslation(x + (dx / d) * s, 0.115, z + (dz / d) * s); t.setMatrixAt(n++, this.m4); s += passo; } sobra = (sobra + d) % passo; x = ax; z = az; if (n >= 70) break; }
+    t.count = n; t.instanceMatrix.needsUpdate = true;
   }
   private montarSombrinhas() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(20,16,30,0.62)'); gr.addColorStop(0.55, 'rgba(20,16,30,0.3)'); gr.addColorStop(1, 'rgba(20,16,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);

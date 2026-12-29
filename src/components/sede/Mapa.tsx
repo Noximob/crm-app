@@ -5,7 +5,7 @@ import { CAMPINHO, CASAS, CASINHA_NEGA, ESCRITORIO, KITNET, MUNDO, MURO_Z, PORTA
 import type { Colega, Mundo } from '@/lib/sede/mundo';
 import { fichaDe, type Solto } from '@/lib/sede/rua';
 import { fracaoVendida, lugarDosPredios, type Regiao } from '@/lib/sede/regiao';
-import { COR_TOM, climaDe } from '@/lib/sede/salas';
+import { MENU } from './MenuAlumma';
 
 const X0 = MUNDO.x0 - 1; const Z0 = MUNDO.z0 - 1; const W = MUNDO.x1 - X0 + 5; const H = MUNDO.z1 - Z0 + 1;
 
@@ -84,8 +84,8 @@ export function MapaInteiro({ mundo, pode, colegas, clientes, regiao, objetivo, 
             {clientes.map((c) => <g key={c.id} role="button" tabIndex={0} aria-label={`Ir até ${c.nome}, ${fichaDe(c.perfil).oque}`} transform={`translate(${c.x} ${c.z})`} onClick={() => aoCliente(c.id)} onKeyDown={tecla(() => aoCliente(c.id))}><path d="M0 1.6L-1 .2A1.7 1.7 0 1 1 1 .2z" fill={fichaDe(c.perfil).cor} stroke="#fff" strokeWidth=".4" /></g>)}
             <g transform={`translate(${p.x} ${p.z})`}><circle r="1.7" fill="#2b2a3d" /><circle r="1.15" fill="#f5c451" /></g>
           </svg>
-          <div><p className="leve">Toca num lugar ou num cliente e tu já tá lá. A aba abre na hora.</p>
-            <ul className="lugares">{livres.map((s) => <li key={s.id}><button onClick={() => aoIr(s.id)}><i style={{ background: s.rota ? s.cor : COR_TOM[climaDe(s.id).tom] }} /><span>{s.nome}</span></button></li>)}</ul></div>
+          <div className="menu-mapa"><p className="leve">O mesmo menu do Alumma: toca e tu já tá lá, com a tela aberta.</p>
+            {MENU.map((g, gi) => { const itens = g.itens.filter((it) => it.id === 'balcao' || livres.some((s) => s.id === it.id)); return itens.length ? <div key={g.titulo ?? gi}>{g.titulo && <h4>{g.titulo}</h4>}<ul className="lugares">{itens.map((it) => <li key={it.id}><button onClick={() => aoIr(it.id)} style={{ ['--c' as string]: it.cor }}><it.Icone className="ic" aria-hidden="true" /><span>{it.rotulo}</span></button></li>)}</ul></div> : null; })}</div>
         </div>
       </section>
     </div>

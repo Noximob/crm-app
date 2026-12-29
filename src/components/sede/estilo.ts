@@ -480,4 +480,46 @@ export const CSS_SEDE = `
 /* tela baixa (o painel do app tem uns 350 de altura): o aviso sobe pra direita, o GPS encolhe, os botões de ação ficam livres */
 @media(max-height:520px){.sd-feed{top:62px;right:10px;width:min(250px,42vw);gap:5px}.sd-feed div{padding:6px 10px;font-size:12.5px}.sd-feed div:nth-last-child(n+3){display:none}
 .sd-gps{width:96px!important;height:96px!important}.sd-gestos{left:116px!important}.sd-baixo{bottom:16px!important}}
+/* ═══ O MENU DO ALUMMA ═══ a barra do CRM dentro da Sede: fina com ícone, abre o nome quando passa o mouse.
+   Tocou, a pessoa já está lá e a tela abre. O placar, o GPS e o resto chegam pro lado. */
+.sd-menu{position:absolute;left:0;top:0;bottom:0;z-index:3;width:60px;display:flex;flex-direction:column;background:rgba(13,13,18,.93);border-right:1px solid rgba(255,255,255,.06);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:width .2s;overflow:hidden;box-shadow:12px 0 32px -18px rgba(0,0,0,.6)}
+.sd-menu:hover,.sd-menu:focus-within{width:214px}
+.sd-menu .marca{display:flex;align-items:center;gap:10px;height:56px;padding:0 12px!important;flex:none;width:100%}
+.sd-menu .marca span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid #FF3364;box-shadow:0 0 14px rgba(255,30,86,.55),inset 0 0 10px rgba(255,30,86,.22);font:700 16px/1 Rajdhani,sans-serif;color:#FF3364;text-shadow:0 0 10px rgba(255,30,86,.85);flex:none;transition:box-shadow .2s}
+.sd-menu .marca:hover span{box-shadow:0 0 22px rgba(255,30,86,.8),inset 0 0 12px rgba(255,30,86,.35)}
+.sd-menu .marca b{font:700 15px/1 Rajdhani,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.18em;white-space:nowrap;opacity:0;transition:opacity .2s}
+.sd-menu .linha{display:block;height:2px;margin:0 14px;background:linear-gradient(90deg,#FF1E56,rgba(255,30,86,0));opacity:.3;flex:none}
+.sd-menu .itens{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 10px 12px;scrollbar-width:none}.sd-menu .itens::-webkit-scrollbar{display:none}
+.sd-menu .grupo+.grupo{margin-top:12px}
+.sd-menu .grupo p{padding-left:10px;height:14px;margin-bottom:4px;font:800 9px/14px Inter,sans-serif;text-transform:uppercase;letter-spacing:.2em;color:rgba(255,255,255,.25);opacity:0;transition:opacity .2s;white-space:nowrap}
+.sd-menu li+li{margin-top:2px}
+.sd-menu li button{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:8px 8px 8px 10px!important;border-radius:9px;color:#9ca3b0;font:600 12.5px/1.1 Inter,sans-serif;white-space:nowrap;transition:background .15s,color .15s}
+.sd-menu li button:hover{background:rgba(255,255,255,.05);color:#fff}
+.sd-menu li button.ativo{background:rgba(255,255,255,.06);color:#fff}
+.sd-menu li button.ativo:before{content:'';position:absolute;left:-10px;top:50%;transform:translateY(-50%);height:24px;width:3px;border-radius:0 3px 3px 0;background:#FF1E56;box-shadow:0 0 12px #FF1E56}
+.sd-menu .ic{width:19px;height:19px;flex:none;color:var(--c);opacity:.8;transition:opacity .15s,filter .15s}
+.sd-menu li button:hover .ic,.sd-menu li button.ativo .ic{opacity:1;filter:drop-shadow(0 0 6px currentColor)}
+.sd-menu li span{opacity:0;transition:opacity .2s;overflow:hidden;text-overflow:ellipsis}
+.sd-menu:hover .marca b,.sd-menu:hover .grupo p,.sd-menu:hover li span,.sd-menu:focus-within .marca b,.sd-menu:focus-within .grupo p,.sd-menu:focus-within li span{opacity:1}
+.sd-menu li em{position:absolute;left:24px;top:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#2f313b;color:#fff;font:800 10px/16px Inter,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #0d0d12;transition:left .2s}
+.sd-menu li em.alerta{background:#FF1E56;box-shadow:0 0 0 2px #0d0d12,0 0 10px rgba(255,30,86,.6)}
+.sd-menu:hover li em,.sd-menu:focus-within li em{left:auto;right:8px;top:50%;transform:translateY(-50%)}
+.sd-topo{left:74px}.sd-casa{left:74px}.sd-gps{left:74px!important}.sd-alav{left:76px}.sd-passeio{margin-left:30px}
+@media(max-width:760px){.sd-menu{width:52px}.sd-menu .marca{height:48px;padding:0 7px!important}.sd-menu .marca span{width:34px;height:34px}.sd-menu .linha{margin:0 9px}.sd-menu .itens{padding:6px 7px 10px}.sd-menu li button{padding:7px 7px!important}.sd-menu li button.ativo:before{left:-7px}.sd-menu .grupo+.grupo{margin-top:8px}.sd-menu li em{left:21px}
+.sd-topo{left:60px!important}.sd-gps{left:60px!important}.sd-gestos{left:186px!important}.sd-alav{left:64px}}
+@media(max-height:520px){.sd-menu .marca{height:44px}.sd-menu li button{padding:6px 7px!important}.sd-menu .grupo+.grupo{margin-top:5px}.sd-menu .grupo p{height:10px;line-height:10px;margin-bottom:2px}.sd-gestos{left:164px!important}}
+.sd.toque .sd-menu{width:50px}
+/* o mapa inteiro: a lista é o menu do Alumma, com o ícone e a cor de cada item */
+.sd-mapa .menu-mapa{display:grid;gap:10px;align-content:start}.sd-mapa .menu-mapa h4{font:800 10px/1 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.3);margin:4px 0 6px 6px}
+.sd-mapa .menu-mapa li button{grid-template-columns:20px 1fr;color:var(--texto)}.sd-mapa .menu-mapa .ic{width:19px;height:19px;color:var(--c);filter:drop-shadow(0 0 5px currentColor)}
+/* com o menu do lado, a janela da tela do CRM, o mapa e os painéis abrem do lado dele: dá pra pular de uma função pra outra sem fechar nada, igual no CRM */
+.sd-menu{z-index:8}.sd-janela,.sd-mapa,.sd-ajuda,.sd-fundo{left:60px}
+@media(max-width:760px){.sd-janela,.sd-mapa,.sd-ajuda,.sd-fundo{left:52px}}
+.sd.toque .sd-janela,.sd.toque .sd-mapa,.sd.toque .sd-ajuda,.sd.toque .sd-fundo{left:50px}
+/* na primeira vez: o balãozinho que aponta pro menu */
+.sd-dica-menu{position:absolute;left:72px;top:210px;z-index:9;width:250px;padding:12px 14px 12px 16px;border-radius:14px;background:rgba(18,19,26,.96);color:var(--texto);font-size:13.5px;line-height:1.4;box-shadow:0 0 0 1px rgba(255,30,86,.45),0 18px 36px -12px rgba(0,0,0,.8);animation:sd-sobe .3s both}
+.sd-dica-menu:before{content:'';position:absolute;left:-7px;top:22px;width:12px;height:12px;background:rgba(18,19,26,.96);transform:rotate(45deg);box-shadow:-1px 1px 0 rgba(255,30,86,.45)}
+.sd-dica-menu b{display:block;font:700 15px/1.1 Rajdhani,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#ff3364;margin-bottom:4px}
+.sd-dica-menu button{display:inline-block;margin-top:9px;padding:6px 12px!important;border-radius:9px;background:linear-gradient(135deg,#ff1e56,#c4103f)!important;color:#fff!important;font-weight:700!important;font-size:12.5px}
+@media(max-width:760px){.sd-dica-menu{left:62px;top:205px;width:220px;font-size:12.5px}}@media(max-height:520px){.sd-dica-menu{top:150px}}
 `;

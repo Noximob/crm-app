@@ -15,14 +15,28 @@ const quadro = (w: number, h: number, t: THREE.Texture, aceso = true) =>
   new THREE.Mesh(new THREE.PlaneGeometry(w, h), aceso ? new THREE.MeshBasicMaterial({ map: t, toneMapped: false }) : new THREE.MeshLambertMaterial({ map: t }));
 const texto = (g: G, t: string, x: number, y: number, px: number, cor: string, al: CanvasTextAlign = 'left') => { g.font = `700 ${px}px ${FONTE}`; g.fillStyle = cor; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, x, y); };
 
-/** Letreiro de cada sala: placa de metal escuro, letra acesa e um filete na cor da sala */
+/** Letreiro de cada sala, no jeito do Alumma: o nome do item do menu, aceso na cor dele */
+/** O totem da Nox: coluna escura com a marca do app (o NOX em pixel no roxo) e o filete rosa do Alumma. Aceso à noite. */
+export function totemNox(ob: Obra, cena: THREE.Object3D, x: number, z: number, giro = 0) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = giro; cena.add(g);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.4, 0.42), ob.mat('#15161d', 0, true)); base.position.y = 1.7; base.castShadow = !ob.leve; g.add(base);
+  for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.045, 3.3, 0.44), ob.mat('#ff1e56', 1.6, true)); f.position.set(s * 0.77, 1.7, 0); g.add(f); }
+  const marca = new THREE.TextureLoader().load('/nox-app-icon.png'); marca.colorSpace = THREE.SRGBColorSpace; marca.anisotropy = 8;
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 1.28), new THREE.MeshBasicMaterial({ map: marca, toneMapped: false })); tela.position.set(0, 2.45, 0.215); g.add(tela);
+  const nome = letreiro('Nox Imóveis', '#ff1e56', 1.3); nome.position.set(0, 1.25, 0.22); g.add(nome);
+  ob.bloquear(x, z, 1.7, 0.7); return g;
+}
+
 export function letreiro(nome: string, cor: string, largMax: number): THREE.Mesh {
-  const med = document.createElement('canvas').getContext('2d')!; med.font = `700 92px ${FONTE}`;
-  const w = Math.ceil(med.measureText(nome).width + 120); const h = 150;
+  // a placa do Alumma: chapa escura de canto cortado, nome em caixa alta e espaçado, néon na cor do item e o filete que some (gx-line)
+  const t0 = nome.toUpperCase(); const esp = 9; const med = document.createElement('canvas').getContext('2d')!; med.font = `700 92px ${FONTE}`;
+  const w = Math.ceil(med.measureText(t0).width + esp * t0.length + 130); const h = 150; const cc = 26;
   const t = painel(w, h, (g) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#363941'); gr.addColorStop(1, '#22242a'); g.fillStyle = gr; g.beginPath(); g.roundRect(3, 3, w - 6, h - 6, 16); g.fill(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = cor; g.beginPath(); g.roundRect(34, h - 25, w - 68, 7, 4); g.fill();
-    g.shadowColor = '#ffe2b0'; g.shadowBlur = 16; texto(g, nome, w / 2, h / 2 - 2, 88, '#fff8ea', 'center');
+    const cx = (x0: number, y0: number, x1: number, y1: number, c: number) => { g.beginPath(); g.moveTo(x0 + c, y0); g.lineTo(x1, y0); g.lineTo(x1, y1 - c); g.lineTo(x1 - c, y1); g.lineTo(x0, y1); g.lineTo(x0, y0 + c); g.closePath(); };
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1b1c24'); gr.addColorStop(1, '#101117'); g.fillStyle = gr; cx(3, 3, w - 3, h - 3, cc); g.fill(); g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 2.5; g.stroke();
+    const fil = g.createLinearGradient(34, 0, w - 34, 0); fil.addColorStop(0, cor); fil.addColorStop(1, 'rgba(255,30,86,0)'); g.fillStyle = fil; g.fillRect(34, h - 24, w - 68, 5);
+    g.font = `700 88px ${FONTE}`; g.textBaseline = 'middle'; g.textAlign = 'left'; let x = 65; const y = h / 2 - 4;
+    for (const ch of t0) { g.shadowColor = cor; g.shadowBlur = 26; g.fillStyle = '#ffffff'; g.fillText(ch, x, y); g.shadowBlur = 0; x += g.measureText(ch).width + esp; }
   });
   const alt = Math.min(1.05, (largMax * h) / w);
   const m = new THREE.Mesh(new THREE.PlaneGeometry((alt * w) / h, alt), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
@@ -348,6 +362,9 @@ export function mobiliar(ob: Obra, cena: THREE.Object3D, salas: Sala[], paredes:
     const placa = letreiro('ATENDIMENTO', '#ff4d7d', 6); placa.scale.setScalar(0.42); placa.position.set(x, 3.1, z + 0.05); cena.add(placa);
   }
   ob.fechar(cena);
+
+  // a marca da Nox na entrada da praça, de frente pra quem chega
+  totemNox(ob, cena, -5.6, 6.6);
 
   // ── o que aparece na mesa conforme conquista ──
   const { x: mx, z: mz } = S.mesa; const py = 0.9; const pz = mz - 1.05;

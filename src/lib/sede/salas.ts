@@ -59,60 +59,60 @@ const N = Math.PI; // olhando pro fundo (de costas pra câmera)
 
 export const SALAS: Sala[] = [
   // ── fileira do fundo ──
-  { id: 'treino', rende: 'Resposta pronta pra próxima ligação', nome: 'Treino', acao: 'Treinar', aba: 'Treinamentos', rota: '/dashboard/treino', cor: '#25d0b8', parede: '#93a596', piso: ['carpete', '#5f8f8b'],
+  { id: 'treino', rende: 'Resposta pronta pra próxima ligação', nome: 'Treino', acao: 'Treinar', aba: 'Treinamentos', rota: '/dashboard/treino', cor: '#2DD4BF', parede: '#93a596', piso: ['carpete', '#5f8f8b'],
     x: -30, z: -15, w: 12, d: 9, ponto: [-30, -12.6], giro: N,
     lugares: [[-3.6, 0.1, N, 'senta'], [-1.9, 0.1, N, 'senta'], [1.9, 0.1, N, 'senta'], [3.6, 1.9, N, 'senta'], [-3.6, 1.9, N, 'senta']] },
-  { id: 'ligacao', voz: true, rende: '1 ponto por contato, até 20 por dia', nome: 'Sala de ligação', acao: 'Ligar', aba: 'Ligação Ativa', rota: '/dashboard/ligacao-ativa', cor: '#ffb020', parede: '#c69a68', piso: ['madeira', '#c89a6c'],
+  { id: 'ligacao', voz: true, rende: '1 ponto por contato, até 20 por dia', nome: 'Ligação Ativa', acao: 'Ligar', aba: 'Ligação Ativa', rota: '/dashboard/ligacao-ativa', cor: '#E8C547', parede: '#c69a68', piso: ['madeira', '#c89a6c'],
     x: -13.5, z: -15, w: 17, d: 9, ponto: [-13.5, -13.55], giro: N, pose: 'liga', clima: { tom: 'foco', estado: 'Ligando', como: 'Tá com cliente na linha. Manda mensagem.' },
     lugares: [[-6.1, -1.05, N, 'liga'], [-3.05, -1.05, N, 'liga'], [3.05, -1.05, N, 'liga'], [6.1, -1.05, N, 'liga'], [-6.1, 2.75, N, 'liga'], [6.1, 2.75, N, 'liga']] },
-  { id: 'crm', rende: '5 pontos no dia que fecha sem atraso', nome: 'Central do CRM', acao: 'Abrir meus clientes', aba: 'CRM', rota: '/dashboard/crm', cor: '#ff4d7d', parede: '#bd9a8c', piso: ['madeira', '#b58462'],
+  { id: 'crm', rende: '5 pontos no dia que fecha sem atraso', nome: 'CRM', acao: 'Abrir os meus clientes', aba: 'CRM', rota: '/dashboard/crm', cor: '#FF7A97', parede: '#bd9a8c', piso: ['madeira', '#b58462'],
     x: 4.5, z: -15, w: 15, d: 9, ponto: [4.5, -13.2], giro: N,
     lugares: [[-5.2, 0.2, N, 'pe'], [-2.6, 1.6, N, 'pe'], [3, 1.4, N, 'pe'], [5.4, 0, N, 'pe']] },
-  { id: 'war', rende: '15 por proposta, 100 por venda', nome: 'War Room', acao: 'Abrir as propostas', aba: 'CRM, em andamento', rota: '/dashboard/crm/andamento', cor: '#ff3f4f', parede: '#8a6257', piso: ['cimento', '#7d7672'],
+  { id: 'war', rende: '15 por proposta, 100 por venda', nome: 'Andamento dos Leads', curto: 'Andamento', acao: 'Abrir as propostas', aba: 'CRM, em andamento', rota: '/dashboard/crm/andamento', cor: '#FB7185', parede: '#8a6257', piso: ['cimento', '#7d7672'],
     x: 21.5, z: -15, w: 13, d: 9, ponto: [21.5, -11.7], giro: N,
     lugares: [[-3, 0.6, 1.9, 'pe'], [3, 0.6, -1.9, 'pe'], [-2.4, -2, 0.9, 'pe'], [2.4, -2, -0.9, 'pe']] },
 
   // ── fileira do meio ──
-  { id: 'trofeus', nome: 'Sala dos troféus', acao: 'Ver o placar', aba: 'O Jogo', rota: '/dashboard/jogo', cor: '#ffd04a', parede: '#b58d5a', piso: ['madeira', '#9b7450'],
+  { id: 'trofeus', nome: 'O Jogo', acao: 'Ver o placar', aba: 'O Jogo', rota: '/dashboard/jogo', cor: '#E8C547', parede: '#b58d5a', piso: ['madeira', '#9b7450'],
     x: -30, z: 1, w: 12, d: 8.5, ponto: [-30, 2.9], giro: N,
     lugares: [[-2.6, 2.2, 2.7, 'pe'], [2.8, 2, -2.7, 'pe']] },
-  { id: 'agenda', rende: '20 por visita marcada', nome: 'Agenda', acao: 'Ver a semana', aba: 'Agenda', rota: '/dashboard/agenda', cor: '#ff9a6b', parede: '#ff9a6b', piso: ['pedra', '#dfd3c2'],
+  { id: 'agenda', rende: '20 por visita marcada', nome: 'Agenda', acao: 'Ver a semana', aba: 'Agenda', rota: '/dashboard/agenda', cor: '#60A5FA', parede: '#60A5FA', piso: ['pedra', '#dfd3c2'],
     x: -15, z: 1, w: 9, d: 6.4, ponto: [-15, 2.6], giro: N, aberta: true,
     lugares: [[-2.6, 1.6, 2.6, 'pe'], [2.6, 1.6, -2.6, 'pe']] },
-  { id: 'recepcao', nome: 'Recepção', acao: 'Ver o meu dia', aba: 'Início', rota: '/dashboard', cor: '#ff7ab0', parede: '#ff7ab0', piso: ['pedra', '#e0d6c8'],
+  { id: 'recepcao', nome: 'Início', acao: 'Ver o meu dia', aba: 'Início', rota: '/dashboard', cor: '#FF3364', parede: '#FF3364', piso: ['pedra', '#e0d6c8'],
     x: 0, z: 0.6, w: 14, d: 9, ponto: [3.3, 2.7], giro: N, aberta: true,
     lugares: [[-5, 2.6, 2.4, 'pe'], [5.4, 2.8, -2.4, 'pe'], [-5.4, -1, 1.6, 'pe']] },
-  { id: 'stand', rende: 'Reserva no teu nome', nome: 'Stand do lançamento', curto: 'Stand', acao: 'Entrar no lançamento', aba: 'Ayra', rota: '/dashboard/ayra', so: 'ayra', cor: '#ff62d0', parede: '#ff62d0', piso: ['pedra', '#dfd8ce'],
+  { id: 'stand', rende: 'Reserva no teu nome', nome: 'Ayra', curto: 'Ayra', acao: 'Entrar no lançamento', aba: 'Ayra', rota: '/dashboard/ayra', so: 'ayra', cor: '#E8CF8A', parede: '#E8CF8A', piso: ['pedra', '#dfd8ce'],
     x: 15, z: 1, w: 9, d: 6.4, ponto: [15, 2.9], giro: N, aberta: true,
     lugares: [[-3, 1.5, 2.6, 'pe'], [3, 1.5, -2.6, 'pe']] },
-  { id: 'vitrine', rende: '30 por visita feita', nome: 'Vitrine e materiais', curto: 'Materiais', acao: 'Ver materiais e informativos', aba: 'Materiais de apoio', rota: '/dashboard/materiais', cor: '#4fb4ff', parede: '#c3c6c4', piso: ['ladrilho', '#e6ebee'],
+  { id: 'vitrine', rende: '30 por visita feita', nome: 'Materiais de apoio', curto: 'Materiais', acao: 'Ver materiais e informativos', aba: 'Materiais de apoio', rota: '/dashboard/materiais', cor: '#34D399', parede: '#c3c6c4', piso: ['ladrilho', '#e6ebee'],
     x: 29, z: 1, w: 13, d: 8.5, ponto: [29, 2.7], giro: N, clima: { tom: 'foco', estado: 'Mostrando imóvel', como: 'Pode estar com cliente. Chama por mensagem.' },
     lugares: [[-4.6, 1.1, N, 'pe'], [4.6, 1.1, N, 'pe'], [-2.2, 2.9, 2.6, 'pe']] },
 
   // ── fileira da frente ──
   { id: 'mesa', nome: 'Minha sala', acao: 'Entrar na minha sala', aba: 'Brello', rota: '/dashboard/brello', cor: '#b48cff', parede: '#8f99a8', piso: ['madeira', '#b08f78'],
     x: -30, z: 17.5, w: 11, d: 8.5, ponto: [-30, 17.5], giro: N, pose: 'senta', clima: { tom: 'foco', estado: 'Na sala particular', como: 'Bate na porta antes.' }, lugares: [] },
-  { id: 'cofre', nome: 'Cofre', acao: 'Ver a comissão', aba: 'Comissões', rota: '/dashboard/comissoes', cor: '#3fe08a', parede: '#a9b3a8', piso: ['ladrilho', '#7d9a88'],
+  { id: 'cofre', nome: 'Comissões', acao: 'Ver a comissão', aba: 'Comissões', rota: '/dashboard/comissoes', cor: '#FFD569', parede: '#a9b3a8', piso: ['ladrilho', '#7d9a88'],
     x: -16.5, z: 17.5, w: 11, d: 8.5, ponto: [-16.5, 17.2], giro: N, lugares: [[3.4, 1.6, -2.6, 'pe']] },
-  { id: 'calculadora', nome: 'Calculadora', acao: 'Fazer a conta', aba: 'Calculadora', rota: '/dashboard/calculadora', cor: '#4fe0ea', parede: '#97a9ae', piso: ['cimento', '#a9bfc4'],
+  { id: 'calculadora', nome: 'Calculadora', acao: 'Fazer a conta', aba: 'Calculadora', rota: '/dashboard/calculadora', cor: '#C4A6FF', parede: '#97a9ae', piso: ['cimento', '#a9bfc4'],
     x: -2.5, z: 17.5, w: 12, d: 8.5, ponto: [-2.5, 18.6], giro: N, lugares: [[-4, 1.8, 2.5, 'pe'], [4, 1.8, -2.5, 'pe']] },
-  { id: 'locacao', nome: 'Locação', acao: 'Ver os aluguéis', aba: 'Setor de Locação', rota: '/dashboard/locacao', so: 'locacao', cor: '#ffc46b', parede: '#bd8068', piso: ['madeira', '#b0835e'],
+  { id: 'locacao', nome: 'Setor de Locação', curto: 'Locação', acao: 'Ver os aluguéis', aba: 'Setor de Locação', rota: '/dashboard/locacao', so: 'locacao', cor: '#E8C547', parede: '#bd8068', piso: ['madeira', '#b0835e'],
     x: 11.5, z: 17.5, w: 11, d: 8.5, ponto: [11.5, 17.9], giro: N, lugares: [[-3.4, 1.8, 2.5, 'pe']] },
   { id: 'churrasco', voz: true, rende: 'Sem ponto. Aqui é resenha', nome: 'Churrasqueira', acao: 'Brindar', aba: 'Só na Sede', cor: '#ff8a3d', parede: '#ff8a3d', piso: ['madeira', '#b0764a'],
     x: 28.5, z: 18, w: 16, d: 9, ponto: [30.2, 21.1], giro: N, aberta: true, social: true, clima: { tom: 'leve', estado: 'Fazendo uma carne', como: 'Papo leve. Pode chegar.' },
     lugares: [[-0.6, 1.5, N, 'danca'], [1.8, 1.7, N, 'danca'], [4.4, 1.6, N, 'danca'], [-2.6, 0.4, 1.6, 'danca'], [5.6, -0.6, -1.6, 'danca'], [-4.6, 1.8, 2.4, 'danca']] },
 
   // ── gestão ──
-  { id: 'gerencia', nome: 'Sala do gerente', acao: 'Gerenciar o time', aba: 'Área do administrador', rota: '/dashboard/admin', so: 'admin', cor: '#ffe08a', parede: '#7f6048', piso: ['madeira', '#8f6a4c'],
+  { id: 'gerencia', nome: 'Área administrador', curto: 'Admin', acao: 'Gerenciar o time', aba: 'Área do administrador', rota: '/dashboard/admin', so: 'admin', cor: '#FF5C7E', parede: '#7f6048', piso: ['madeira', '#8f6a4c'],
     x: -21, z: 33.5, w: 17, d: 9, ponto: [-21, 34.6], giro: N, lugares: [[-5.6, 2, 2.4, 'pe'], [5.6, 2, -2.4, 'pe']] },
-  { id: 'maquinas', nome: 'Sala das máquinas', acao: 'Mexer no sistema', aba: 'Desenvolvedor', rota: '/dashboard/developer', so: 'dev', cor: '#3dff9e', parede: '#7a878b', piso: ['metal', '#74868d'],
+  { id: 'maquinas', nome: 'Desenvolvedor', curto: 'Dev', acao: 'Mexer no sistema', aba: 'Desenvolvedor', rota: '/dashboard/developer', so: 'dev', cor: '#C4A6FF', parede: '#7a878b', piso: ['metal', '#74868d'],
     x: -2, z: 33.5, w: 12, d: 9, ponto: [-2, 34.4], giro: N, lugares: [[3.6, 1.6, -2.4, 'pe']] },
 
 
   // ── praia ──
   { id: 'quiosque', rende: 'Gasta moeda, não dá ponto', nome: 'Quiosque', acao: 'Ver a lojinha', aba: 'Só na Sede', cor: '#5fe3c0', parede: '#5fe3c0', piso: ['madeira', '#d9ad74'],
     x: 41.8, z: 24.6, w: 7, d: 5.4, ponto: [41.8, 26.1], giro: N, aberta: true, clima: { tom: 'leve', estado: 'Na praia', como: 'Caminhando na orla. Boa hora pra ligar.' }, lugares: [[-2.4, 1.6, 2.6, 'pe'], [2.4, 1.5, -2.6, 'pe']] },
-  { id: 'captacao', rende: 'Imóvel novo na Vitrine', nome: 'Mirante', acao: 'Procurar imóvel pra captar', aba: 'Captações', rota: '/dashboard/captacoes', cor: '#ffe45c', parede: '#ffe45c', piso: ['madeira', '#d8b27a'],
+  { id: 'captacao', rende: 'Imóvel novo na Vitrine', nome: 'Captações', acao: 'Procurar imóvel pra captar', aba: 'Captações', rota: '/dashboard/captacoes', cor: '#5EEAD4', parede: '#5EEAD4', piso: ['madeira', '#d8b27a'],
     x: 40.5, z: -8, w: 8, d: 7, ponto: [40.5, -4.9], giro: N, aberta: true, lugares: [[-2.6, 2.6, 2.4, 'pe']] },
 ];
 export const salaDe = (id: SalaId): Sala => SALAS.find((s) => s.id === id)!;

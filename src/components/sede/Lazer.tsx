@@ -86,6 +86,7 @@ export function ComoJogar({ bolso, toque, aoFechar, aoRever }: { bolso: Bolso; t
           <div>
             <h3>O que tu faz aqui</h3>
             <ol className="sd-loop">
+              <li><span><b>O menu do lado é o mesmo do Alumma</b> (Início, CRM, Agenda, Ligação Ativa, Captações...): toca num item e tu já tá lá, com a tela de verdade aberta. Ninguém precisa andar procurando. Os números em cima são os do CRM: atraso em vermelho.</span></li>
               <li><span><b>Os clientes na fila do atendimento são os teus leads</b> que precisam de alguma coisa hoje, o mais urgente na frente. O sinal em cima da cabeça diz o quê.</span></li>
               <li><span><b>Toca em Atender</b> (ou vai no balcão e aperta E): o cliente chega no balcão e a ficha dele abre, igualzinha à do CRM (Falei, Não atendeu, Remarcar).</span></li>
               <li><span><b>Terminou o atendimento na ficha, o cliente te cumprimenta</b> e paga moedas. Deixou pra depois, ele vai pro fim da fila.</span></li>

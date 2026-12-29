@@ -24,6 +24,7 @@ import { lembrarNoNavegador, querAbrirDireto } from '@/lib/sede/padrao';
 import { Celular, canalDm, canalSala, type Msg } from './Celular';
 import { Carteira, ComoJogar, Conversa, Extrato, Lojinha, Missoes, Moeda, Social } from './Lazer';
 import { MapaInteiro, MiniMapa } from './Mapa';
+import { MenuAlumma, type SeloMenu } from './MenuAlumma';
 import { Alavanca, Aparencia, Barra, IC, Ic, Rosto, RostoJanete } from './Pecas';
 import { CHAT_INICIAL, PAPOS, PASSEIO, RESPOSTAS } from './roteiro';
 import { sinalDaAba, type SinalDaAba } from '@/lib/sede/ponte';
@@ -104,7 +105,8 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   const [inicio, setInicio] = useState<Passo[] | null>(null); const inicioAgora = useRef<Passo[] | null>(null); const cumprir = useRef<(p: Passo) => void>(() => undefined);
   /** a praça de agora (pra conferir depois de fechar o CRM), o último cliente atendido e de quem é a ficha aberta */
   const naRuaAgora = useRef<Solto[]>([]); const ultimoCli = useRef<string | null>(null); const voltaDe = useRef<Solto | null>(null);
-  const [ajuda, setAjuda] = useState(false); const [reagir, setReagir] = useState(false); const [assentoGuia, setAssentoGuia] = useState<number | null>(null); const partida = useRef<{ x: number; z: number } | null>(null);
+  const [ajuda, setAjuda] = useState(false); const [reagir, setReagir] = useState(false); const [menuVisto, setMenuVisto] = useState(true);
+  useEffect(() => { setMenuVisto(guarda.ler('menu') === '1'); }, []); const [assentoGuia, setAssentoGuia] = useState<number | null>(null); const partida = useRef<{ x: number; z: number } | null>(null);
   const avisar = useCallback((t: string, q = false) => { const id = ++nFeed.current; setFeed((f) => [...f.slice(-2), { id, t, q }]); depois(5200, () => setFeed((f) => f.filter((x) => x.id !== id))); }, [depois]);
 
   // ── o bolso: moeda, carteira, missões. Nada disto mexe em ponto. ──
@@ -123,7 +125,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
   /** Depoimento pra câmera: espera a hora boa (nada aberto, ninguém andando no passeio) e respeita o intervalo */
   const contar = useRef<(g: Gatilho, ms?: number, ja?: boolean) => void>(() => undefined); const ultimoDepo = useRef(-1e9); const ocupada = useRef(false);
   contar.current = (g, ms = 900, ja = false) => { if (!ja && (!humor || performance.now() - ultimoDepo.current < INTERVALO[modo] * 1000)) return; if (!ja) ultimoDepo.current = performance.now(); depois(ms, () => { if (ocupada.current) { if (!ja) ultimoDepo.current = -1e9; return; } ultimoDepo.current = performance.now(); setDepo(frase(g)); }); };
-  /** Um contato: 1 ponto, 1 de energia e um troco. Cruzou a faixa da Sala de ligação, moeda extra. */
+  /** Um contato: 1 ponto, 1 de energia e um troco. Cruzou a faixa do dia, moeda extra. */
   const contato = useCallback(() => { const antes = eAgora.current.contatos; pontuar(PTS.contato, 'contato'); setE((s) => ({ ...s, contatos: s.contatos + 1 })); eAgora.current = { ...eAgora.current, contatos: antes + 1 }; const f = faixaDe(antes, antes + 1); poeBolso(pagarContatos(bolsoAgora.current, antes, antes + 1)); fiz('contato'); if (f) { avisar(`${f.n} contatos hoje! +${f.moedas} moedas`, true); som.nivel(); if (f.n === 10) contar.current('dez', 5200); } }, [pontuar, poeBolso, fiz, avisar]);
   // CRM de verdade: o que foi registrado lá paga moeda e conta missão aqui, uma vez só, mesmo recarregando a página
   useEffect(() => {
@@ -133,7 +135,13 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
     const lenhas = (dados.marqueiHoje || 0) - (bolsoAgora.current.hoje.lenha || 0); if (lenhas > 0) { fiz('lenha', lenhas); avisar(lenhas === 1 ? 'Visita marcada. Mais uma lenha na costela' : `${lenhas} visitas marcadas. Mais lenha na costela`, true); contar.current('marcou', 2600); }
   }, [demo, pronto, dados.contatosHoje, dados.marqueiHoje, bolsoInicial, poeBolso, fiz, avisar]);
   const juntar = useCallback((s: SalaId, ms: number, ids?: string[]) => { setColegas((l) => l.map((c) => (!ids || ids.includes(c.id) ? { ...c, sala: s } : c))); depois(ms, () => setColegas((l) => l.map((c) => { const o = dados.colegas.find((d) => d.id === c.id); return o && c.sala === s && (!ids || ids.includes(c.id)) ? { ...c, sala: o.sala } : c; }))); }, [dados.colegas, depois]);
-  const levar = useCallback((s: PontoId) => { setMapa(false); setCarteira(false); setPainel(null); setAba(null); setTimeout(() => mundo.current?.irPara(s, true, true), 60); }, []);
+  /** Vai pra um lugar e abre. Com uma tela do CRM já aberta, troca a tela na hora (como no menu do CRM) e a pessoa muda de lugar por trás dela. */
+  const abaAgora = useRef<string | null>(null); abaAgora.current = aba; const podeAgora = useRef(dados.pode); podeAgora.current = dados.pode;
+  const levar = useCallback((s: PontoId) => {
+    setMapa(false); setCarteira(false); const sala = SALAS.find((q) => q.id === s);
+    if (abaAgora.current && sala?.rota && podeAgora.current.includes(sala.id)) { setAtendendo(null); voltaDe.current = null; mundo.current?.pularPara(sala.ponto[0], sala.ponto[1]); aoUsar.current(s); return; }
+    setPainel(null); setAba(null); setTimeout(() => mundo.current?.irPara(s, true, true), 60);
+  }, []);
 
   // ── a fila do balcão ──
   const pegos = e.resolvidos; const abertos = useRef(new Set<string>());
@@ -257,6 +265,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
     if (contatosHoje > 0) l.push({ sala: 'ligacao', texto: `${contatosHoje} ${contatosHoje === 1 ? 'contato' : 'contatos'} hoje`, alerta: false });
     mundo.current?.selos(l.filter((x) => dados.pode.includes(x.sala))); }, [pronto, atrasados, visitasHoje, paradas, contatosHoje, dados.pode]);
 
+  const selosMenu: Partial<Record<PontoId, SeloMenu>> = { ...(atrasados > 0 ? { crm: { n: atrasados, alerta: true } } : {}), ...(paradas > 0 ? { war: { n: paradas, alerta: true } } : {}), ...(visitasHoje > 0 ? { agenda: { n: visitasHoje } } : {}), ...(contatosHoje > 0 ? { ligacao: { n: contatosHoje } } : {}), ...(fila.length ? { balcao: { n: fila.length, alerta: true } } : {}) };
   // ── a praça ──
   const pracaAntes = useRef(-1); useEffect(() => { if (!pronto || !dentro) return; const n = naRua.length; if (pracaAntes.current > 0 && n === 0) { avisar('Fila zerada! Ninguém mais esperando por ti', true); som.venda(); mundo.current?.confete(undefined, 70); mundo.current?.fogosAqui(); } pracaAntes.current = n; }, [naRua.length, pronto, dentro, avisar]);
   const irProximo = () => { if (!fila[0]) return; som.clique(); mundo.current?.irPara('balcao', true, true); };
@@ -350,7 +359,7 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
         <div className="sd-entra"><div>
           <h1 className="sd-titulo">A Sede</h1>
           <div className="sd-papel">
-            <p>{demo ? 'A imobiliária virou uma cidade. Atende a fila no balcão, liga, marca visita e sobe o prédio junto com a turma.' : 'Anda pela cidade, vê quem tá online e trabalha sem sair do jogo.'}</p>
+            <p>{demo ? 'O Alumma virou uma cidade. O menu do lado é o mesmo do CRM: toca e tu já tá lá. Atende a fila no balcão, liga, marca visita e sobe o prédio junto com a turma.' : 'Anda pela cidade, vê quem tá online e trabalha sem sair do jogo.'}</p>
             {demo && <div className="sd-campo"><label htmlFor="sd-nome">Teu nome</label><input id="sd-nome" className="sd-cx" maxLength={14} value={nome} onChange={(ev) => setNome(ev.target.value)} autoComplete="off" /></div>}
             <Aparencia v={visual} aoMudar={setVisual} />
             <div className="sd-campo"><span>O que te move?</span><div className="sd-chips quatro">{ESTILOS.map((s) => <button key={s.id} type="button" title={s.texto} aria-pressed={bolso.estilo === s.id} onClick={() => escolherEstilo(s.id)}>{s.nome}</button>)}</div></div>
@@ -365,6 +374,8 @@ export default function SedeJogo({ modo, dados, visualInicial, bolsoInicial, rec
         <section className="sd-passeio sd-papel" aria-live="polite" key={passeio}><small>{passeio + 1} de {PASSEIO.length}</small><h2>{PASSEIO[passeio].titulo}</h2><p>{PASSEIO[passeio].texto}</p>
           <div className="sd-acoes"><button className="sd-bt peq" onClick={() => setPasseio(passeio + 1 < PASSEIO.length ? passeio + 1 : null)}>{passeio + 1 < PASSEIO.length ? 'Próxima parada' : 'Agora é contigo'}</button><button className="sd-bt sec peq" onClick={() => setPasseio(null)}>Sair do passeio</button></div><i className={chegou ? 'anda' : ''} style={{ animationDuration: `${PASSEIO[passeio].ms || 7000}ms` }} /></section>
       )}
+      {dentro && depo === null && passeio === null && <MenuAlumma pode={dados.pode} aqui={painel && !painel.includes(':') ? painel : salaAqui} selos={selosMenu} aoIr={(id) => { som.clique(); setMenuVisto(true); guarda.por('menu', '1'); levar(id); }} />}
+      {dentro && !menuVisto && !cobre && passeio === null && <div className="sd-dica-menu" role="status"><b>O menu do Alumma</b>Os mesmos itens do CRM. Toca num e tu já tá lá, com a tela aberta.<button type="button" onClick={() => { setMenuVisto(true); guarda.por('menu', '1'); }}>Entendi</button></div>}
       {dentro && depo === null && (<>
         <div className="sd-topo">
           <div className="sd-esq">
