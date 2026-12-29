@@ -874,7 +874,7 @@ export default function DashboardPage() {
 
   // Meta pessoal (valor almejado) e contribuições para calcular realizado no período
   useEffect(() => {
-    if (!userData?.imobiliariaId) return;
+    if (isEspelhoDemo || !userData?.imobiliariaId) return;
     const imobiliariaId = userData.imobiliariaId;
 
     const unsubMetaPessoal = currentUser?.uid
@@ -906,11 +906,11 @@ export default function DashboardPage() {
       if (typeof unsubMetaPessoal === 'function') unsubMetaPessoal();
       unsubContrib();
     };
-  }, [userData?.imobiliariaId, currentUser?.uid]);
+  }, [userData?.imobiliariaId, currentUser?.uid, isEspelhoDemo]);
 
   // Corretores da imobiliária para o ranking (1º, 2º, 3º)
   useEffect(() => {
-    if (!userData?.imobiliariaId) return;
+    if (isEspelhoDemo || !userData?.imobiliariaId) return;
     const q = query(
       collection(db, 'usuarios'),
       where('imobiliariaId', '==', userData.imobiliariaId),
@@ -919,8 +919,8 @@ export default function DashboardPage() {
     );
     getDocs(q).then((snap) => {
       setCorretoresRanking(snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || 'Corretor' })));
-    });
-  }, [userData?.imobiliariaId]);
+    }).catch((e) => console.error('Erro ao buscar corretores do ranking:', e));
+  }, [userData?.imobiliariaId, isEspelhoDemo]);
 
   // Períodos de Meets & Visitas — criados na Área do administrador (tempo real)
   const [mvPeriodos, setMvPeriodos] = useState<any[]>([]);

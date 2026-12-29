@@ -2,45 +2,71 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // ════════════════════════════════════════════════════════════════════
-    // Reestruturado com o módulo Financeiro (antes: read liberado GLOBAL).
-    // Regras são avaliadas em OU — qualquer match que conceda, concede.
-    // Por isso o catch-all "read: if true" saiu: leitura anônima agora é
-    // permitida SÓ no que o /tv (TV do saguão, sem login) e o /cadastro
-    // (pré-login) realmente leem.
+    // QUEM ENTRA: só quem tem cadastro APROVADO.
     //
-    // DÍVIDAS CONHECIDAS (fase curta seguinte, exigem enumerar TODAS as
-    // coleções — o catch-all de auth anula qualquer gate específico por OU):
-    //  1. Escrita/leitura de vendas/configFinanceiro/custosFixos deveria ser
-    //     por tenant + papel (hoje: qualquer autenticado, gating no cliente).
-    //  2. usuarios com escrita aberta permite auto-promoção de permissoes.
-    //  3. leads/usuarios públicos expõem PII pré-existente — trocar a TV por
-    //     um doc agregado sem PII (dashboardsTvFunil) e fechar as coleções.
+    // Antes, leads, usuarios, metas e agenda abriam sem login (pra TV do
+    // saguão), e qualquer conta recém-criada em /cadastro, mesmo sem
+    // aprovação, lia e gravava o banco inteiro.
+    //
+    // Os `allow` valem em OU: se QUALQUER um conceder, está concedido. Por
+    // isso coleção com regra própria precisa entrar em temRegraPropria(),
+    // senão a regra geral lá embaixo passa por cima dela.
+    //
+    // PRÓXIMA FASE (antes de vender pra segunda imobiliária):
+    //  1. separar por imobiliária: hoje um aprovado lê dado de qualquer uma;
+    //  2. vendas/configFinanceiro/custosFixos/metas: só o gestor grava.
     // ════════════════════════════════════════════════════════════════════
 
+    function temRegraPropria(colecao) { return colecao in ['usuarios', 'imobiliarias']; }
+
     function isAuth() { return request.auth != null; }
+    function eu() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function isMembro() { return isAuth() && eu().aprovado == true; }
+    // mesmos papéis da área do desenvolvedor (dashboard/developer/layout.tsx)
+    function isDeveloper() { return isMembro() && eu().get(['permissoes', 'developer'], false) == true; }
+    function isDonoDe(imobiliariaId) { return isMembro() && eu().tipoConta == 'imobiliaria' && eu().imobiliariaId == imobiliariaId; }
 
-    // ── TV do saguão (sem login) — SOMENTE o que o /tv lê ──
-    match /dashboardsTvConfig/{id}          { allow read: if true; }
-    match /dashboardsTvSelecaoNox/{id}      { allow read: if true; }
-    match /dashboardsTvUnidadesSelecao/{id} { allow read: if true; }
-    match /dashboardsTvNoticiaSemana/{id}   { allow read: if true; }
-    match /agendaImobiliaria/{id}           { allow read: if true; }
-    // funil da TV lê leads e usuarios (só o doc — subcoleções exigem login)
-    match /usuarios/{id}                    { allow read: if true; }
-    match /leads/{id}                       { allow read: if true; }
-    // metas + contribuições (slide Metas & Resultados)
-    match /metas/{id} {
-      allow read: if true;
-      match /{sub=**} { allow read: if true; }
+    function mudou(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasAny(campos); }
+    function developerIgual() { return request.resource.data.get(['permissoes', 'developer'], false) == resource.data.get(['permissoes', 'developer'], false); }
+
+    // ── Pessoas ──
+    match /usuarios/{uid} {
+      // cada um lê o próprio cadastro (a tela "aguardando aprovação" precisa); aprovado lê o da equipe
+      allow read: if isAuth() && request.auth.uid == uid;
+      allow read: if isMembro();
+
+      // /cadastro cria o próprio, sempre sem aprovação e sem permissão nenhuma
+      allow create: if isAuth() && request.auth.uid == uid
+        && request.resource.data.aprovado == false
+        && !('permissoes' in request.resource.data)
+        && request.resource.data.tipoConta in ['imobiliaria', 'corretor-vinculado', 'corretor-autonomo'];
+
+      // a própria pessoa mexe em foto, último acesso e notificação, nunca no próprio acesso
+      allow update: if isAuth() && request.auth.uid == uid
+        && !mudou(['aprovado', 'permissoes', 'tipoConta', 'imobiliariaId']);
+      // o dono aprova e dá permissão na imobiliária dele; ligar "Desenvolvedor",
+      // trocar o tipo da conta ou levar alguém pra outra imobiliária é só pra Desenvolvedor
+      allow update: if isDonoDe(resource.data.imobiliariaId)
+        && !mudou(['tipoConta', 'imobiliariaId']) && developerIgual();
+      allow update: if isDeveloper();
+
+      allow delete: if isDonoDe(resource.data.imobiliariaId) && resource.data.tipoConta != 'imobiliaria';
+      allow delete: if isDeveloper() && resource.data.tipoConta != 'imobiliaria';
     }
-    // /cadastro (pré-login) lista as imobiliárias pro corretor se vincular
-    match /imobiliarias/{id}                { allow read: if true; }
 
-    // ── Resto do sistema (inclui vendas/configFinanceiro/custosFixos):
-    //    exige login pra ler E escrever ──
-    match /{document=**} {
-      allow read: if isAuth();
-      allow write: if isAuth();
+    // ── Imobiliárias ──
+    match /imobiliarias/{id} {
+      // /cadastro (sem login) escolhe entre as aprovadas
+      allow read: if resource.data.aprovado == true;
+      allow read: if isMembro();
+      allow create: if isAuth() && request.resource.data.aprovado == false;
+      allow update, delete: if isDeveloper();
+    }
+
+    // ── Todo o resto (leads, metas, agenda, TV, financeiro, locação…):
+    //    só cadastro aprovado, pra ler e pra gravar ──
+    match /{colecao}/{resto=**} {
+      allow read, write: if !temRegraPropria(colecao) && isMembro();
     }
   }
 }

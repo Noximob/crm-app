@@ -43,29 +43,16 @@ export default function CadastroPage() {
     async function fetchImobiliarias() {
       // Buscar todas as imobiliárias para o autocomplete
       const { query, where, collection } = await import('firebase/firestore');
-      const imobiliariasRef = collection(db, 'imobiliarias');
+      // Sem login, as regras só entregam as aprovadas: o filtro vai na busca
+      const imobiliariasRef = query(collection(db, 'imobiliarias'), where('aprovado', '==', true));
       
       try {
         const allSnapshot = await getDocs(imobiliariasRef);
         const todasImobiliarias = allSnapshot.docs.map(doc => ({
           id: doc.id,
           nome: doc.data().nome,
-          tipo: doc.data().tipo,
-          aprovado: doc.data().aprovado,
-          status: doc.data().status
         }));
-
-        // Filtrar imobiliárias aprovadas (lógica mais simples e robusta)
-        const imobiliariasAprovadas = todasImobiliarias.filter(imob => {
-          // Verificar se está aprovada (aceita true, 1, ou qualquer valor truthy)
-          return Boolean(imob.aprovado);
-        });
-
-        if (imobiliariasAprovadas.length > 0) {
-          setImobiliarias(imobiliariasAprovadas.map(imob => ({ id: imob.id, nome: imob.nome })));
-        } else {
-          setImobiliarias(todasImobiliarias.map(imob => ({ id: imob.id, nome: imob.nome })));
-        }
+        setImobiliarias(todasImobiliarias);
       } catch (error) {
         // NÃO repetir a mesma query que acabou de falhar (permission-denied
         // relança e vira rejection não tratada) — degrada pra lista vazia.

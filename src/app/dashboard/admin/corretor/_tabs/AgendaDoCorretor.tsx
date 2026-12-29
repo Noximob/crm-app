@@ -121,7 +121,7 @@ function getAgendaImobiliariaTipoLabel(tipo: string): string {
 }
 
 export default function AgendaUsuariosPage() {
-  const { userData } = useAuth();
+  const { userData, isEspelhoDemo } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
@@ -134,7 +134,7 @@ export default function AgendaUsuariosPage() {
 
   // Buscar usuários da imobiliária
   useEffect(() => {
-    if (!userData?.imobiliariaId) return;
+    if (isEspelhoDemo || !userData?.imobiliariaId) return;
 
     const usersRef = collection(db, 'usuarios');
     const q = query(usersRef, where('imobiliariaId', '==', userData.imobiliariaId));
@@ -156,7 +156,7 @@ export default function AgendaUsuariosPage() {
     });
 
     return () => unsubscribe();
-  }, [userData, selectedUser]);
+  }, [userData, selectedUser, isEspelhoDemo]);
 
   // Buscar dados da agenda quando usuário for selecionado
   useEffect(() => {
